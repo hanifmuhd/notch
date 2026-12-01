@@ -9,6 +9,7 @@ const pill = $('#pill');
 const panel = $('#panel');
 const lip = $('#lip');
 const lipFill = $('#lip-fill');
+const glow = $('#glow');
 const usageView = $('[data-view="usage"]');
 const HOVER_INTENT = 300; // the pointer must rest this long before hover opens (spec 5.2)
 const CLOSE_DELAY = 150; // hover-out grace (taskbar mode, where hover still opens the panel)
@@ -73,6 +74,11 @@ let lastVm = null;
 let flash = null; // { text, icon, prayer }: a session notice or a prayer banner shown in the closed notch
 let flashTimer;
 let moon = false; // a prayer banner ran out while the notch was closed; a small moon stays until it is opened
+// Top of screen: the amber glow under the lip stays until the panel is opened (tiny notch spec).
+let glowNeeds = false; // a session asked for you
+let glowNoData = false; // logged out, no Claude Code, or no numbers
+let glowWas = false;
+let animateOn = true; // the "Animate while Claude works" switch
 let tasksOn = null; // task alerts switch, read lazily (it may take seconds over WSL)
 
 /** "now" under a minute, then "2m", then "1h". */
@@ -209,6 +215,7 @@ function render(vm) {
   renderPill(vm);
   renderLip(vm);
   applyState();
+  setGlow();
   renderDial(vm);
   const show = hasNumbers(vm);
   $('#lines').hidden = !show;
@@ -354,6 +361,7 @@ function setOpen(open) {
   if (open) {
     stopSound(); // opening the notch is "seen": the sound stops and the moon goes
     if (moon) { moon = false; if (lastVm) renderPill(lastVm); }
+    glowNeeds = glowNoData = false;
   }
   if (open === isOpen) return;
   isOpen = open;
@@ -364,6 +372,7 @@ function setOpen(open) {
   applyState();
   fitPanel();
   notch.classList.toggle('is-open', open);
+  setGlow();
   reportHits();
   if (open) {
     ageTimer = setInterval(() => { if (lastVm) renderSessions(lastVm); }, 30000);
@@ -459,6 +468,7 @@ async function followSettings() {
   const s = await call('get_settings');
   if (!s) return; // not loaded yet, or the call failed; keep what is shown
   soundSettings = s;
+  animateOn = s.animate !== false;
   tasksOn = null; // the window may have switched Task alerts; read it again when the panel opens
   reportHits();
 }
@@ -521,6 +531,38 @@ function soundFor(vm) {
   seenAttention = a;
 }
 
+// ---------- pops and the glow (tiny notch spec 2 and 6) ----------
+
+/** Restart the glow's blink: three times when it starts, then once every 30 s while it waits. */
+function blink(n) {
+  if (reduced()) return;
+  glow.style.setProperty('--blinks', n);
+  glow.classList.remove('is-blink');
+  void glow.offsetWidth; // restart the animation
+  glow.classList.add('is-blink');
+}
+glow.addEventListener('animationend', () => glow.classList.remove('is-blink'));
+setInterval(() => { if (glowWas && animateOn) blink(1); }, 30000);
+
+function setGlow() {
+  const on = isTop() && !isOpen && (glowNeeds || glowNoData || moon || !!(flash && flash.prayer));
+  notch.classList.toggle('is-glow', on);
+  if (on && !glowWas) blink(3);
+  glowWas = on;
+}
+
+/** After a new view: pop the notch for what changed, and keep the glow for what waits. */
+function popFor(prev, vm) {
+  if (!vm.attention) glowNeeds = false; // answered in the terminal: nothing waits any more
+  if (!lineOf(vm).hidden) glowNoData = false;
+  const ev = eventOf(prev, vm);
+  if (!isOpen && ev === 'needs') glowNeeds = true;
+  if (!isOpen && ev === 'nodata') glowNoData = true;
+  if (isTop() && !isOpen && (ev || vm.banner)) peekUntil(vm.banner ? vm.banner.seconds * 1000 : FLASH_MS);
+  setGlow();
+  return ev;
+}
+
 // ---------- start ----------
 
 /** A prayer banner or a session notice to show in the closed notch for a while. */
@@ -544,9 +586,11 @@ function takeFlash(vm) {
   await Promise.all([500, 600, 700].map((w) => document.fonts.load(`${w} 14px "Manrope"`))).catch(() => {});
   // Listen before the first fetch, so a refresh that finishes meanwhile is neither missed nor its announcement lost.
   await listen('usage-updated', (e) => {
+    const prev = lastVm;
     takeFlash(e.payload); // the same text arrives in `announce`, so it is spoken once
     soundFor(e.payload);
     render(e.payload);
+    popFor(prev, e.payload);
     if (e.payload.announce) announce(e.payload.announce);
   });
   // Rust tells us when the pointer leaves the shape (input is then ignored, so no mouseleave).
@@ -561,5 +605,6 @@ function takeFlash(vm) {
     takeFlash(vm); // a prayer banner that fired before we listened
     soundFor(vm);
     render(vm);
+    popFor(null, vm);
   }
 })();

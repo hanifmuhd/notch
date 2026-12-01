@@ -177,7 +177,7 @@ button { font: inherit; color: inherit; }
 
 /* calm glow while a session needs you (owner's choice): it breathes three times to catch the
    eye, then stays as a steady glow, because a glow that animates forever costs CPU every frame */
-.notch.is-needs .pill, .notch.is-needs .panel { box-shadow: 0 2px 14px 1px #f0a54140; animation: breathe 2.4s ease-in-out 3; }
+.notch[data-mode^="taskbar"].is-needs .pill, .notch[data-mode^="taskbar"].is-needs .panel { box-shadow: 0 2px 14px 1px #f0a54140; animation: breathe 2.4s ease-in-out 3; }
 @keyframes breathe { 0%, 100% { box-shadow: 0 2px 14px 1px #f0a54140; } 50% { box-shadow: 0 2px 18px 2px #f0a54166; } }
 
 /* ---------- top of screen: rest as a lip, peek on hover, open on click (tiny notch spec) ---------- */
@@ -195,6 +195,18 @@ button { font: inherit; color: inherit; }
 .notch.is-rest .ear { opacity: 0; visibility: hidden; transition: opacity 100ms var(--out), visibility 0s linear 100ms; }
 /* opening from the lip grows the panel from the lip's size */
 .notch.is-rest .panel { height: var(--lip-h); border-radius: 0 0 var(--lip-r) var(--lip-r); }
+
+/* The amber glow under the lip: something waits (needs you, a prayer alert, no numbers) until the
+   panel is opened. It sits behind the shape and follows its size; only its opacity blinks, so a
+   blink costs no repaint of the shadow. */
+.glow { position: absolute; top: 0; left: 50%; width: var(--peek-w, 196px); height: var(--closed-h); transform: translateX(-50%);
+  border-radius: 0 0 var(--closed-r) var(--closed-r); box-shadow: 0 3px 16px 3px #f0a541a6; opacity: 0; pointer-events: none;
+  transition: width var(--morph) var(--spring), height var(--morph) var(--spring), border-radius var(--morph) var(--out), opacity 300ms var(--out); }
+.notch.is-rest .glow { width: var(--lip-w); height: var(--lip-h); border-radius: 0 0 var(--lip-r) var(--lip-r); }
+.notch.is-glow .glow { opacity: 1; }
+.glow.is-blink { animation: blink 2.4s ease-in-out var(--blinks, 1); }
+@keyframes blink { 50% { opacity: .3; } }
+.notch[data-mode^="taskbar"] .glow { display: none; }
 
 /* the usage line: as long as the session use; amber or red follows whichever limit stops you */
 .lip { position: absolute; left: 50%; bottom: 2px; width: 96px; height: 2px; margin-left: -48px; border-radius: 1px;
@@ -231,7 +243,8 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   :root { --spring: linear; --morph: 1ms; }
   .panel__inner, .notch.is-open .panel__inner { filter: none; transition: opacity 120ms linear; }
-  .notch.is-needs .pill, .notch.is-needs .panel { animation: none; box-shadow: 0 0 0 1.5px var(--alert); }
+  .notch[data-mode^="taskbar"].is-needs .pill, .notch[data-mode^="taskbar"].is-needs .panel { animation: none; box-shadow: 0 0 0 1.5px var(--alert); }
+  .glow.is-blink { animation: none; }
   .ring__arc, .prayer__bar i { transition: none; }
   .icon-btn:active { transform: none; }
   .icon-btn[aria-busy="true"] svg { animation: none; }
