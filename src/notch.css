@@ -190,8 +190,13 @@ button { font: inherit; color: inherit; }
     border-radius var(--morph) var(--out), opacity 180ms var(--out), box-shadow 600ms;
 }
 .notch[data-mode="top"] .ear { transition: opacity 200ms var(--out) 160ms, visibility 0s; }
+/* a long project name in a pop is cut with an ellipsis; the pill's label still reads it in full */
+.notch[data-mode="top"] .pill.is-capped .ear { min-width: 0; }
+.notch[data-mode="top"] .ear__flash { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .notch.is-rest { --shoulder: 4px; }
 .notch.is-rest .pill { width: var(--lip-w); height: var(--lip-h); padding: 0; border-radius: 0 0 var(--lip-r) var(--lip-r); }
+/* going back to the lip is quieter than growing: shorter, no overshoot */
+.notch.is-rest .pill, .notch.is-rest .glow { transition-duration: 320ms; transition-timing-function: var(--out); }
 .notch.is-rest .pill:focus-visible { outline-offset: 2px; }
 .notch.is-rest .ear { opacity: 0; visibility: hidden; transition: opacity 100ms var(--out), visibility 0s linear 100ms; }
 /* opening from the lip grows the panel from the lip's size */

@@ -15,6 +15,7 @@ const usageView = $('[data-view="usage"]');
 const HOVER_INTENT = 300; // the pointer must rest this long before hover opens (spec 5.2)
 const CLOSE_DELAY = 150; // hover-out grace (taskbar mode, where hover still opens the panel)
 const REST_DELAY = 2000; // top: the peek goes back to the lip this long after the pointer leaves
+const PEEK_MAX = 420; // a long project name in a pop is cut, not allowed to stretch the notch
 const POP_GUARD = 500; // a pop ignores clicks this long, so a click aimed at the app below is not caught
 const MORPH = 500; // matches the size spring in notch.css
 const FLASH_MS = 6000; // a new session notice shows in the notch this long
@@ -130,9 +131,13 @@ function renderPill(vm) {
     if (moon) right.append(icon('i-moon', 'icon ear__moon'));
   }
   pill.replaceChildren(left, right, lip);
-  // The peek's natural width, so CSS can spring between it and the lip (ears never shrink).
+  // The peek's natural width, so CSS can spring between it and the lip. Measured with the ears
+  // at full size; only past PEEK_MAX may they shrink (the pop text then ends in an ellipsis).
+  pill.classList.remove('is-capped');
   const ears = left.offsetWidth + (right.childElementCount ? 18 + right.offsetWidth : 0);
-  notch.style.setProperty('--peek-w', Math.max(196, ears + 28) + 'px');
+  const natural = Math.max(196, ears + 28);
+  pill.classList.toggle('is-capped', natural > PEEK_MAX);
+  notch.style.setProperty('--peek-w', Math.min(PEEK_MAX, natural) + 'px');
   pill.classList.toggle('is-quiet', !flash && (!hasNumbers(vm) || vm.pill === 'stale'));
   // Screen readers get the whole closed state in one label.
   pill.setAttribute('aria-label', (flash && flash.text) || (hasNumbers(vm)
@@ -289,7 +294,9 @@ let pinned = false;
 let closeTimer;
 let hoverTimer;
 let settleTimer;
-let morphing = false;
+let morphing = false; // the panel is growing or shrinking
+let peekMorphing = false; // the lip and the peek are trading places
+let peekTimer;
 let ageTimer;
 // Top of screen (tiny notch spec): the lip rests; the pointer brings the peek; a click opens.
 let peek = false;
@@ -330,7 +337,7 @@ function reportHits() {
   // At the top the lip's area is wider than the black, so the screen edge is easy to hit; while
   // the shape grows or shrinks, the peek's full box counts.
   const pillRect = !isTop() ? pill.getBoundingClientRect()
-    : !peek && !morphing ? { left: mid - 100, top: 0, width: 200, height: 10 }
+    : !peek && !morphing && !peekMorphing ? { left: mid - 100, top: 0, width: 200, height: 10 }
       : { left: mid - (parseFloat(notch.style.getPropertyValue('--peek-w')) || 196) / 2, top: 0, width: parseFloat(notch.style.getPropertyValue('--peek-w')) || 196, height: 32 };
   const rects = [box(pillRect)];
   if (isOpen || morphing) {
@@ -351,11 +358,18 @@ function reportHits() {
   call('set_hit_rects', { rects });
 }
 
-/** Morphing keeps the larger hit box until the spring has settled. */
+/** The panel's open box takes clicks until its spring has settled. */
 function settle() {
   morphing = true;
   clearTimeout(settleTimer);
   settleTimer = setTimeout(() => { morphing = false; reportHits(); }, reduced() ? 150 : MORPH + 100);
+}
+
+/** Lip to peek and back: only the peek's box counts meanwhile, never the panel's. */
+function settlePeek() {
+  peekMorphing = true;
+  clearTimeout(peekTimer);
+  peekTimer = setTimeout(() => { peekMorphing = false; reportHits(); }, reduced() ? 150 : MORPH + 100);
 }
 
 /** The lip and the peek are classes; taskbar mode has neither and keeps today's capsule. */
@@ -368,7 +382,7 @@ function setPeek(on) {
   clearTimeout(restTimer);
   if (on === peek) return;
   peek = on;
-  settle();
+  settlePeek();
   applyState();
   if (!on && afterPop) { const k = afterPop; afterPop = null; setTimeout(() => playLip(k), reduced() ? 0 : MORPH); }
   fitPanel();
