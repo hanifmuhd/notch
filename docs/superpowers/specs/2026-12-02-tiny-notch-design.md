@@ -12,7 +12,7 @@ The notch at the top of the screen covers part of the app behind it all day. The
 ## 2. Goals, non-goals, anti-goals
 
 Goals
-- **Resting lip (owner):** a small black lip at the top centre, no numbers or text. 112 × 10 px with 4 px shoulders, the same attached silhouette as the big notch **(Claude's call)**.
+- **Resting lip (owner):** a small black lip at the top centre, no numbers or text. 112 × 8 px with 4 px shoulders (back to 8 px: with no dot the line fits; Claude's call), the same attached silhouette as the big notch **(Claude's call)**.
 - **Peek on hover (owner):** pointer on the lip at the top edge grows it into today's closed notch (ring, %, countdown). It goes back to the lip 2 s after the pointer leaves **(owner: "a few seconds"; 2 s is Claude's call)**. Hover no longer opens the full panel.
 - **Open on click (owner):** a click on the lip or the peek opens today's full panel. Esc and clicking elsewhere close it, as today.
 - **Working = Split (owner):** while a Claude session is working, the lip itself shows a thin blue light that runs from the middle to both ends, once every 3 s. No pod beside or below the notch.
@@ -20,7 +20,7 @@ Goals
 - **Usage line, idea A (owner):** a 2 px line along the bottom of the lip, as long as the session % (track `--track`, fill cream). Amber at the alert level, red when full. Static, so it costs no CPU. Without numbers (no Claude, logged out, no data) the line is hidden.
 - **Needs you pulls in, idea B (owner):** when a session needs you, amber light runs from both ends of the lip into the middle (the reverse of Split), three times, then stops.
 - **Finished hop, idea C (owner):** when a task finishes, the lip gives one small spring bounce and a cream light closes inward. Once, then still.
-- **Until you look (owner, option A):** after a "needs you" pop the lip keeps a 4 px amber dot above the usage line, in the middle, until the panel is opened; after a prayer banner, a blue dot (it replaces today's moon) **(dot place and colours: Claude's call)**. The usage alert pops once when the level is crossed and leaves no dot, because the owner's session is often above 90 % and a dot would never go away **(Claude's call)**.
+- **Until you look (owner):** after a "needs you" pop, and after a prayer banner, the lip keeps a still amber glow under it until the panel is opened (owner chose the glow over dots, and the same glow for prayer). The glow is a static `box-shadow` (no animation, no CPU). It replaces today's moon. Picture: `marks.png`, option 3.
 - **Centre only (owner):** the Left/Right position goes; the notch is always in the middle. Saved `left`/`right` settings read as centre.
 
 Non-goals
@@ -41,13 +41,13 @@ Anti-goals
 
 ## 4. What changes
 
-- `src/notch.css`, `src/notch.js`: new resting state (`is-rest`), peek state (today's pill), open state (today's panel). Hover → peek after the existing 300 ms intent; leave → rest after 2 s; click → open. Usage line, Split, pull-in, finished hop and the two dots. Remove the pod in top mode (sessions stay listed in the panel) and the `data-align` left/right styles.
+- `src/notch.css`, `src/notch.js`: new resting state (`is-rest`), peek state (today's pill), open state (today's panel). Hover → peek after the existing 300 ms intent; leave → rest after 2 s; click → open. Usage line, Split, pull-in, finished hop and the amber glow. Remove the pod in top mode (sessions stay listed in the panel) and the `data-align` left/right styles.
 - `src/settings.html/js`: drop the Position row.
 - `src-tauri/src/placement.rs`, `settings.rs`: always centre; keep parsing old `position` values so saved files still load.
 - Pop on alert: the notch peeks for the flash or banner duration even with the pointer away.
 - Pops and lip animations fire on changes in the view: `vm.attention` rising (needs you), a finished flash, the session level crossing into alert or full, a prayer banner.
 - **Motion over 5 s needs a way to stop it (antislop R-39):** a Settings switch "Animate while Claude works", on by default; off shows the still blue line **(Claude's call)**.
-- README: describe the new behaviour; acceptance steps for rest, peek, open, Split, pops and dots.
+- README: describe the new behaviour; acceptance steps for rest, peek, open, Split, pops and the glow.
 
 ## 5. Left to the builder
 
