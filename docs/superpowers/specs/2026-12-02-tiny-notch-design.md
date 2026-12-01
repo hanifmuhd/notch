@@ -54,3 +54,14 @@ Anti-goals
 - Exact easing and timing of lip ↔ peek (reuse the existing spring tokens).
 - How the screen reader names the lip (reuse the pill's full aria-label).
 - Keyboard focus ring on the lip.
+
+## 6. Fixes from the design review (unslop-anything review, ui-ux-pro-max checks; Claude's calls, owner may veto)
+
+- **The line follows the limit that stops you:** if the week is full, the line is red at full length; if the week is over its alert level, the line turns amber, even when the session is low.
+- **Stale data:** when the numbers are old ("as of"), the line's fill is drawn at half opacity.
+- **No numbers (logged out, no Claude Code):** the notch pops once with today's message when this starts, and keeps the amber glow until opened, so a plain lip never hides a problem.
+- **A pop never steals a click:** a pop ignores clicks for its first 500 ms, so a click aimed at a browser tab is not caught by a notch that just appeared.
+- **One meaning for glow:** Split is a plain light line with no glow; only the amber "look at me" state glows.
+- **Cheap blinks:** the glow sits on a pseudo-element and the blinks animate only its opacity (not `box-shadow`); today's `breathe` changes the same way.
+- **Visible scale:** the line's track is `#ffffff3d` instead of `#ffffff24`, so the end of the scale shows.
+- Review report: `.unslop-anything/visits/2026-12-02-0032-tiny-notch-design.md` (git-ignored). Score before fixes 16/24.
