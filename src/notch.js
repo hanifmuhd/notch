@@ -7,10 +7,13 @@ const $ = (sel) => document.querySelector(sel);
 const notch = $('#notch');
 const pill = $('#pill');
 const panel = $('#panel');
-const pod = $('#pod');
+const lip = $('#lip');
+const lipFill = $('#lip-fill');
 const usageView = $('[data-view="usage"]');
 const HOVER_INTENT = 300; // the pointer must rest this long before hover opens (spec 5.2)
-const CLOSE_DELAY = 150; // hover-out grace
+const CLOSE_DELAY = 150; // hover-out grace (taskbar mode, where hover still opens the panel)
+const REST_DELAY = 2000; // top: the peek goes back to the lip this long after the pointer leaves
+const POP_GUARD = 500; // a pop ignores clicks this long, so a click aimed at the app below is not caught
 const MORPH = 500; // matches the size spring in notch.css
 const FLASH_MS = 6000; // a new session notice shows in the notch this long
 
@@ -119,7 +122,10 @@ function renderPill(vm) {
     }
     if (moon) right.append(icon('i-moon', 'icon ear__moon'));
   }
-  pill.replaceChildren(left, right);
+  pill.replaceChildren(left, right, lip);
+  // The peek's natural width, so CSS can spring between it and the lip (ears never shrink).
+  const ears = left.offsetWidth + (right.childElementCount ? 18 + right.offsetWidth : 0);
+  notch.style.setProperty('--peek-w', Math.max(196, ears + 28) + 'px');
   pill.classList.toggle('is-quiet', !flash && (!hasNumbers(vm) || vm.pill === 'stale'));
   // Screen readers get the whole closed state in one label.
   pill.setAttribute('aria-label', (flash && flash.text) || (hasNumbers(vm)
@@ -127,22 +133,14 @@ function renderPill(vm) {
     : left.textContent));
 }
 
-// ---------- the pod: the session that is working or needs you (spec 5.4) ----------
+// ---------- the resting lip: its usage line (tiny notch spec) ----------
 
-function renderPod(vm) {
-  const p = vm.pod;
-  // No pod in the taskbar: it would grow over app icons (the capsule's bell and glow say it).
-  pod.hidden = !p || flash != null || (vm.mode || 'top') !== 'top';
-  notch.classList.toggle('is-needs', !!p && p.status === 'needs_you');
-  if (!p) return;
-  const needs = p.status === 'needs_you';
-  pod.replaceChildren(
-    needs ? icon('i-bell', 'icon is-alert') : el('span', 'pod__spin'),
-    el('span', 'pod__project', p.project || 'Claude'),
-    el('span', 'pod__state ' + (needs ? 'is-alert' : 'is-working'), needs ? 'needs you' : 'working'),
-    el('span', 'pod__age', ageText(p.since_ms)),
-    ...(p.more > 0 ? [el('span', 'pod__more', `+${p.more}`)] : []),
-  );
+function renderLip(vm) {
+  const l = lineOf(vm);
+  lip.hidden = l.hidden;
+  lipFill.style.setProperty('--fill', l.pct / 100);
+  lipFill.className = 'lip__fill ' + LEVEL[l.level] + (l.stale ? ' is-stale' : '');
+  notch.classList.toggle('is-needs', !!vm.pod && vm.pod.status === 'needs_you');
 }
 
 // ---------- open panel ----------
@@ -209,7 +207,8 @@ function render(vm) {
   lastVm = vm;
   notch.dataset.mode = vm.mode || 'top';
   renderPill(vm);
-  renderPod(vm);
+  renderLip(vm);
+  applyState();
   renderDial(vm);
   const show = hasNumbers(vm);
   $('#lines').hidden = !show;
@@ -247,6 +246,13 @@ let hoverTimer;
 let settleTimer;
 let morphing = false;
 let ageTimer;
+// Top of screen (tiny notch spec): the lip rests; the pointer brings the peek; a click opens.
+let peek = false;
+let pointerIn = false;
+let restTimer;
+let popStart = 0; // when the current pop began (it ignores clicks for POP_GUARD)
+let popUntil = 0; // a pop keeps the peek out until this time
+const isTop = () => (notch.dataset.mode || 'top') === 'top';
 
 // The panel grows from the pill's size to its content size; both are CSS variables so the
 // spring in notch.css animates width and height together.
@@ -257,7 +263,9 @@ function contentH() {
 }
 
 function fitPanel() {
-  notch.style.setProperty('--pill-w', pill.offsetWidth + 'px');
+  // the panel grows from (and shrinks back to) the size the pill has in its next state
+  const w = isTop() && !peek && !isOpen ? 112 : isTop() ? parseFloat(notch.style.getPropertyValue('--peek-w')) || 196 : pill.offsetWidth;
+  notch.style.setProperty('--pill-w', w + 'px');
   // Never taller than the window: only the session list scrolls; the rest stays in place.
   const room = innerHeight - ((notch.dataset.mode || 'top') === 'top' ? 4 : 12);
   const scroller = $('#session-list');
@@ -273,26 +281,71 @@ function fitPanel() {
 let sentHits = '';
 function reportHits() {
   const box = (r) => ({ x: Math.floor(r.left), y: Math.floor(r.top), w: Math.ceil(r.width) + 1, h: Math.ceil(r.height) + 1 });
-  const rects = [box(pill.getBoundingClientRect())];
+  const mid = innerWidth / 2; // the notch is centred in the window
+  // At the top the lip's area is wider than the black, so the screen edge is easy to hit; while
+  // the shape grows or shrinks, the peek's full box counts.
+  const pillRect = !isTop() ? pill.getBoundingClientRect()
+    : !peek && !morphing ? { left: mid - 100, top: 0, width: 200, height: 10 }
+      : { left: mid - (parseFloat(notch.style.getPropertyValue('--peek-w')) || 196) / 2, top: 0, width: parseFloat(notch.style.getPropertyValue('--peek-w')) || 196, height: 32 };
+  const rects = [box(pillRect)];
   if (isOpen || morphing) {
     const r = panel.getBoundingClientRect();
     const w = parseFloat(getComputedStyle(notch).getPropertyValue('--open-w')) || panel.offsetWidth;
     const h = contentH();
-    const align = notch.dataset.align || 'centre';
     if ((notch.dataset.mode || 'top') !== 'top') {
       // taskbar: the panel is anchored bottom-right and grows up
       rects.push(box({ left: r.right - w, top: r.bottom - Math.max(h, r.height), width: w, height: Math.max(h, r.height) }));
     } else {
-      const left = align === 'left' ? r.left : align === 'right' ? r.right - w : r.left + r.width / 2 - w / 2;
-      rects.push(box({ left, top: 0, width: w, height: Math.max(h, r.height) }));
+      rects.push(box({ left: mid - w / 2, top: 0, width: w, height: Math.max(h, r.height) }));
     }
   }
-  if (!pod.hidden && !isOpen) rects.push(box(pod.getBoundingClientRect()));
   const key = JSON.stringify(rects);
   if (key === sentHits) return;
   sentHits = key;
   window.__hits = rects; // for live checks
   call('set_hit_rects', { rects });
+}
+
+/** Morphing keeps the larger hit box until the spring has settled. */
+function settle() {
+  morphing = true;
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => { morphing = false; reportHits(); }, reduced() ? 150 : MORPH + 100);
+}
+
+/** The lip and the peek are classes; taskbar mode has neither and keeps today's capsule. */
+function applyState() {
+  notch.classList.toggle('is-rest', isTop() && !peek && !isOpen);
+  notch.classList.toggle('is-peek', isTop() && (peek || isOpen));
+}
+
+function setPeek(on) {
+  clearTimeout(restTimer);
+  if (on === peek) return;
+  peek = on;
+  settle();
+  applyState();
+  fitPanel();
+  reportHits();
+}
+
+/** Back to the lip after `ms`, unless the pointer is on the notch, it is open, or a pop runs. */
+function restAfter(ms) {
+  clearTimeout(restTimer);
+  restTimer = setTimeout(() => {
+    if (pointerIn || isOpen) return;
+    const left = popUntil - Date.now();
+    if (left > 0) restAfter(left);
+    else setPeek(false);
+  }, ms);
+}
+
+/** A pop: the notch peeks by itself for `ms`, then goes back to the lip. */
+function peekUntil(ms) {
+  popStart = Date.now();
+  popUntil = popStart + ms;
+  setPeek(true);
+  restAfter(ms);
 }
 
 function setOpen(open) {
@@ -306,17 +359,14 @@ function setOpen(open) {
   isOpen = open;
   pill.setAttribute('aria-expanded', String(open));
   clearInterval(ageTimer);
-  clearTimeout(settleTimer);
-  morphing = true;
+  settle();
+  if (!open) peek = pointerIn; // closing leaves the peek only under the pointer
+  applyState();
   fitPanel();
   notch.classList.toggle('is-open', open);
   reportHits();
-  settleTimer = setTimeout(() => {
-    morphing = false;
-    reportHits();
-  }, reduced() ? 150 : MORPH + 100);
   if (open) {
-    ageTimer = setInterval(() => { if (lastVm) { renderSessions(lastVm); renderPod(lastVm); } }, 30000);
+    ageTimer = setInterval(() => { if (lastVm) renderSessions(lastVm); }, 30000);
     if (tasksOn === null) {
       invoke('get_task_alerts').then((t) => { tasksOn = !!t.on; if (lastVm) render(lastVm); }).catch(() => {});
     }
@@ -325,16 +375,20 @@ function setOpen(open) {
   }
 }
 
-/** Hover asks to open; it only happens if the pointer rests (spec 5.2: hover intent). */
+/** Hover asks for more only if the pointer rests (hover intent): the peek at the top, the panel in the taskbar. */
 function hoverIn() {
+  pointerIn = true;
   clearTimeout(closeTimer);
-  if (isOpen) return;
+  clearTimeout(restTimer);
+  if (isOpen || (isTop() && peek)) return;
   clearTimeout(hoverTimer);
-  hoverTimer = setTimeout(() => setOpen(true), HOVER_INTENT);
+  hoverTimer = setTimeout(() => (isTop() ? setPeek(true) : setOpen(true)), HOVER_INTENT);
 }
 
 function hoverOut() {
+  pointerIn = false;
   clearTimeout(hoverTimer);
+  if (isTop()) { if (!isOpen) restAfter(REST_DELAY); return; }
   if (!pinned && isOpen) { clearTimeout(closeTimer); closeTimer = setTimeout(() => setOpen(false), CLOSE_DELAY); }
 }
 
@@ -342,15 +396,17 @@ function hoverOut() {
 const fitObserver = new ResizeObserver(() => { fitPanel(); reportHits(); });
 [$('#panel-inner'), usageView].forEach((e) => fitObserver.observe(e));
 new ResizeObserver(() => { fitPanel(); reportHits(); }).observe(pill);
-new ResizeObserver(reportHits).observe(pod);
 window.addEventListener('resize', reportHits);
 
-pill.addEventListener('click', () => { pinned = !pinned; setOpen(pinned); });
+pill.addEventListener('click', () => {
+  if (Date.now() - popStart < POP_GUARD) return; // a click aimed at the app below, not at a notch that just appeared
+  pinned = !pinned;
+  setOpen(pinned);
+});
 // Hover opens the panel over the pill, so a click inside it is the "opened by click" pin.
 panel.addEventListener('pointerdown', () => { pinned = true; });
 notch.addEventListener('mouseenter', hoverIn);
 notch.addEventListener('mouseleave', hoverOut);
-pod.addEventListener('click', () => { pinned = true; setOpen(true); });
 // Clicking another window unpins, but not while a select's own popup takes the focus.
 window.addEventListener('blur', () => {
   if (pinned) { pinned = false; setOpen(false); }
@@ -359,6 +415,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   pinned = false;
   setOpen(false);
+  if (isTop()) restAfter(REST_DELAY);
   pill.focus();
   call('focus_previous');
 });
@@ -396,14 +453,13 @@ updateBtn.addEventListener('click', async () => {
 checkUpdate();
 setInterval(checkUpdate, 6 * 60 * 60 * 1000);
 
-// ---------- settings: the window has them; the notch only follows the position ----------
+// ---------- settings: the window has them; the notch follows the sound and animation choices ----------
 
 async function followSettings() {
   const s = await call('get_settings');
   if (!s) return; // not loaded yet, or the call failed; keep what is shown
   soundSettings = s;
   tasksOn = null; // the window may have switched Task alerts; read it again when the panel opens
-  notch.dataset.align = s.position; // the window sits at that edge; the shape follows
   reportHits();
 }
 

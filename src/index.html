@@ -19,11 +19,11 @@
     <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
 </svg>
 
-<div class="notch" id="notch">
+<div class="notch is-rest" id="notch" data-mode="top">
   <button class="pill" type="button" aria-expanded="false" aria-controls="panel" id="pill">
     <span class="ear ear--left"><span class="ear__muted">Claude usage</span></span><span class="ear ear--right"></span>
+    <span class="lip" id="lip" aria-hidden="true" hidden><i class="lip__fill" id="lip-fill"></i><i class="lip__run"></i></span>
   </button>
-  <button class="pod" type="button" id="pod" hidden aria-label="Open the session list"></button>
   <div class="panel" id="panel" role="region" aria-label="Claude usage">
    <div class="panel__inner" id="panel-inner">
     <div data-view="usage">
