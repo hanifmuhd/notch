@@ -1,0 +1,51 @@
+# Tiny notch: rest small, peek on hover, open on click
+
+Date: 2026-12-02. Status: draft for the owner's approval.
+Builds on `main` at 744d182 (v1.5.1). Picture of every state: `docs/design/tiny-notch/notch-states.png`; the working animation: `docs/design/tiny-notch/working-options.gif` (option 3, Split, chosen).
+
+Marked **(owner)** = decided by the owner. Marked **(Claude's call)** = proposed by Claude; change freely.
+
+## 1. Intent
+
+The notch at the top of the screen covers part of the app behind it all day. The owner wants it to rest as a small black lip with no detail, so the app behind stays visible. The numbers come back only when the owner reaches for them, and the notch speaks up by itself only when something needs attention.
+
+## 2. Goals, non-goals, anti-goals
+
+Goals
+- **Resting lip (owner):** a small black lip at the top centre, no numbers or text. 112 × 8 px with 4 px shoulders, the same attached silhouette as the big notch **(Claude's call)**.
+- **Peek on hover (owner):** pointer on the lip at the top edge grows it into today's closed notch (ring, %, countdown). It goes back to the lip 2 s after the pointer leaves **(owner: "a few seconds"; 2 s is Claude's call)**. Hover no longer opens the full panel.
+- **Open on click (owner):** a click on the lip or the peek opens today's full panel. Esc and clicking elsewhere close it, as today.
+- **Working = Split (owner):** while a Claude session is working, the lip itself shows a thin blue light that runs from the middle to both ends, once every 3 s. No pod beside or below the notch.
+- **Alerts pop up, option A (owner):** a session that needs you, a finished task, the usage alert or full, and a prayer banner make the notch grow by itself and show the message for its usual time (6 s; the prayer banner's own length), then go back to the lip.
+- **Until you look (owner, option A):** after a "needs you" pop the lip keeps a 4 px amber dot until the panel is opened; after a prayer banner, a blue dot (it replaces today's moon) **(dot colours: Claude's call)**. The usage alert pops once when the level is crossed and leaves no dot, because the owner's session is often above 90 % and a dot would never go away **(Claude's call)**.
+- **Centre only (owner):** the Left/Right position goes; the notch is always in the middle. Saved `left`/`right` settings read as centre.
+
+Non-goals
+- Taskbar mode keeps its current look and behaviour **(Claude's call)**.
+- No new settings beyond the one below; Screen, Stay behind windows, alerts and sounds are unchanged.
+
+Anti-goals
+- A lip that is hard to hit: the hover area is wider than the black, about 200 × 10 px **(Claude's call)**.
+- Animation that costs CPU while idle: Split runs only while a session works, moves only `transform`/`opacity`, and rests between runs. Measure with `cpu.ps1` before and after; it must stay close to today's idle (~0.2–0.7 % of a core).
+- Motion that ignores "reduce motion": Split becomes a still blue line, pops appear without the spring.
+- Losing what works today: hide in full screen, click-through beside the shape, keyboard (Enter opens, Esc closes), screen reader announcements, sounds.
+
+## 3. Approaches
+
+- **Fixed window, CSS states (chosen, Claude's call):** keep today's fixed 860 × 560 transparent window and Rust hit-test loop. The lip, peek and panel are three CSS states of the same shape; JS reports the visible shape's rect as today. Smooth, no window resizing.
+- Resize the window per state: rejected, this caused the jumpy open that the ring redesign fixed.
+
+## 4. What changes
+
+- `src/notch.css`, `src/notch.js`: new resting state (`is-rest`), peek state (today's pill), open state (today's panel). Hover → peek after the existing 300 ms intent; leave → rest after 2 s; click → open. Split animation and the two dots. Remove the pod in top mode (sessions stay listed in the panel) and the `data-align` left/right styles.
+- `src/settings.html/js`: drop the Position row.
+- `src-tauri/src/placement.rs`, `settings.rs`: always centre; keep parsing old `position` values so saved files still load.
+- Pop on alert: the notch peeks for the flash or banner duration even with the pointer away.
+- **Motion over 5 s needs a way to stop it (antislop R-39):** a Settings switch "Animate while Claude works", on by default; off shows the still blue line **(Claude's call)**.
+- README: describe the new behaviour; acceptance steps for rest, peek, open, Split, pops and dots.
+
+## 5. Left to the builder
+
+- Exact easing and timing of lip ↔ peek (reuse the existing spring tokens).
+- How the screen reader names the lip (reuse the pill's full aria-label).
+- Keyboard focus ring on the lip.
