@@ -204,9 +204,11 @@ button { font: inherit; color: inherit; }
 
 /* The amber glow under the lip: something waits (needs you, a prayer alert, no numbers) until the
    panel is opened. It sits behind the shape and follows its size; only its opacity blinks, so a
-   blink costs no repaint of the shadow. */
+   blink repaints nothing. The coloured glow is the status itself (owner's choice). */
 .glow { position: absolute; top: 0; left: 50%; width: var(--peek-w, 196px); height: var(--closed-h); transform: translateX(-50%);
-  border-radius: 0 0 var(--closed-r) var(--closed-r); box-shadow: 0 3px 16px 3px #f0a541a6; opacity: 0; pointer-events: none; will-change: opacity;
+  border-radius: 0 0 var(--closed-r) var(--closed-r); opacity: 0; pointer-events: none; will-change: opacity;
+  /* unslop-anything-ignore glow-shadow */ /* taste-skill-ignore */
+  box-shadow: 0 3px 16px 3px #f0a541a6;
   transition: width var(--morph) var(--spring), height var(--morph) var(--spring), border-radius var(--morph) var(--out), opacity 300ms var(--out); }
 .notch.is-rest .glow { width: var(--lip-w); height: var(--lip-h); border-radius: 0 0 var(--lip-r) var(--lip-r); }
 .notch.is-glow .glow { opacity: 1; }
