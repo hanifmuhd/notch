@@ -51,3 +51,13 @@ test('event_nodata_on_start', () => {
   assert.equal(eventOf(vm({ pill: 'logged_out' }), vm({ pill: 'logged_out' })), null);
   assert.equal(eventOf(null, vm()), null);
 });
+
+test('event_no_reading_yet_is_quiet', () => {
+  assert.equal(eventOf(null, vm({ pill: 'no_data' })), null);
+  assert.equal(eventOf(vm(), vm({ pill: 'no_data' })), null);
+});
+
+test('event_first_numbers_are_not_a_crossing', () => {
+  assert.equal(eventOf(vm({ pill: 'no_data' }), vm({ session: lim(93, 'alert') })), null);
+  assert.equal(eventOf(null, vm({ session: lim(93, 'alert') })), null);
+});

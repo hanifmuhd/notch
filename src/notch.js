@@ -337,7 +337,8 @@ function reportHits() {
   // At the top the lip's area is wider than the black, so the screen edge is easy to hit; while
   // the shape grows or shrinks, the peek's full box counts.
   const pillRect = !isTop() ? pill.getBoundingClientRect()
-    : !peek && !morphing && !peekMorphing ? { left: mid - 100, top: 0, width: 200, height: 10 }
+    // a pop that the pointer has not come to keeps only the lip's strip: clicks below reach the app
+    : (!peek && !morphing && !peekMorphing) || (Date.now() < popUntil && !pointerIn && !isOpen) ? { left: mid - 100, top: 0, width: 200, height: 10 }
       : { left: mid - (parseFloat(notch.style.getPropertyValue('--peek-w')) || 196) / 2, top: 0, width: parseFloat(notch.style.getPropertyValue('--peek-w')) || 196, height: 32 };
   const rects = [box(pillRect)];
   if (isOpen || morphing) {
@@ -413,6 +414,7 @@ function setOpen(open) {
   clearTimeout(hoverTimer);
   if (open) {
     stopSound(); // opening the notch is "seen": the sound stops and the moon goes
+    if (flash) flash.seen = true;
     if (moon) { moon = false; if (lastVm) renderPill(lastVm); }
     glowNeeds = glowNoData = false;
     afterPop = null;
@@ -441,6 +443,7 @@ function setOpen(open) {
 /** Hover asks for more only if the pointer rests (hover intent): the peek at the top, the panel in the taskbar. */
 function hoverIn() {
   pointerIn = true;
+  reportHits(); // a pop now takes its whole box
   clearTimeout(closeTimer);
   clearTimeout(restTimer);
   if (isOpen || (isTop() && peek)) return;
@@ -600,7 +603,7 @@ glow.addEventListener('animationend', () => glow.classList.remove('is-blink'));
 setInterval(() => { if (glowWas && animateOn) blink(1); }, 30000);
 
 function setGlow() {
-  const on = isTop() && !isOpen && (glowNeeds || glowNoData || moon || !!(flash && flash.prayer));
+  const on = isTop() && !isOpen && (glowNeeds || glowNoData || moon || !!(flash && flash.prayer && !flash.seen));
   notch.classList.toggle('is-glow', on);
   if (on && !glowWas) blink(3);
   glowWas = on;
@@ -627,11 +630,12 @@ function takeFlash(vm) {
   const next = b ? { text: b.text, short: b.short, icon: 'i-moon', prayer: true, ms: b.seconds * 1000 }
     : vm.flash ? { text: vm.flash, icon: 'i-bell', ms: FLASH_MS } : null;
   if (!next) return;
+  next.seen = isOpen; // a banner that arrives while the panel is open is seen already
   flash = next;
   if (next.prayer) moon = false; // the new banner shows in full first
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => {
-    if (next.prayer && !isOpen) moon = true; // like the bell: it stays until the notch is opened
+    if (next.prayer && !isOpen && !next.seen) moon = true; // like the bell: it stays until the notch is opened
     flash = null;
     if (lastVm) render(lastVm);
   }, next.ms);
