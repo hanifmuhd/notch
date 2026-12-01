@@ -8,3 +8,4 @@ src-tauri/gen/
 inspiration/
 .impeccable/hook.cache.json
 graphify-out/
+.unslop-anything/
