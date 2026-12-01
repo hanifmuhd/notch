@@ -200,7 +200,7 @@ button { font: inherit; color: inherit; }
    panel is opened. It sits behind the shape and follows its size; only its opacity blinks, so a
    blink costs no repaint of the shadow. */
 .glow { position: absolute; top: 0; left: 50%; width: var(--peek-w, 196px); height: var(--closed-h); transform: translateX(-50%);
-  border-radius: 0 0 var(--closed-r) var(--closed-r); box-shadow: 0 3px 16px 3px #f0a541a6; opacity: 0; pointer-events: none;
+  border-radius: 0 0 var(--closed-r) var(--closed-r); box-shadow: 0 3px 16px 3px #f0a541a6; opacity: 0; pointer-events: none; will-change: opacity;
   transition: width var(--morph) var(--spring), height var(--morph) var(--spring), border-radius var(--morph) var(--out), opacity 300ms var(--out); }
 .notch.is-rest .glow { width: var(--lip-w); height: var(--lip-h); border-radius: 0 0 var(--lip-r) var(--lip-r); }
 .notch.is-glow .glow { opacity: 1; }
@@ -218,6 +218,11 @@ button { font: inherit; color: inherit; }
 .lip__fill.is-alert { background: var(--alert); }
 .lip__fill.is-full { background: var(--danger); }
 .lip__fill.is-stale { opacity: .5; } /* old numbers look old; the peek says "as of" */
+/* the light that runs over the line: Split while Claude works, amber pull-in, cream close on finish.
+   Driven by short one-shot animations from notch.js, so nothing moves between runs. */
+.lip__run { position: absolute; inset: 0; border-radius: inherit; background: var(--week); opacity: 0; will-change: transform, opacity; }
+.lip.is-still .lip__run { opacity: 1; } /* working with motion off: a still blue line */
+.notch.is-rest .pill { transform-origin: 50% 0; } /* the finished hop grows down from the edge */
 
 /* ---------- taskbar mode (spec 5.5): a capsule in the taskbar that grows upward ---------- */
 

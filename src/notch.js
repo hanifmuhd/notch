@@ -10,6 +10,7 @@ const panel = $('#panel');
 const lip = $('#lip');
 const lipFill = $('#lip-fill');
 const glow = $('#glow');
+const run = lip.querySelector('.lip__run');
 const usageView = $('[data-view="usage"]');
 const HOVER_INTENT = 300; // the pointer must rest this long before hover opens (spec 5.2)
 const CLOSE_DELAY = 150; // hover-out grace (taskbar mode, where hover still opens the panel)
@@ -147,6 +148,43 @@ function renderLip(vm) {
   lipFill.style.setProperty('--fill', l.pct / 100);
   lipFill.className = 'lip__fill ' + LEVEL[l.level] + (l.stale ? ' is-stale' : '');
   notch.classList.toggle('is-needs', !!vm.pod && vm.pod.status === 'needs_you');
+  setWorking(isTop() && !l.hidden && !!vm.pod && vm.pod.status === 'working');
+}
+
+// The lip's light (tiny notch spec, ideas A to C): short one-shot animations on transform and
+// opacity only, so between runs nothing redraws.
+const SPLIT = [{ transform: 'scaleX(.02)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.6 }, { transform: 'scaleX(1)', opacity: 0 }];
+const PULL = [{ transform: 'scaleX(1)', opacity: 0 }, { opacity: 1, offset: 0.15 }, { transform: 'scaleX(.04)', opacity: 1, offset: 0.75 }, { transform: 'scaleX(.04)', opacity: 0 }];
+const CLOSE = [{ transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(0)', opacity: 1, offset: 0.8 }, { transform: 'scaleX(0)', opacity: 0 }];
+const HOP = [{ transform: 'scale(1)' }, { transform: 'scale(1.06, 1.75)', offset: 0.35 }, { transform: 'scale(1)' }];
+let splitTimer = null;
+let afterPop = null; // 'needs' or 'finished': played on the lip once the pop has gone back to it
+
+function light(color, frames, opts) {
+  run.style.background = color;
+  run.animate(frames, opts);
+}
+
+function split() {
+  if (notch.classList.contains('is-rest')) light('var(--week)', SPLIT, { duration: 900, easing: 'cubic-bezier(.3,0,.2,1)' });
+}
+
+/** Split every 3 s while a session works, or a still blue line when motion is off. */
+function setWorking(on) {
+  const move = on && animateOn && !reduced();
+  lip.classList.toggle('is-still', on && !move);
+  if (move && !splitTimer) { split(); splitTimer = setInterval(split, 3000); }
+  if (!move && splitTimer) { clearInterval(splitTimer); splitTimer = null; }
+}
+
+/** Needs you: amber light pulls in three times. Finished: one hop and a cream light closing in. */
+function playLip(kind) {
+  if (reduced() || !notch.classList.contains('is-rest')) return;
+  if (kind === 'needs') light('var(--alert)', PULL, { duration: 1100, iterations: 3, easing: 'cubic-bezier(.4,0,.2,1)' });
+  if (kind === 'finished') {
+    pill.animate(HOP, { duration: 650, easing: 'cubic-bezier(.34,1.4,.55,1)' });
+    light('var(--session)', CLOSE, { duration: 700, easing: 'ease-out' });
+  }
 }
 
 // ---------- open panel ----------
@@ -332,6 +370,7 @@ function setPeek(on) {
   peek = on;
   settle();
   applyState();
+  if (!on && afterPop) { const k = afterPop; afterPop = null; setTimeout(() => playLip(k), reduced() ? 0 : MORPH); }
   fitPanel();
   reportHits();
 }
@@ -362,6 +401,7 @@ function setOpen(open) {
     stopSound(); // opening the notch is "seen": the sound stops and the moon goes
     if (moon) { moon = false; if (lastVm) renderPill(lastVm); }
     glowNeeds = glowNoData = false;
+    afterPop = null;
   }
   if (open === isOpen) return;
   isOpen = open;
@@ -469,6 +509,7 @@ async function followSettings() {
   if (!s) return; // not loaded yet, or the call failed; keep what is shown
   soundSettings = s;
   animateOn = s.animate !== false;
+  if (lastVm) renderLip(lastVm); // the switch may have turned Split on or off
   tasksOn = null; // the window may have switched Task alerts; read it again when the panel opens
   reportHits();
 }
@@ -558,6 +599,7 @@ function popFor(prev, vm) {
   const ev = eventOf(prev, vm);
   if (!isOpen && ev === 'needs') glowNeeds = true;
   if (!isOpen && ev === 'nodata') glowNoData = true;
+  if (isTop() && !isOpen && (ev === 'needs' || ev === 'finished')) afterPop = ev;
   if (isTop() && !isOpen && (ev || vm.banner)) peekUntil(vm.banner ? vm.banner.seconds * 1000 : FLASH_MS);
   setGlow();
   return ev;
