@@ -20,7 +20,7 @@ Goals
 - **Usage line, idea A (owner):** a 2 px line along the bottom of the lip, as long as the session % (track `--track`, fill cream). Amber at the alert level, red when full. Static, so it costs no CPU. Without numbers (no Claude, logged out, no data) the line is hidden.
 - **Needs you pulls in, idea B (owner):** when a session needs you, amber light runs from both ends of the lip into the middle (the reverse of Split), three times, then stops.
 - **Finished hop, idea C (owner):** when a task finishes, the lip gives one small spring bounce and a cream light closes inward. Once, then still.
-- **Until you look (owner):** after a "needs you" pop, and after a prayer banner, the lip keeps a still amber glow under it until the panel is opened (owner chose the glow over dots, and the same glow for prayer). The glow is a static `box-shadow` (no animation, no CPU). It replaces today's moon. Picture: `marks.png`, option 3.
+- **Until you look (owner):** after a "needs you" pop, and after a prayer banner, the lip keeps a still amber glow under it until the panel is opened (owner chose the glow over dots, and the same glow for prayer). The glow blinks 3 times when it starts, then gives one soft blink every 30 s until the panel is opened (owner chose this over steady or nonstop); between blinks it is a static `box-shadow`. It replaces today's moon. Picture: `marks.png`, option 3.
 - **Centre only (owner):** the Left/Right position goes; the notch is always in the middle. Saved `left`/`right` settings read as centre.
 
 Non-goals
@@ -46,7 +46,7 @@ Anti-goals
 - `src-tauri/src/placement.rs`, `settings.rs`: always centre; keep parsing old `position` values so saved files still load.
 - Pop on alert: the notch peeks for the flash or banner duration even with the pointer away.
 - Pops and lip animations fire on changes in the view: `vm.attention` rising (needs you), a finished flash, the session level crossing into alert or full, a prayer banner.
-- **Motion over 5 s needs a way to stop it (antislop R-39):** a Settings switch "Animate while Claude works", on by default; off shows the still blue line **(Claude's call)**.
+- **Motion over 5 s needs a way to stop it (antislop R-39):** a Settings switch "Animate while Claude works", on by default; off shows the still blue line and stops the 30 s glow blink (the glow stays still) **(Claude's call)**.
 - README: describe the new behaviour; acceptance steps for rest, peek, open, Split, pops and the glow.
 
 ## 5. Left to the builder
