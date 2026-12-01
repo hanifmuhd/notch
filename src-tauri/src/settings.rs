@@ -2,14 +2,6 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::io;
 use std::path::Path;
 
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
-#[serde(rename_all = "lowercase")]
-pub enum Position {
-    Left,
-    Centre,
-    Right,
-}
-
 /// Where the notch lives (redesign spec 5.5).
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 #[serde(rename_all = "lowercase")]
@@ -58,7 +50,6 @@ pub enum SourcePref {
 pub struct Settings {
     pub session_threshold: u8,
     pub week_threshold: u8,
-    pub position: Position,
     pub screen: Option<String>,
     pub source: SourcePref,
     pub start_wsl: bool,
@@ -79,6 +70,8 @@ pub struct Settings {
     pub needs_sound: SoundChoice,
     #[serde(deserialize_with = "or_default")]
     pub prayer_sound: SoundChoice,
+    /// Split light and repeat glow blinks while the notch rests (tiny notch spec 4).
+    pub animate: bool,
 }
 
 impl Default for Settings {
@@ -86,7 +79,6 @@ impl Default for Settings {
         Settings {
             session_threshold: 90,
             week_threshold: 90,
-            position: Position::Centre,
             screen: None,
             source: SourcePref::Auto,
             start_wsl: true,
@@ -100,6 +92,7 @@ impl Default for Settings {
             bell: Bell::Chime,
             needs_sound: SoundChoice::Bell,
             prayer_sound: SoundChoice::Bell,
+            animate: true,
         }
     }
 }
@@ -184,7 +177,6 @@ mod tests {
         let s = Settings {
             session_threshold: 75,
             week_threshold: 80,
-            position: Position::Right,
             screen: Some("\\\\.\\DISPLAY2".into()),
             source: SourcePref::Wsl {
                 distro: "Ubuntu".into(),
@@ -200,6 +192,7 @@ mod tests {
             bell: Bell::Soft,
             needs_sound: SoundChoice::Off,
             prayer_sound: SoundChoice::File,
+            animate: false,
         };
         save(&path, &s).unwrap();
         assert_eq!(load(&path), s);
@@ -233,7 +226,6 @@ mod tests {
         let s = load(&path);
         assert_eq!(s.session_threshold, 75);
         assert_eq!(s.week_threshold, 80);
-        assert_eq!(s.position, Position::Left);
         assert_eq!(s.screen, Some("DISPLAY1".into()));
         assert_eq!(
             s.source,
@@ -244,6 +236,28 @@ mod tests {
         assert!(!s.start_wsl);
         assert!(s.show_notch);
         assert!(s.task_finished);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_position_is_ignored() {
+        let dir = test_dir("old_position_is_ignored");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        fs::write(&path, r#"{"session_threshold":80,"position":"left","stay_behind":true}"#).unwrap();
+        let s = load(&path);
+        assert_eq!(s.session_threshold, 80);
+        assert!(s.stay_behind);
+        assert!(s.animate);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn animate_round_trips() {
+        let dir = test_dir("animate_round_trips");
+        let path = dir.join("settings.json");
+        save(&path, &Settings { animate: false, ..Settings::default() }).unwrap();
+        assert!(!load(&path).animate);
         let _ = fs::remove_dir_all(&dir);
     }
 

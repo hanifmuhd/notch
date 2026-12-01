@@ -508,7 +508,7 @@ fn screens(app: &AppHandle) -> (Vec<(String, Rect, bool)>, Vec<f64>) {
         .unzip()
 }
 
-/// Puts the fixed-size notch window on the chosen screen at the chosen position (spec 5.7).
+/// Puts the fixed-size notch window, centred, on the chosen screen (spec 5.7; centre only since the tiny notch).
 /// A missing screen falls back to the primary one. The size is set in physical px of the
 /// target monitor so a monitor with another scale does not leave a wrong-sized window.
 fn place_window(app: &AppHandle) -> Result<(), String> {
@@ -518,10 +518,7 @@ fn place_window(app: &AppHandle) -> Result<(), String> {
     if list.is_empty() {
         return Err("no monitor".into());
     }
-    let (position, wanted) = app
-        .try_state::<AppState>()
-        .map(|s| s.settings())
-        .map_or((settings::Position::Centre, None), |s| (s.position, s.screen));
+    let wanted = app.try_state::<AppState>().and_then(|s| s.settings().screen);
     let (current, bar) = mode();
     // Taskbar mode always uses the main screen's taskbar (spec 5.5).
     let picked = if current == Mode::Top { pick_monitor(&list, wanted.as_deref()) } else { pick_monitor(&list, None) };
@@ -531,7 +528,7 @@ fn place_window(app: &AppHandle) -> Result<(), String> {
     let (x, y) = match (current, bar) {
         // The capsule sits at the window's bottom-right, just left of the tray; the panel grows up.
         (Mode::Taskbar | Mode::TaskbarMini, Some(t)) => (t.tray_left - (CAPSULE_MARGIN * scale).round() as i32 - pw, t.bottom - ph),
-        _ => notch_origin(picked.1, scale, position, pw),
+        _ => notch_origin(picked.1, pw),
     };
     #[cfg(debug_assertions)]
     eprintln!("placed logical={w}x{h} physical={pw}x{ph} origin=({x},{y}) monitor={} scale={scale}", picked.0);

@@ -1,7 +1,5 @@
 //! Where the notch sits on a screen (spec 5.7): pure geometry, wired up in main.rs.
 
-use crate::settings::Position;
-
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Rect {
     pub x: i32,
@@ -10,18 +8,9 @@ pub struct Rect {
     pub h: i32,
 }
 
-/// Gap from the left edge and from the right edge (room for the caption buttons), logical px.
-const LEFT_GAP: f64 = 8.0;
-const RIGHT_GAP: f64 = 140.0;
-
-/// Top-left physical origin of a notch `width` physical px wide, hanging from the monitor's top edge.
-pub fn notch_origin(monitor: Rect, scale: f64, pos: Position, width: i32) -> (i32, i32) {
-    let x = match pos {
-        Position::Centre => monitor.x + (monitor.w - width) / 2,
-        Position::Left => monitor.x + (LEFT_GAP * scale).round() as i32,
-        Position::Right => monitor.x + monitor.w - (RIGHT_GAP * scale).round() as i32 - width,
-    };
-    (x, monitor.y)
+/// Top-left physical origin of a notch `width` physical px wide, centred on the monitor's top edge.
+pub fn notch_origin(monitor: Rect, width: i32) -> (i32, i32) {
+    (monitor.x + (monitor.w - width) / 2, monitor.y)
 }
 
 /// The wanted screen by id, else the primary one, else the first. `screens` must not be empty.
@@ -40,31 +29,19 @@ mod tests {
 
     #[test]
     fn centre_on_1920() {
-        assert_eq!(notch_origin(M0, 1.0, Position::Centre, 220), (850, 0));
-    }
-
-    #[test]
-    fn left_gap_scaled() {
-        assert_eq!(notch_origin(M0, 1.5, Position::Left, 220).0, 12);
-        assert_eq!(notch_origin(M0, 1.0, Position::Left, 220).0, 8);
-    }
-
-    #[test]
-    fn right_gap_scaled() {
-        assert_eq!(notch_origin(M0, 1.25, Position::Right, 220), (1525, 0));
+        assert_eq!(notch_origin(M0, 220), (850, 0));
     }
 
     #[test]
     fn second_monitor_offset() {
         let m1 = Rect { x: 1920, y: 0, w: 1920, h: 1080 };
-        assert_eq!(notch_origin(m1, 1.0, Position::Centre, 220), (2770, 0));
-        assert_eq!(notch_origin(m1, 1.0, Position::Left, 220).0, 1928);
+        assert_eq!(notch_origin(m1, 220), (2770, 0));
     }
 
     #[test]
     fn monitor_top_is_kept() {
         let m = Rect { x: 0, y: -1080, w: 1920, h: 1080 };
-        assert_eq!(notch_origin(m, 1.0, Position::Centre, 220).1, -1080);
+        assert_eq!(notch_origin(m, 220).1, -1080);
     }
 
     fn two() -> Vec<(String, Rect, bool)> {
