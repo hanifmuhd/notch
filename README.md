@@ -67,7 +67,7 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 - **Show in**: Top of screen (default) or Taskbar. In the taskbar the notch is a capsule just left of the tray that opens upward. When the taskbar gets crowded it shrinks to the rings, and when there is no room at all it moves to the top until room returns. An auto-hiding or vertical taskbar uses the top.
 - **Show on**: which screen the notch sits on, by the monitor's own name. If that screen is unplugged, it moves to your main screen.
 - **Stay behind windows**: off by default. On, the notch stays under other windows, so a maximised window covers it instead of the notch covering its title bar.
-- **Animate while Claude works**: on by default. Off, the lip shows a still blue line while a session works and the amber glow stops blinking. Windows' "Animation effects" off does the same. Show on, Stay behind windows and this setting apply to Top only. The notch always sits in the middle of the screen.
+- **Animate while Claude works**: on by default. Off, the empty part of the usage line turns blue while a session works (nothing moves) and the amber glow stops repeating its blink. Windows' "Animation effects" off does the same. Show on, Stay behind windows and this setting apply to Top only. The notch always sits in the middle of the screen.
 - **Get usage from**: Auto looks on Windows first, then in each WSL distro. Or pick Windows, or one WSL distro.
 - **Start WSL if it's stopped**: only for a WSL source. When off, the notch will not start WSL and shows old numbers instead.
 - **Show when Claude needs you** (Task alerts): adds the notch's own hooks to Claude Code's `settings.json` for the install it reads usage from, and removes them when you turn it off. Your other hooks stay as they are, and the first change keeps a copy as `settings.json.notch-backup`. It is greyed out until Claude Code is found, or while WSL is stopped and "Start WSL" is off.
@@ -216,8 +216,8 @@ Try each step on your own PC before a release, and write down anything that fail
 
 49. At rest the top notch is a small lip in the middle with a usage line; nothing else covers your app. An old settings file with Position left or right still loads, centred.
 50. Rest the pointer on the lip: after a moment it grows into the notch with the ring, % and countdown. Move away: two seconds later it is the lip again. Click the lip or the notch: the panel opens. Esc closes it.
-51. Start a Claude Code reply: a blue light splits across the lip every 3 seconds until it ends. Turn off Animate while Claude works: a still blue line instead.
-52. Make Claude ask permission: the notch opens by itself with "<project> needs you", goes back to the lip, an amber light pulls in three times and the amber glow stays (blinking every 30 s) until you open the panel. Clicking at the notch's spot right as it appears does not open the panel.
+51. Start a Claude Code reply: a blue light splits across the lip every 3 seconds until it ends. Turn off Animate while Claude works: the empty part of the line turns blue instead, and the usage stays readable.
+52. Restart the notch: it stays a quiet lip while the first numbers load. Make Claude ask permission: the notch opens by itself with "<project> needs you", goes back to the lip, an amber light pulls in three times and the amber glow stays (blinking every 30 s) until you open the panel. Clicking at the notch's spot right as it appears does not open the panel.
 53. Let a reply of a minute or more finish: the notch shows "<project> finished", then the lip hops once.
 54. Cross your alert level, or log out of Claude Code: the notch opens by itself once. Week full with a low session: the line is red and full.
 55. Turn off Windows Animation effects: no light runs, the glow does not blink, nothing hops.
