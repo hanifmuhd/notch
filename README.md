@@ -1,6 +1,6 @@
 # Claude Notch
 
-Claude Notch is a small black notch joined to the top edge of your Windows screen (or a capsule in your taskbar). A double ring shows how much of your Claude 5-hour session limit (outside) and weekly limit (inside) you have used, next to the session % and the time until the session resets. Hover over it to see more. It warns you before you run out, shows when a Claude Code session needs you, and hides itself while a full-screen app is on the same screen.
+Claude Notch is a small black notch joined to the top edge of your Windows screen (or a capsule in your taskbar). A double ring shows how much of your Claude 5-hour session limit (outside) and weekly limit (inside) you have used, next to the session % and the time until the session resets. At the top of the screen it rests as a small lip so you can see your app behind it; point at it to see the numbers, click it for more. It warns you before you run out, shows when a Claude Code session needs you, and hides itself while a full-screen app is on the same screen.
 
 ## Requirements
 
@@ -39,23 +39,25 @@ It downloads the newest version into Applications and opens it, with no security
 
 ## Using it
 
-- Closed: the double ring and your session % on the left, the time until the session resets on the right (`1:32`, or `45m` under an hour). Amber means you passed your alert level, red means full (`back in 1:32`), `ready` means no session is running.
-- Rest the pointer on the notch for a moment, or click it, or press Enter, to open the panel; it grows out of the notch. Esc closes it. Moving past the notch on the way to your browser tabs does not open it.
+- At rest (top of the screen): a small black lip in the middle of the top edge with a thin line as long as your session use. The line turns amber past your alert level and red when you are full (whichever of session or week stops you), and goes half bright when the numbers are old.
+- Rest the pointer on the lip for a moment and it grows into the notch: the double ring and your session % on the left, the time until the session resets on the right (`1:32`, or `45m` under an hour), `back in 1:32` when full, `ready` when no session is running. Two seconds after the pointer leaves, it goes back to the lip. Moving past it on the way to your browser tabs does nothing.
+- Click the lip or the notch, or press Enter, to open the panel; it grows out of the notch. Esc closes it. In the taskbar, resting the pointer on the capsule opens the panel as before.
 - The panel shows the rings large, one line per limit with its reset time, and "Runs out around" when you are using Claude faster than the clock.
 - The gear opens the settings window (also in the tray menu). The refresh button updates now; it also updates by itself every 5 minutes.
 - When a newer version is out, Windows shows one notification ("Claude Notch 1.4.1 is ready"), and the panel shows **Update to 1.4.1** (or whichever version) at the top. Click it and the notch downloads the new version, installs it and starts again by itself, with your settings kept.
 - Old numbers turn grey and show "As of" with the time. This happens when WSL is stopped, you are offline, or Claude returns an error.
 - If Claude Code is logged out, the notch says "Log in to Claude Code" and hides the old numbers until you run `claude`, then `/login`.
 - With **Task alerts** on, the notch tells you when a Claude Code session needs your permission or answer, and when a reply that took a minute or more finishes. The notch shows the line for a few seconds, then a bell with a count; the panel lists the sessions. Each also gives a Windows notification. Closing the panel clears the finished ones.
-- A session that is working shows as a small pod beside the notch with how long it has been running. It turns amber with a bell when it needs you, and a soft amber glow breathes around the notch until you answer. A session that stops sending news (Esc, a crash, a closed terminal) disappears after 10 minutes.
-- With **Prayer times** on, the panel shows the next prayer for your JAKIM zone, its time and how long until it, a line since the previous prayer, and today's five times (Subuh, Zohor, Asar, Maghrib, Isyak). At each prayer time the notch shows a moon with "Maghrib · It's time to pray · 18:58" for a minute, and before it "Maghrib in 10 min · 18:58" for 20 seconds; each also gives a Windows notification. After that a small blue moon stays beside the numbers until you open the notch. If the times cannot be downloaded, the panel says "Prayer times unavailable — will retry" and nothing alerts.
+- While a Claude Code session is working, a blue light runs from the middle of the lip to both ends every 3 seconds. When a session needs you, the notch opens by itself with the line for a few seconds, then an amber light pulls into the middle of the lip and an amber glow stays under it, blinking now and then, until you open the panel. When a task finishes, the notch shows it for a few seconds and the lip gives a small hop. Clicks in the first half second after the notch opens by itself go nowhere, so a click aimed at your app is not caught. In the taskbar, a soft amber glow breathes around the capsule instead. A session that stops sending news (Esc, a crash, a closed terminal) disappears after 10 minutes.
+- If Claude Code is logged out or missing, the notch opens once to say so and the amber glow stays until you open the panel.
+- With **Prayer times** on, the panel shows the next prayer for your JAKIM zone, its time and how long until it, a line since the previous prayer, and today's five times (Subuh, Zohor, Asar, Maghrib, Isyak). At each prayer time the notch shows a moon with "Maghrib · It's time to pray · 18:58" for a minute, and before it "Maghrib in 10 min · 18:58" for 20 seconds; each also gives a Windows notification. After that the amber glow stays under the lip (in the taskbar, a small blue moon beside the numbers) until you open the notch. If the times cannot be downloaded, the panel says "Prayer times unavailable — will retry" and nothing alerts.
 - **Sounds**: when more sessions need you, and before a prayer, the notch plays a bell; at the prayer time it plays your own azan if you added one, or the bell. The prayer sound wins over a bell, and opening the notch stops any sound.
 
 ## Settings
 
 The gear in the panel, or **Settings…** in the tray menu, opens the settings window. Changes are saved as you make them, and Esc closes the window. Groups:
 
-- **Display**: Show in, Show on, Position, Stay behind windows.
+- **Display**: Show in, Show on, Stay behind windows, Animate while Claude works.
 - **Claude**: Get usage from, Start WSL, Show when Claude needs you, Also when a task finishes.
 - **Prayer**: Prayer times, Zone, Remind before.
 - **Sounds**: the bell, what Claude needs you plays, what the prayer time plays.
@@ -64,8 +66,8 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 
 - **Show in**: Top of screen (default) or Taskbar. In the taskbar the notch is a capsule just left of the tray that opens upward. When the taskbar gets crowded it shrinks to the rings, and when there is no room at all it moves to the top until room returns. An auto-hiding or vertical taskbar uses the top.
 - **Show on**: which screen the notch sits on, by the monitor's own name. If that screen is unplugged, it moves to your main screen.
-- **Position**: left, centre or right. Right leaves room for the window buttons.
-- **Stay behind windows**: off by default. On, the notch stays under other windows, so a maximised window covers it instead of the notch covering its title bar. Show on, Position and this setting apply to Top only.
+- **Stay behind windows**: off by default. On, the notch stays under other windows, so a maximised window covers it instead of the notch covering its title bar.
+- **Animate while Claude works**: on by default. Off, the lip shows a still blue line while a session works and the amber glow stops blinking. Windows' "Animation effects" off does the same. Show on, Stay behind windows and this setting apply to Top only. The notch always sits in the middle of the screen.
 - **Get usage from**: Auto looks on Windows first, then in each WSL distro. Or pick Windows, or one WSL distro.
 - **Start WSL if it's stopped**: only for a WSL source. When off, the notch will not start WSL and shows old numbers instead.
 - **Show when Claude needs you** (Task alerts): adds the notch's own hooks to Claude Code's `settings.json` for the install it reads usage from, and removes them when you turn it off. Your other hooks stay as they are, and the first change keeps a copy as `settings.json.notch-backup`. It is greyed out until Claude Code is found, or while WSL is stopped and "Start WSL" is off.
@@ -131,7 +133,7 @@ Try each step on your own PC before a release, and write down anything that fail
 
 ### Panel and click-through
 
-3. Rest the pointer on the notch. After a moment the panel grows out of it with a small bounce. Move away and it closes. Sweep the pointer quickly across the notch: it does not open.
+3. Click the notch. The panel grows out of it with a small bounce; Esc or a click elsewhere closes it. Sweep the pointer quickly across the lip: it does not grow. (In the taskbar, resting the pointer opens the panel.)
 4. Click on the screen just beside the notch, and below it where the open panel would be. The click reaches the app underneath.
 5. Open the panel, open a settings drop-down, then click another app. The pinned panel closes.
 6. With no Claude Code available, click "Install Claude Code to see your limits". The Claude Code setup page opens in your browser.
@@ -183,7 +185,7 @@ Try each step on your own PC before a release, and write down anything that fail
 ### Redesign (v1.2)
 
 31. Turn off "Animation effects" in Windows (Settings, Accessibility, Visual effects). The panel opens without the bounce or blur, and the needs-you glow becomes a still amber outline.
-32. With Task alerts on, start a Claude Code reply in a WSL terminal. A pod shows "<project> working" beside the notch with a timer. When Claude asks permission it turns amber with a bell and the notch glows; approve it and the amber goes away within a few seconds.
+32. With Task alerts on, start a Claude Code reply in a WSL terminal. The panel lists "<project> working" with a timer (at the top, the lip shows the blue light). When Claude asks permission it turns amber with a bell and the notch glows; approve it and the amber goes away within a few seconds.
 33. Press Esc in the middle of a Claude reply. The pod disappears within 10 minutes.
 34. Choose Show in: Taskbar. The capsule sits just left of the tray and opens upward. Open many apps until the taskbar is crowded: it shrinks to the rings, then moves to the top when there is no room; close apps and it comes back.
 35. In Taskbar mode, click an empty part of the taskbar. The capsule stays visible.
@@ -205,7 +207,17 @@ Try each step on your own PC before a release, and write down anything that fail
 ### Settings window and sounds (v1.5)
 
 44. Click the gear, then Settings… in the tray: one settings window, brought to the front. Esc closes it.
-45. Change Position and Show in from the window: the notch moves at once. Hide the notch from the tray with the window open, change any setting: the notch stays hidden.
+45. Change Show in from the window: the notch moves at once. Hide the notch from the tray with the window open, change any setting: the notch stays hidden.
 46. Sounds: choose each bell and press Play. Choose a 12 MB file: "Choose a file under 10 MB." and nothing changes. Add an azan mp3: My azan turns on and Play plays it. Remove: back to Bell.
 47. Wait for a prayer reminder and a prayer time with the notch closed: the bell for the reminder, your azan (or the bell) at the time. Open the notch while it plays: it stops. A small moon stays after the banner until you open the notch.
 48. In the taskbar, with a bell and the moon showing, the capsule shows "34%  4:01  bell 1  moon" without cutting anything.
+
+### Tiny notch (v1.6)
+
+49. At rest the top notch is a small lip in the middle with a usage line; nothing else covers your app. An old settings file with Position left or right still loads, centred.
+50. Rest the pointer on the lip: after a moment it grows into the notch with the ring, % and countdown. Move away: two seconds later it is the lip again. Click the lip or the notch: the panel opens. Esc closes it.
+51. Start a Claude Code reply: a blue light splits across the lip every 3 seconds until it ends. Turn off Animate while Claude works: a still blue line instead.
+52. Make Claude ask permission: the notch opens by itself with "<project> needs you", goes back to the lip, an amber light pulls in three times and the amber glow stays (blinking every 30 s) until you open the panel. Clicking at the notch's spot right as it appears does not open the panel.
+53. Let a reply of a minute or more finish: the notch shows "<project> finished", then the lip hops once.
+54. Cross your alert level, or log out of Claude Code: the notch opens by itself once. Week full with a low session: the line is red and full.
+55. Turn off Windows Animation effects: no light runs, the glow does not blink, nothing hops.
