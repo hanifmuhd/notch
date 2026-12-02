@@ -18,10 +18,10 @@ The owner plays music mostly from the browser (YouTube Music, Spotify Web), ofte
 
 ## Design
 - `media.rs`: `now()` returns `Option<MediaView { title, artist, app, playing, can_prev, can_toggle, can_next }>`; `control(action)` for prev/toggle/next. App name = Windows' display name for the session's AppUserModelId (`shell:AppsFolder\<aumid>` → "YouTube Music", "Spotify", "Google Chrome"); fallback the id trimmed of `.exe`. Asked from the existing PC page tick (2 s, only while the page is open); no session → section hidden; unsupported button → disabled.
-- `capture.rs` (mic/camera): a thread blocks on `RegNotifyChangeKeyValue` for both ConsentStore keys, then rescans: list of apps with `LastUsedTimeStop == 0`, name = file stem of the NonPackaged path or the package's display name. Emits `capture-changed { mic: [names], cam: [names] }` only when the set changes. Only runs while the switch is on.
-- Lip: two 6 px dots (amber mic, green camera) 8 px right of the lip box, outside the hit area, steady. Top mode only.
+- `capture.rs` (mic/camera): one thread blocks on `RegNotifyChangeKeyValue` (subtree) on the ConsentStore key, then rescans `microphone` and `webcam`: apps with `LastUsedTimeStop == 0`; name = file stem of the NonPackaged path ("Teams"), or for a packaged app the package name before `_`, last dot part ("WindowsCamera"). When the set changes it is stored in the app state and the view is emitted again (like weather). The thread sleeps in the wait (no CPU); with the switch off the view carries nothing.
+- Lip: two 6 px dots (amber mic, green camera) 8 px right of the lip box, outside the hit area, steady. Top mode, at rest only (the peek and the panel cover that spot; the PC page row says it there).
 - PC page row: "Microphone in use · Teams", "Camera in use · Chrome", or both; hidden when none.
-- Settings: `capture_dot: bool` (default true) in the PC group, text "On the notch while an app uses them."
+- Settings: `capture_dot: bool` (default true) in the PC group, text "On the notch and the PC page while an app uses them."
 
 ## Testing
 - Unit: AUMID/path to name; registry rescan result to view (mic only, cam only, both, none); media view mapping (missing artist, paused); settings default and round-trip.
