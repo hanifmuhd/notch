@@ -28,7 +28,8 @@ It downloads the newest installer, installs it quietly and starts the notch.
 - At rest (top of the screen): a small black lip in the middle of the top edge with a thin line as long as your session use. The line turns amber past your alert level and red when you are full (whichever of session or week stops you), and goes half bright when the numbers are old.
 - Rest the pointer on the lip for a moment and it grows into the notch: the double ring and your session % on the left, the time until the session resets on the right (`1:32`, or `45m` under an hour), `back in 1:32` when full, `ready` when no session is running. As soon as the pointer leaves, it goes back to the lip. Moving past it on the way to your browser tabs does nothing.
 - Click the lip or the notch, or press Enter, to open the panel; it grows out of the notch. Esc closes it. In the taskbar, resting the pointer on the capsule opens the panel as before.
-- The panel shows the rings large, one line per limit with its reset time, and "Runs out around" when you are using Claude faster than the clock.
+- The panel has pages, named along its top: **Usage**, **Prayer** (with prayer times on) and **Sessions** (with Task alerts on). Click a name or press ← → to switch. A prayer alert opens Prayer and a session that needs you opens Sessions; otherwise the panel opens on the page you used last.
+- **Usage** shows small rings beside one line per limit with its reset time ("Session runs out around" when you use the session faster than the clock), then one sentence on where your week ends ("At this pace the week ends near 82%. You'll last.", or in amber when it runs out before the reset) and one bar per day of the current week: how much of the weekly limit each day used, against a dashed even pace of 14% a day. Today's bar is lighter (the day isn't over), days to come are dashed boxes, and a day the PC was off says "off": its use lands on the next day's bar. Point at a bar for its numbers.
 - The gear opens the settings window (also in the tray menu). The refresh button updates now; it also updates by itself every 5 minutes.
 - When a newer version is out, Windows shows one notification ("Notch 1.4.1 is ready"), and the panel shows **Update to 1.4.1** (or whichever version) at the top. Click it and the notch downloads the new version, installs it and starts again by itself, with your settings kept.
 - Old numbers turn grey and show "As of" with the time. This happens when WSL is stopped, you are offline, or Claude returns an error.
@@ -78,6 +79,8 @@ Right-click the tray icon. Its tooltip shows the current numbers.
 Never reads your Claude login; only runs `claude /usage`.
 
 The app runs `claude -p --settings '{"disableAllHooks":true}' --output-format json /usage` (inside WSL when needed), reads the percentages and reset times from the answer, and keeps them on your PC. It does not open your Claude credentials file and does not contact claude.ai or api.anthropic.com itself.
+
+Usage history is kept in `history.json` beside the settings file: one week % per day of the current week, nothing else. It starts over when your week resets.
 
 Task alerts use Claude Code's own hooks. Each hook copies the whole event Claude Code hands it into a file in the app's folder on your PC. That copy can include your prompt, Claude's last reply, or the command or file it asked permission for. The app reads each file and deletes it within about a second. When you quit the app it deletes that folder, and the hooks then write nothing until it starts again (only if the app crashes can files wait for its next start). Nothing is sent anywhere.
 
@@ -208,3 +211,9 @@ Try each step on your own PC before a release, and write down anything that fail
 53. Let a reply of a minute or more finish: the notch shows "<project> finished", then the lip hops once.
 54. Cross your alert level, or log out of Claude Code: the notch opens by itself once. Week full with a low session: the line is red and full.
 55. Turn off Windows Animation effects: no light runs, the glow does not blink, nothing hops.
+
+Pages and usage history (v1.8)
+
+56. Open the panel: Usage, Prayer and Sessions are named at the top (only Usage with prayer times and Task alerts off, and then no names). Click each, then use ← →: the page changes and the panel resizes.
+57. The Usage page shows the week sentence and today's bar. After a day or two, each day has its own bar; turn the PC off for a day and that day says "off" while the next bar holds its use.
+58. Get a prayer alert, then open the notch: it opens on Prayer. Make Claude ask permission, then open it: it opens on Sessions.
