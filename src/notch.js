@@ -666,7 +666,8 @@ function takeFlash(vm) {
   if (vm) {
     takeFlash(vm); // a prayer banner that fired before we listened
     soundFor(vm);
+    const prev = lastVm; // a refresh may have arrived first: compare with it, so it cannot pop twice
     render(vm);
-    popFor(null, vm);
+    popFor(prev, vm);
   }
 })();
