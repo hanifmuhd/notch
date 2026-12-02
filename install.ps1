@@ -6,7 +6,9 @@ Write-Host 'Downloading Claude Notch...'
 curl.exe -fL -o $setup 'https://github.com/hanifmuhd/notch/releases/latest/download/ClaudeNotch-setup.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Download failed. Check your internet connection and try again.' }
 Write-Host 'Installing...'
-Start-Process $setup -ArgumentList '/S' -Wait
+$p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
 Remove-Item $setup
-Start-Process "$env:LOCALAPPDATA\Claude Notch\claude-notch.exe"
-Write-Host 'Claude Notch is installed and running at the top of your screen.'
+$exe = "$env:LOCALAPPDATA\Claude Notch\claude-notch.exe"
+if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw "The installer did not finish (exit code $($p.ExitCode)). Run ClaudeNotch-setup.exe from the latest release instead." }
+Start-Process $exe
+Write-Host 'Claude Notch is installed and running.'
