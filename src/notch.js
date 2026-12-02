@@ -298,8 +298,6 @@ let closeTimer;
 let hoverTimer;
 let settleTimer;
 let morphing = false; // the panel is growing or shrinking
-let peekMorphing = false; // the lip and the peek are trading places
-let peekTimer;
 let ageTimer;
 // Top of screen (tiny notch spec): the lip rests; the pointer brings the peek; a click opens.
 let peek = false;
@@ -338,10 +336,11 @@ function reportHits() {
   const box = (r) => ({ x: Math.floor(r.left), y: Math.floor(r.top), w: Math.ceil(r.width) + 1, h: Math.ceil(r.height) + 1 });
   const mid = innerWidth / 2; // the notch is centred in the window
   // At the top the lip's area is wider than the black, so the screen edge is easy to hit; while
-  // the shape grows or shrinks, the peek's full box counts.
+  // the peek grows, its full box counts.
   const pillRect = !isTop() ? pill.getBoundingClientRect()
     // a pop that the pointer has not come to keeps only the lip's strip: clicks below reach the app
-    : (!peek && !morphing && !peekMorphing) || (Date.now() < popUntil && !pointerIn && !isOpen) ? { left: mid - 100, top: 0, width: 200, height: 10 }
+    // the lip's strip also counts as soon as the peek starts shrinking: the pointer has left it
+    : (!peek && !morphing) || (Date.now() < popUntil && !pointerIn && !isOpen) ? { left: mid - 100, top: 0, width: 200, height: 10 }
       : { left: mid - (parseFloat(notch.style.getPropertyValue('--peek-w')) || 196) / 2, top: 0, width: parseFloat(notch.style.getPropertyValue('--peek-w')) || 196, height: 32 };
   const rects = [box(pillRect)];
   if (isOpen || morphing) {
@@ -369,13 +368,6 @@ function settle() {
   settleTimer = setTimeout(() => { morphing = false; reportHits(); }, reduced() ? 150 : MORPH + 100);
 }
 
-/** Lip to peek and back: only the peek's box counts meanwhile, never the panel's. */
-function settlePeek() {
-  peekMorphing = true;
-  clearTimeout(peekTimer);
-  peekTimer = setTimeout(() => { peekMorphing = false; reportHits(); }, reduced() ? 150 : MORPH + 100);
-}
-
 /** The lip and the peek are classes; taskbar mode has neither and keeps today's capsule. */
 function applyState() {
   notch.classList.toggle('is-rest', isTop() && !peek && !isOpen);
@@ -386,7 +378,6 @@ function setPeek(on) {
   clearTimeout(restTimer);
   if (on === peek) return;
   peek = on;
-  settlePeek();
   applyState();
   if (!on && afterPop) { const k = afterPop; afterPop = null; setTimeout(() => playLip(k), reduced() ? 0 : MORPH); }
   fitPanel();
