@@ -117,24 +117,47 @@ pub fn evaluate(
     (AlertState { session, week }, s_event.into_iter().chain(w_event).collect())
 }
 
+/// Reset times of full limits to announce: (limit, reset, told). Kept after telling so a
+/// shifted printed time is not told twice.
+pub type Back = Vec<(LimitKind, DateTime<Utc>, bool)>;
+
+/// Claude prints reset times in minutes and they drift: within this they are the same reset.
+const SAME_RESET_MINUTES: i64 = 10;
+
 /// Keeps the reset time of each full limit, to announce when it passes (back alert spec). It arms
-/// from the reading itself, so a restart while full still announces; a limit below 100% (Claude
-/// reset early) or a reset already past (a kept, stale reading) never arms it.
-pub fn track_back(back: &mut Vec<(LimitKind, DateTime<Utc>)>, r: &UsageReading, now: DateTime<Utc>) {
+/// from the reading itself, so a restart while full still announces; it follows Claude's latest
+/// printed time; a limit below 100% (Claude reset early) or a reset already past (a kept, stale
+/// reading) never arms it.
+pub fn track_back(back: &mut Back, r: &UsageReading, now: DateTime<Utc>) {
     for (kind, limit) in [(LimitKind::Session, &r.session), (LimitKind::Week, &r.week)] {
-        back.retain(|(k, _)| *k != kind || limit.used_pct >= 100.0);
-        if let Some(at) = limit.resets_at.filter(|at| limit.used_pct >= 100.0 && *at > now) {
-            if !back.iter().any(|(k, _)| *k == kind) {
-                back.push((kind, at));
+        if limit.used_pct < 100.0 {
+            back.retain(|(k, _, _)| *k != kind);
+            continue;
+        }
+        let Some(at) = limit.resets_at.filter(|at| *at > now) else { continue };
+        match back.iter_mut().find(|(k, _, _)| *k == kind) {
+            Some(e) if e.2 => {
+                if (at - e.1).num_minutes().abs() > SAME_RESET_MINUTES {
+                    *e = (kind, at, false); // a new window filled up again
+                }
             }
+            Some(e) => e.1 = at,
+            None => back.push((kind, at, false)),
         }
     }
 }
 
-/// The limits whose reset time has come, each announced once.
-pub fn back_due(back: &mut Vec<(LimitKind, DateTime<Utc>)>, now: DateTime<Utc>) -> Vec<AlertEvent> {
-    let due: Vec<AlertEvent> = back.iter().filter(|(_, at)| *at <= now).map(|(k, _)| AlertEvent::Back(*k)).collect();
-    back.retain(|(_, at)| *at > now);
+/// The limits whose reset time has come, each told once. A session that resets while the week is
+/// still full is not told: Claude is not back until the week resets.
+pub fn back_due(back: &mut Back, now: DateTime<Utc>) -> Vec<AlertEvent> {
+    let week_blocks = back.iter().any(|(k, at, told)| *k == LimitKind::Week && !told && *at > now);
+    let mut due = Vec::new();
+    for e in back.iter_mut().filter(|e| !e.2 && e.1 <= now) {
+        e.2 = true;
+        if !(e.0 == LimitKind::Session && week_blocks) {
+            due.push(AlertEvent::Back(e.0));
+        }
+    }
     due
 }
 
@@ -163,14 +186,14 @@ mod tests {
     fn full_arms_back_at_reset() {
         let mut back = Vec::new();
         track_back(&mut back, &reading(100.0, 20.0, at(3)), at(2));
-        assert_eq!(back, vec![(LimitKind::Session, at(3))]);
+        assert_eq!(back, vec![(LimitKind::Session, at(3), false)]);
         track_back(&mut back, &reading(100.0, 20.0, at(3)), at(2)); // a second reading adds nothing
         assert_eq!(back.len(), 1);
     }
 
     #[test]
     fn back_fires_once_at_reset_not_before() {
-        let mut back = vec![(LimitKind::Session, at(3))];
+        let mut back = vec![(LimitKind::Session, at(3), false)];
         assert!(back_due(&mut back, at(3) - Duration::minutes(1)).is_empty());
         assert_eq!(back_due(&mut back, at(3)), vec![AlertEvent::Back(LimitKind::Session)]);
         assert!(back_due(&mut back, at(3) + Duration::minutes(1)).is_empty());
@@ -178,7 +201,7 @@ mod tests {
 
     #[test]
     fn early_drop_below_full_clears_back() {
-        let mut back = vec![(LimitKind::Session, at(3))];
+        let mut back = vec![(LimitKind::Session, at(3), false)];
         track_back(&mut back, &reading(40.0, 20.0, at(3)), at(2));
         assert!(back.is_empty());
     }
@@ -191,12 +214,42 @@ mod tests {
     }
 
     #[test]
+    fn shifted_reset_time_moves_the_alert() {
+        let mut back = Vec::new();
+        track_back(&mut back, &reading(100.0, 20.0, at(3)), at(2));
+        track_back(&mut back, &reading(100.0, 20.0, at(3) + Duration::minutes(3)), at(2));
+        assert!(back_due(&mut back, at(3)).is_empty()); // not at the old time
+        assert_eq!(back_due(&mut back, at(3) + Duration::minutes(3)).len(), 1);
+    }
+
+    #[test]
+    fn no_second_alert_after_a_shift() {
+        let mut back = Vec::new();
+        track_back(&mut back, &reading(100.0, 20.0, at(3)), at(2));
+        assert_eq!(back_due(&mut back, at(3)).len(), 1);
+        // Claude still says full, now with a reset a minute later: the same reset, already told.
+        let later = at(3) + Duration::seconds(30);
+        track_back(&mut back, &reading(100.0, 20.0, at(3) + Duration::minutes(1)), later);
+        assert!(back_due(&mut back, at(3) + Duration::minutes(2)).is_empty());
+    }
+
+    #[test]
+    fn session_back_waits_for_a_full_week() {
+        let mut back = Vec::new();
+        track_back(&mut back, &reading(100.0, 100.0, at(3)), at(2)); // week resets at(30)
+        assert!(back_due(&mut back, at(3)).is_empty()); // still blocked by the week
+        assert_eq!(back_due(&mut back, at(30)), vec![AlertEvent::Back(LimitKind::Week)]);
+    }
+
+    #[test]
     fn session_and_week_back_are_separate() {
         let mut back = Vec::new();
         track_back(&mut back, &reading(100.0, 100.0, at(3)), at(2));
         assert_eq!(back.len(), 2);
-        assert_eq!(back_due(&mut back, at(3)), vec![AlertEvent::Back(LimitKind::Session)]);
-        assert_eq!(back_due(&mut back, at(30)), vec![AlertEvent::Back(LimitKind::Week)]);
+        // the week resets first here: each limit is told on its own
+        let mut back = vec![(LimitKind::Session, at(5), false), (LimitKind::Week, at(3), false)];
+        assert_eq!(back_due(&mut back, at(3)), vec![AlertEvent::Back(LimitKind::Week)]);
+        assert_eq!(back_due(&mut back, at(5)), vec![AlertEvent::Back(LimitKind::Session)]);
     }
 
     #[test]

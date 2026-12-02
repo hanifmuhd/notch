@@ -23,7 +23,9 @@ struct Inner {
     history: crate::history::History,
     history_path: PathBuf,
     /// Reset times of full limits, announced when they pass (back alert spec).
-    back: Vec<(crate::alerts::LimitKind, DateTime<Utc>)>,
+    back: crate::alerts::Back,
+    /// Recent foreground changes (time, window), to find the window in front when a prompt was sent.
+    fg_log: Vec<(DateTime<Utc>, isize)>,
     /// The window in front when each session's prompt was sent (jump spec): where it was typed.
     windows: std::collections::HashMap<String, isize>,
     /// Whether a noted window still exists (Win32 IsWindow; replaceable in tests).
@@ -66,6 +68,7 @@ impl AppState {
             history: crate::history::load(&history_path),
             history_path,
             back: Vec::new(),
+            fg_log: Vec::new(),
             windows: std::collections::HashMap::new(),
             alive: window_alive,
             settings,
@@ -227,11 +230,14 @@ impl AppState {
     pub fn apply_events(&self, events: Vec<(HookEvent, DateTime<Utc>, bool)>, now: DateTime<Utc>) -> Vec<Notice> {
         let mut s = self.lock();
         let finished_on = s.settings.task_finished;
-        // The prompt was just typed: the last window in front that is not the notch is its window.
-        let front = s.prev_foreground;
-        for (e, _, _) in &events {
-            if e.kind == crate::events::Kind::Prompt && front != 0 {
-                s.windows.insert(e.session_id.clone(), front);
+        // The window in front (never the notch) when the prompt was sent is where it was typed.
+        // Replayed events at start (quiet) get none: who knows where they were typed.
+        for (e, at, quiet) in &events {
+            if e.kind == crate::events::Kind::Prompt && !quiet {
+                let front = s.fg_log.iter().rev().find(|(t, _)| t <= at).map_or(s.prev_foreground, |(_, h)| *h);
+                if front != 0 {
+                    s.windows.insert(e.session_id.clone(), front);
+                }
             }
         }
         let notices = events.into_iter().filter_map(|(e, at, quiet)| s.sessions.apply(e, at, now, quiet, finished_on)).collect();
@@ -265,7 +271,19 @@ impl AppState {
     }
 
     pub fn set_prev_foreground(&self, hwnd: isize) {
-        self.lock().prev_foreground = hwnd;
+        self.note_foreground(hwnd, Utc::now());
+    }
+
+    /// Notes the window in front (never the notch) and when it got there.
+    pub fn note_foreground(&self, hwnd: isize, at: DateTime<Utc>) {
+        let mut s = self.lock();
+        s.prev_foreground = hwnd;
+        if s.fg_log.last().is_none_or(|(_, h)| *h != hwnd) {
+            s.fg_log.push((at, hwnd));
+            if s.fg_log.len() > 32 {
+                s.fg_log.remove(0);
+            }
+        }
     }
 }
 
@@ -413,6 +431,18 @@ mod tests {
         let rows = s.view(Local::now(), None).sessions;
         assert_eq!((rows[0].id.as_str(), rows[0].can_jump), ("a", true));
         assert_eq!(s.session_window("a"), Some(42));
+    }
+
+    #[test]
+    fn window_is_the_one_in_front_when_the_prompt_was_sent() {
+        use crate::events::{HookEvent, Kind};
+        let s = state();
+        let t0 = Utc::now() - Duration::seconds(10);
+        s.note_foreground(41, t0); // the terminal, where the prompt was typed
+        s.note_foreground(42, t0 + Duration::seconds(5)); // then a browser, before the file was read
+        let ev = (HookEvent { session_id: "a".into(), project: "own".into(), kind: Kind::Prompt }, t0 + Duration::seconds(2), false);
+        s.apply_events(vec![ev], Utc::now());
+        assert_eq!(s.session_window("a"), Some(41));
     }
 
     #[test]

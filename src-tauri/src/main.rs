@@ -835,8 +835,8 @@ fn apply_visibility(app: &AppHandle) {
     eprintln!("notch visible={want} show_notch={show_notch} fullscreen={fullscreen} foreground_class={}", fullscreen::foreground_class());
 }
 
-/// Brings a session's window to the front, restoring it if minimised (jump spec). False when the
-/// window is gone. Called only from the owner's click, so the notch owns the foreground and
+/// Brings a session's window to the front, restoring it if minimised (jump spec). False only when
+/// the window is gone. Called only from the owner's click, so the notch owns the foreground and
 /// Windows lets it hand that over.
 #[tauri::command]
 fn jump_session(state: State<AppState>, id: String) -> bool {
@@ -844,14 +844,15 @@ fn jump_session(state: State<AppState>, id: String) -> bool {
     #[cfg(windows)]
     {
         use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
+        use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SetForegroundWindow, ShowWindowAsync, SW_RESTORE};
         let w = HWND(hwnd as *mut _);
         unsafe {
             if IsIconic(w).as_bool() {
-                let _ = ShowWindow(w, SW_RESTORE);
+                let _ = ShowWindowAsync(w, SW_RESTORE); // async: a hung app cannot freeze the notch
             }
-            SetForegroundWindow(w).as_bool()
+            let _ = SetForegroundWindow(w);
         }
+        true // the window exists; Windows may still decline to bring it forward
     }
     #[cfg(not(windows))]
     {
