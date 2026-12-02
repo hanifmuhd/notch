@@ -407,6 +407,57 @@ function renderPages(vm) {
     t.tabIndex = on ? 0 : -1;
   }
   for (const p of document.querySelectorAll('.page')) p.hidden = p.dataset.page !== page;
+  syncPc();
+}
+
+// ---------- PC page (PC page design): sampled only while it is open ----------
+
+let pcTimer = null;
+const perSec = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : `${Math.round(b / 1e3)} kB/s`);
+
+function renderPc(v) {
+  const b = v.battery;
+  $('#pc-battery').hidden = !b;
+  if (b) {
+    $('#pc-batt-pct').textContent = `Battery ${b.pct}%`;
+    $('#pc-batt-text').textContent = b.text;
+    $('#pc-batt-bar').style.width = b.pct + '%';
+    $('#pc-batt-bar').parentElement.classList.toggle('is-low', b.low);
+  }
+  $('#pc-cpu').textContent = v.cpu == null ? '…' : `${v.cpu}%`;
+  $('#pc-mem').textContent = v.memory == null ? '…' : `${v.memory}%`;
+  $('#pc-down').textContent = v.down == null ? '…' : `↓ ${perSec(v.down)}`;
+  $('#pc-up').textContent = v.up == null ? 'Network' : `↑ ${perSec(v.up)}`;
+  $('#pc-down').parentElement.setAttribute('aria-label', v.down == null ? 'Network: measuring' : `Network: down ${perSec(v.down)}, up ${perSec(v.up)}`);
+}
+
+/** Asks Windows every 2 s while the PC page is open, and not at all otherwise. */
+function syncPc() {
+  const want = isOpen && page === 'pc';
+  if (want && !pcTimer) {
+    const tick = () => invoke('pc_stats').then(renderPc).catch(() => {});
+    tick();
+    pcTimer = setInterval(tick, 2000);
+  } else if (!want && pcTimer) {
+    clearInterval(pcTimer);
+    pcTimer = null;
+  }
+}
+
+function renderWeather(vm) {
+  const w = vm.weather;
+  const note = vm.weather_note;
+  $('#pc-weather').hidden = !w && !note;
+  $('#pc-wx-town').textContent = w ? `Weather · ${w.town}` : 'Weather';
+  $('#pc-wx-now').hidden = !w;
+  $('#pc-wx-day').hidden = !w;
+  $('#pc-wx-note').hidden = !note;
+  $('#pc-wx-note').textContent = note || '';
+  if (!w) return;
+  $('#pc-wx-temp').textContent = `${w.temp}°`;
+  $('#pc-wx-text').textContent = w.text;
+  $('#pc-wx-range').textContent = `High ${w.high}° · Low ${w.low}°`;
+  $('#pc-wx-rain').textContent = w.rain == null ? '' : `Rain ${w.rain}%`;
 }
 
 function showPage(name, focus) {
@@ -449,6 +500,7 @@ function render(vm) {
   $('#notice').hidden = vm.pill !== 'no_claude';
   renderHistory(vm);
   renderProjects(vm);
+  renderWeather(vm);
   renderPrayer(vm);
   renderSessions(vm);
   renderPages(vm);
@@ -604,6 +656,7 @@ function setOpen(open) {
   }
   if (open === isOpen) return;
   isOpen = open;
+  syncPc(); // the PC page stops measuring once the panel closes
   pill.setAttribute('aria-expanded', String(open));
   clearInterval(ageTimer);
   settle();

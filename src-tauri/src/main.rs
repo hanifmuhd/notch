@@ -9,6 +9,7 @@ mod hit;
 mod hooks;
 mod monitors;
 mod pace;
+mod pc;
 mod placement;
 mod prayer;
 mod prayer_zones;
@@ -20,6 +21,7 @@ mod tokens;
 mod tray;
 mod update;
 mod usage;
+mod weather;
 mod view;
 
 use alerts::AlertEvent;
@@ -27,7 +29,7 @@ use app_state::AppState;
 use chrono::{DateTime, Local, Utc};
 use serde::Serialize;
 use settings::Settings;
-use source::SystemRunner;
+use source::{Runner, SystemRunner};
 use placement::{notch_origin, pick_monitor, Rect};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -269,6 +271,9 @@ fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> 
     std::thread::spawn(move || update_mode(&handle)); // Show in may have changed
     if let Some(kick) = PRAYER_KICK.get() {
         let _ = kick.send(()); // prayer on/off, zone or reminder may have changed
+    }
+    if let Some(kick) = PC_KICK.get() {
+        let _ = kick.send(()); // weather on/off or the zone may have changed
     }
     let vm = emit(&app, announce(&events));
     // Both pages keep a copy of the settings; each reloads it after any save.
@@ -868,6 +873,70 @@ fn jump_session(state: State<AppState>, id: String) -> bool {
     }
 }
 
+/// The PC page's numbers (PC page design); the page asks every 2 s while it is open, and the
+/// rates come from the difference with the previous ask.
+#[tauri::command(async)] // off the main thread: reading the adapters can take a few ms
+fn pc_stats() -> pc::PcView {
+    static PREV: Mutex<Option<pc::Sample>> = Mutex::new(None);
+    let mut prev = PREV.lock().unwrap_or_else(|e| e.into_inner());
+    let (view, now) = pc::read(prev.as_ref());
+    *prev = Some(now);
+    view
+}
+
+/// Wakes the PC thread now (weather turned on, or the prayer zone changed).
+static PC_KICK: std::sync::OnceLock<std::sync::mpsc::Sender<()>> = std::sync::OnceLock::new();
+
+/// The PC page's background work (PC page design): the low-battery alert every minute, and the
+/// weather for the prayer zone's town every 30 minutes (5 after a failure). Nothing is sent with
+/// weather off.
+fn track_pc(app: AppHandle) {
+    let (kick, woken) = std::sync::mpsc::channel::<()>();
+    let _ = PC_KICK.set(kick);
+    std::thread::spawn(move || {
+        let mut armed = true;
+        let mut coords: Option<(String, (String, (f64, f64)))> = None; // zone → (town, coordinates)
+        let mut next_weather = std::time::Instant::now();
+        let mut last_town = String::new();
+        loop {
+            let s = app.state::<AppState>().settings();
+            if s.low_battery {
+                if let Some(b) = pc::battery_now().filter(|b| pc::low_battery_due(&mut armed, Some(b))) {
+                    toast(&app, format!("Battery at {}%", b.pct), "Plug in soon.".into());
+                }
+            }
+            let zone = s.prayer_zone.clone();
+            if s.weather_on && (zone != last_town || std::time::Instant::now() >= next_weather) {
+                last_town = zone.clone();
+                let places = prayer_zones::ZONES.iter().find(|(c, _)| *c == zone).map_or("Kuala Lumpur", |(_, p)| *p);
+                // Best-effort revocation: the certificate is still checked, but Windows often cannot
+                // reach Open-Meteo's revocation server (CRYPT_E_REVOCATION_OFFLINE), which failed every try.
+                let run = |url: &str| {
+                    let args = ["-s", "-f", "-m", "20", "-A", "Notch", "--ssl-revoke-best-effort", url];
+                    SystemRunner.run(source::CURL, &args, Duration::from_secs(25)).ok()
+                };
+                // The zone's towns in turn, until one is found in the zone's own state.
+                let found = coords.as_ref().filter(|(z, _)| *z == zone).map(|(_, c)| c.clone()).or_else(|| {
+                    let states = weather::state_names(&zone);
+                    let c = weather::towns_of(&zone, places).into_iter().take(4).find_map(|town| {
+                        let at = weather::parse_geocode_in(&run(&weather::geocode_url(&town))?, states)?;
+                        Some((town, at))
+                    })?;
+                    coords = Some((zone.clone(), c.clone()));
+                    Some(c)
+                });
+                let town = found.as_ref().map_or_else(|| weather::town_of(places), |(t, _)| t.clone());
+                let w = found.and_then(|(t, (lat, lon))| weather::parse_forecast(&t, &run(&weather::forecast_url(lat, lon))?));
+                let ok = w.is_some();
+                app.state::<AppState>().set_weather(&town, w);
+                emit(&app, None);
+                next_weather = std::time::Instant::now() + Duration::from_secs(if ok { 30 * 60 } else { 5 * 60 });
+            }
+            let _ = woken.recv_timeout(Duration::from_secs(60)); // or at once on a settings change
+        }
+    });
+}
+
 /// Whether the notch window is on screen now, for the page's start (it may miss the first event).
 #[tauri::command]
 fn notch_shown() -> bool {
@@ -937,6 +1006,7 @@ fn main() {
             focus_previous,
             notch_shown,
             jump_session,
+            pc_stats,
             list_distros,
             open_install_page,
             get_task_alerts,
@@ -954,6 +1024,7 @@ fn main() {
             tray::build(app.handle())?;
             track_events(app.handle().clone());
             track_prayer(app.handle().clone());
+            track_pc(app.handle().clone());
             refresh_hooks(app.handle().clone());
             apply_visibility(app.handle()); // show_notch=false must not flash the notch at launch
             #[cfg(debug_assertions)]

@@ -175,6 +175,24 @@ button { font: inherit; color: inherit; }
 .page[hidden] { display: none; }
 /* a section alone on its page needs no rule above it */
 .page > .prayer, .page > .sessions { margin-top: 0; padding-top: 0; border-top: 0; }
+/* PC page (PC page design): battery, the computer's numbers, weather */
+.pc__sec { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
+.pc__sec:first-child, .pc__sec[hidden] + .pc__sec { border-top: 0; padding-top: 0; }
+.pc__sec[hidden] { display: none; }
+.pc__row { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 13px; }
+.pc__row span { color: var(--ink-muted); }
+.pc__bar { height: 4px; margin-top: 6px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.pc__bar i { display: block; height: 100%; border-radius: inherit; background: var(--glow-green); }
+.pc__bar.is-low i { background: var(--alert); }
+.pc__three { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 8px; }
+.pc__three p { margin: 0; font-size: 12px; color: var(--ink-muted); }
+.pc__three b { display: block; font-size: 15px; color: var(--ink); }
+.pc__k { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.pc__wx { display: flex; align-items: baseline; gap: 10px; margin: 0 0 2px; }
+.pc__wx b { font-size: 22px; }
+.pc__wx span { font-size: 13px; color: var(--ink-muted); }
+.pc__note { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
+.pc__note[hidden], .pc__wx[hidden], .pc__row[hidden] { display: none; }
 .sessions__none { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
 .sessions__none[hidden] { display: none; }
 .prayer { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }

@@ -6,14 +6,14 @@ const { pagesOf, pageFor } = require('../src/pages.js');
 
 const vm = (o = {}) => ({ prayer: null, sessions: [], ...o });
 
-test('pages_usage_only', () => {
-  assert.deepEqual(pagesOf(vm(), false), ['usage']);
-  assert.deepEqual(pagesOf(vm(), null), ['usage']); // task alerts not read yet
+test('pages_usage_and_pc', () => {
+  assert.deepEqual(pagesOf(vm(), false), ['usage', 'pc']);
+  assert.deepEqual(pagesOf(vm(), null), ['usage', 'pc']); // task alerts not read yet
 });
 
 test('pages_all', () => {
-  assert.deepEqual(pagesOf(vm({ prayer: {} }), true), ['usage', 'prayer', 'sessions']);
-  assert.deepEqual(pagesOf(vm({ sessions: [{}] }), false), ['usage', 'sessions']); // a row still shows
+  assert.deepEqual(pagesOf(vm({ prayer: {} }), true), ['usage', 'prayer', 'sessions', 'pc']);
+  assert.deepEqual(pagesOf(vm({ sessions: [{}] }), false), ['usage', 'sessions', 'pc']); // a row still shows
 });
 
 test('open_on_prayer_for_banner', () => {
@@ -30,7 +30,8 @@ test('open_last_page', () => {
 });
 
 test('fallback_to_usage_when_last_gone', () => {
-  assert.equal(pageFor({ pages: ['usage'], reason: null, last: 'prayer' }), 'usage');
+  assert.equal(pageFor({ pages: ['usage', 'pc'], reason: null, last: 'prayer' }), 'usage');
+  assert.equal(pageFor({ pages: ['usage', 'pc'], reason: null, last: 'pc' }), 'pc');
   assert.equal(pageFor({ pages: ['usage', 'prayer'], reason: null, last: null }), 'usage');
 });
 

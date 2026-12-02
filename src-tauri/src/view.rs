@@ -58,6 +58,9 @@ pub struct ViewModel {
     pub history: Option<crate::history::HistoryView>,
     /// This session's share of tokens by project; filled by `AppState::view`.
     pub projects: Option<Vec<crate::tokens::Share>>,
+    /// The PC page's weather, or a note while it loads or failed; both None with weather off.
+    pub weather: Option<crate::weather::WeatherView>,
+    pub weather_note: Option<String>,
     /// The session shown in the pod beside the notch (working or needs you).
     pub pod: Option<Pod>,
     /// "top", "taskbar" or "taskbar_mini"; set by main.rs from the taskbar measurement.
@@ -310,7 +313,7 @@ pub fn build(
             }
         }
     };
-    ViewModel { pill, pill_text, session, week, updated_text, announce: None, refreshing: false, flash: None, sessions: Vec::new(), attention: 0, needs: 0, history: None, projects: None, pod: None, mode: "top", prayer: None, banner: None }
+    ViewModel { pill, pill_text, session, week, updated_text, announce: None, refreshing: false, flash: None, sessions: Vec::new(), attention: 0, needs: 0, history: None, projects: None, weather: None, weather_note: None, pod: None, mode: "top", prayer: None, banner: None }
 }
 
 #[cfg(test)]

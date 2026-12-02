@@ -16,6 +16,7 @@
     <button class="nav__item" type="button" data-group="prayer">Prayer</button>
     <button class="nav__item" type="button" data-group="sounds">Sounds</button>
     <button class="nav__item" type="button" data-group="alerts">Alert levels</button>
+    <button class="nav__item" type="button" data-group="pc">PC</button>
     <button class="nav__item" type="button" data-group="about">About</button>
     <p class="nav__note">Changes save as you make them.</p>
   </nav>
@@ -144,6 +145,14 @@
         <input class="range" id="t-week" type="range" min="50" max="99" step="1" value="90" data-threshold="week">
       </div>
       <p class="setting__hint">Full always alerts at 100%.</p>
+    </section>
+
+    <section class="group" id="g-pc" aria-labelledby="h-pc" hidden>
+      <h1 id="h-pc">PC</h1>
+      <label class="check"><input type="checkbox" id="s-weather" aria-describedby="s-weather-hint"><span>Weather</span></label>
+      <p class="setting__hint" id="s-weather-hint">For your prayer zone's town. Its name goes to Open-Meteo once to find it, then its location every 30 minutes.</p>
+      <label class="check"><input type="checkbox" id="s-low-battery" aria-describedby="s-low-battery-hint"><span>Low battery alert</span></label>
+      <p class="setting__hint" id="s-low-battery-hint">A notification at 20% when not plugged in.</p>
     </section>
 
     <section class="group" id="g-about" aria-labelledby="h-about" hidden>
