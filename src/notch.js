@@ -141,8 +141,16 @@ function renderPill(vm) {
   pill.classList.toggle('is-quiet', !flash && (!hasNumbers(vm) || vm.pill === 'stale'));
   // Screen readers get the whole closed state in one label.
   pill.setAttribute('aria-label', (flash && flash.text) || (hasNumbers(vm)
-    ? `Claude usage: session ${vm.session.value_text}, ${vm.session.span_text || vm.session.countdown_text}; week ${vm.week.value_text}${working(vm) ? '; a session is working' : ''}${moon ? '; a prayer alert is waiting' : ''}`
-    : left.textContent));
+    ? `Claude usage: session ${vm.session.value_text}, ${vm.session.span_text || vm.session.countdown_text}; week ${vm.week.value_text}${sessionsSaid(vm)}${moon ? '; a prayer alert is waiting' : ''}`
+    : left.textContent + sessionsSaid(vm)));
+}
+
+/** The sessions part of the label: the lip and the bell show it, so the label must say it too. */
+function sessionsSaid(vm) {
+  const pod = vm.pod;
+  const now = !pod ? '' : pod.status === 'needs_you' ? `; ${pod.project} needs you` : pod.status === 'working' ? `; ${pod.project} is working` : '';
+  const look = vm.attention > 0 ? `; ${vm.attention} ${vm.attention === 1 ? 'session needs' : 'sessions need'} a look` : '';
+  return now + look;
 }
 
 // ---------- the resting lip: its usage line (tiny notch spec) ----------
