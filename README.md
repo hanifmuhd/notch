@@ -1,113 +1,19 @@
 # Notch
 
-Notch is a small black notch joined to the top edge of your Windows screen (or a capsule in your taskbar). A double ring shows how much of your Claude 5-hour session limit (outside) and weekly limit (inside) you have used, next to the session % and the time until the session resets. At the top of the screen it rests as a small lip so you can see your app behind it; point at it to see the numbers, click it for more. It warns you before you run out, shows when a Claude Code session needs you, and hides itself while a full-screen app is on the same screen.
+A small notch at the top of your Windows screen (or a capsule in your taskbar) that shows how much of your Claude Code limits you have used. It rests as a thin line so you can see your app behind it; point at it for the numbers, click it for more.
 
-## Requirements
-
-- Windows 10 or 11 with WebView2 (already part of Windows 11).
-- Claude Code installed and logged in, either on Windows or inside WSL.
-
-If Claude Code is not found, the notch says so and links to the install page. It has no other way to read your limits.
+- Session and week limits, a warning before you run out, and a notice when the limit is back.
+- Alerts when a Claude Code session needs you or finishes.
+- Your week's use per day, and which projects used this session.
+- Optional prayer times for your JAKIM zone, and a PC page with battery, CPU, memory, network and weather.
 
 ## Install
 
-Either way installs for your user only, needs no admin rights, and also updates an older version.
+1. Download **[Notch-setup.exe](https://github.com/hanifmuhd/notch/releases/latest/download/Notch-setup.exe)** from the [latest release](https://github.com/hanifmuhd/notch/releases/latest).
+2. Run it. If Windows SmartScreen warns that the app is unrecognised (the installer is not signed), choose **More info**, then **Run anyway**.
 
-**With one command.** Open PowerShell (Start, type `PowerShell`) and paste:
+The notch appears when the install ends, and it updates itself from then on.
 
-```
-irm https://raw.githubusercontent.com/hanifmuhd/notch/main/install.ps1 | iex
-```
+Needs Windows 10 or 11 and [Claude Code](https://docs.claude.com/en/docs/claude-code/setup) installed and logged in, on Windows or in WSL. Notch never reads your Claude login: it only asks the `claude` command for your usage.
 
-It downloads the newest installer, installs it quietly and starts the notch.
-
-**With the installer.** Download `Notch-setup.exe` from the [latest release](https://github.com/hanifmuhd/notch/releases/latest) and run it. Windows SmartScreen may warn that the app is unrecognised, because the installer is not signed. Choose **More info**, then **Run anyway**. The notch appears at the top of your screen when the install ends.
-
-## Using it
-
-- At rest (top of the screen): a small black lip in the middle of the top edge with a thin line as long as your session use. The line turns amber past your alert level and red when you are full (whichever of session or week stops you), and goes half bright when the numbers are old.
-- Rest the pointer on the lip for a moment and it grows into the notch: the double ring and your session % on the left, the time until the session resets on the right (`1:32`, or `45m` under an hour), `back in 1:32` when full, `ready` when no session is running. As soon as the pointer leaves, it goes back to the lip. Moving past it on the way to your browser tabs does nothing.
-- Click the lip or the notch, or press Enter, to open the panel; it grows out of the notch. Esc closes it. In the taskbar, resting the pointer on the capsule opens the panel as before.
-- The panel has pages, named along its top: **Usage**, **Prayer** (with prayer times on) and **Sessions** (with Task alerts on). Click a name or press ← → to switch. A prayer alert opens Prayer and a session that needs you opens Sessions; otherwise the panel opens on the page you used last.
-- **Sessions** lists your Claude Code sessions. A session you typed into while the notch was running is a button: click it to bring that window to the front (restored if minimised), whether Claude runs in a WSL terminal, VS Code or the Claude desktop app. It brings the window, not a tab inside it.
-- **PC** shows your battery (%, charging or time left), CPU, memory and network (measured every 2 seconds only while this page is open), and the weather for your prayer zone's town: now, today's high and low, and the chance of rain. At 20% on battery you get one notification, again after you plug in.
-- When a limit was full, the notch tells you the moment it resets: a Windows notification ("Claude is ready again"), a short pop ("Session limit reset") and your alert sound.
-- **Usage** shows small rings beside one line per limit with its reset time ("Session runs out around" when you use the session faster than the clock), then one sentence on where your week ends ("At this pace the week ends near 82%. You'll last.", or in amber when it runs out before the reset) and one bar per day of the current week: how much of the weekly limit each day used, against a dashed even pace of 14% a day. Today's bar is lighter (the day isn't over), days to come are dashed boxes, and a day with no reading (the PC was off) says "no data": its use lands on the next day's bar. Point at a bar for its numbers. Days before the notch started keeping history stay blank.
-- Under it, **This session by project** shows which projects used the current 5-hour session: up to four, biggest first, each with its share of the session's tokens, then "Others". It counts Claude in WSL and on Windows and starts over when the session resets.
-- The gear opens the settings window (also in the tray menu). The refresh button updates now; it also updates by itself every 5 minutes.
-- When a newer version is out, Windows shows one notification ("Notch 1.4.1 is ready"), and the panel shows **Update to 1.4.1** (or whichever version) at the top. Click it and the notch downloads the new version, installs it and starts again by itself, with your settings kept.
-- Old numbers turn grey and show "As of" with the time. This happens when WSL is stopped, you are offline, or Claude returns an error.
-- If Claude Code is logged out, the notch says "Log in to Claude Code" and hides the old numbers until you run `claude`, then `/login`.
-- With **Task alerts** on, the notch tells you when a Claude Code session needs your permission or answer, and when a reply that took a minute or more finishes. The notch shows the line for a few seconds, then a bell with a count; the panel lists the sessions. Each also gives a Windows notification. Closing the panel clears the finished ones.
-- While a Claude Code session is working, a blue light runs from the middle of the lip to both ends, again and again with a short pause. When a session needs you, the notch opens by itself with the line for a few seconds, then an amber light pulls into the middle of the lip and an amber glow stays under it, blinking now and then, until you open the panel. When a task finishes, the notch shows it for a few seconds and the lip gives a small hop. Clicks in the first half second after the notch opens by itself go nowhere, so a click aimed at your app is not caught. In the taskbar, a blue glow round the whole capsule spreads from its middle to both ends while a session works, and a soft amber glow breathes around the capsule when one needs you. A session that stops sending news (Esc, a crash, a closed terminal) disappears after 10 minutes.
-- If Claude Code is logged out or missing, the notch opens once to say so and the amber glow stays until you open the panel.
-- With **Prayer times** on, the panel shows the next prayer for your JAKIM zone, its time and how long until it, a line since the previous prayer, and today's five times (Subuh, Zohor, Asar, Maghrib, Isyak). At each prayer time the notch shows a moon with "Maghrib · It's time to pray · 18:58" for a minute, and before it "Maghrib in 10 min · 18:58" for 20 seconds; each also gives a Windows notification. After that the prayer glow (green unless you change it) stays under the lip (in the taskbar, a small blue moon beside the numbers) until you open the notch. If the times cannot be downloaded, the panel says "Prayer times unavailable. Will retry." and nothing alerts.
-- **Sounds**: when more sessions need you, and before a prayer, the notch plays a bell; at the prayer time it plays your own azan if you added one, or the bell. The prayer sound wins over a bell, and opening the notch stops any sound.
-
-## Settings
-
-The gear in the panel, or **Settings…** in the tray menu, opens the settings window. Changes are saved as you make them, and Esc closes the window. Groups:
-
-- **Display**: Show in, Show on, Stay behind windows, Animate while Claude works.
-- **Claude**: Get usage from, Start WSL, Show when Claude needs you, Also when a task finishes.
-- **Prayer**: Prayer times, Zone, Remind before, Glow colour.
-- **PC**: Weather, Low battery alert.
-- **Sounds**: the bell, what Claude needs you plays, what the prayer time plays.
-- **Alert levels**: Session alert at, Week alert at.
-- **About**: your version, with **Check for updates** (or **Update to x.y.z** when one is out).
-
-- **Show in**: Top of screen (default) or Taskbar. In the taskbar the notch is a capsule just left of the tray that opens upward. When the taskbar gets crowded it shrinks to the rings, and when there is no room at all it moves to the top until room returns. An auto-hiding or vertical taskbar uses the top.
-- **Show on**: which screen the notch sits on, by the monitor's own name. If that screen is unplugged, it moves to your main screen.
-- **Stay behind windows**: off by default. On, the notch stays under other windows, so a maximised window covers it instead of the notch covering its title bar.
-- **Animate while Claude works**: on by default. Off, the empty part of the usage line turns blue while a session works (nothing moves) and the amber glow stays steady instead of blinking. In the taskbar, off shows a still blue dot on the ring instead of the light. Windows' "Animation effects" off does the same. Show on and Stay behind windows apply to Top only. The notch always sits in the middle of the screen.
-- **Get usage from**: Auto looks on Windows first, then in each WSL distro. Or pick Windows, or one WSL distro.
-- **Start WSL if it's stopped**: only for a WSL source. When off, the notch will not start WSL and shows old numbers instead.
-- **Show when Claude needs you** (Task alerts): adds the notch's own hooks to Claude Code's `settings.json` for the install it reads usage from, and removes them when you turn it off. Your other hooks stay as they are, and the first change keeps a copy as `settings.json.notch-backup`. It is greyed out until Claude Code is found, or while WSL is stopped and "Start WSL" is off.
-- **Glow colour** (Claude): the glow under the notch while Claude needs you or has no numbers, and round the taskbar capsule when a session needs you. Amber by default; six colours to choose from, each visible over light and dark apps.
-- **Also when a task finishes**: on by default. Off means only "needs you" alerts.
-- **Prayer times**: off by default. **Zone** is your JAKIM zone (default WLY01, Kuala Lumpur and Putrajaya). **Remind before**: Off, 5, 10 (default) or 15 minutes. **Glow colour**: the glow under the notch after a prayer alert (green by default). Zone, Remind before and Glow colour show while Prayer times is on.
-- **Bell**: Chime (default), Ding, Soft or Double. **Play** lets you hear it.
-- **Claude needs you**: Bell (default), My file or Off. **Prayer time**: Bell (default), My azan or Off; the reminder before a prayer plays the bell unless this is Off. **Choose file** takes an mp3, wav, ogg or m4a up to 10 MB and keeps a copy in the app's folder, so moving the original does not matter; **Remove** deletes the copy and goes back to the bell.
-- **Session alert at** and **Week alert at**: the percentage that triggers an amber warning and one Windows notification, from 50 to 99. At 100 percent it always alerts as full.
-
-## Tray menu
-
-Right-click the tray icon. Its tooltip shows the current numbers.
-
-- **Hide notch** or **Show notch**
-- **Start with Windows** (off by default)
-- **Settings…**
-- **Refresh now**
-- **Quit**
-
-## Privacy
-
-Never reads your Claude login; only runs `claude /usage`.
-
-The app runs `claude -p --settings '{"disableAllHooks":true}' --output-format json /usage` (inside WSL when needed), reads the percentages and reset times from the answer, and keeps them on your PC. It does not open your Claude credentials file and does not contact claude.ai or api.anthropic.com itself.
-
-This session by project reads Claude Code's own log files on your PC (`.claude/projects`, in WSL and in your Windows user folder), only the lines added since its last look, and keeps nothing but each project's token count in memory. It does not store or send any of your prompts or replies.
-
-Weather, when on (Settings, PC), sends a town name from your prayer zone (for example "Gombak") to Open-Meteo (`geocoding-api.open-meteo.com`) once to find its coordinates, then those coordinates to `api.open-meteo.com` every 30 minutes, with Windows' own `curl.exe`. Like any web request, Open-Meteo also sees your IP address; nothing else about you is sent. Battery, CPU, memory and network come from Windows itself and never leave your PC.
-
-Usage history is kept in `history.json` beside the settings file: one week % per day of the current week, nothing else. It starts over when your week resets.
-
-Task alerts use Claude Code's own hooks. Each hook copies the whole event Claude Code hands it into a file in the app's folder on your PC. That copy can include your prompt, Claude's last reply, or the command or file it asked permission for. The app reads each file and deletes it within about a second. When you quit the app it deletes that folder, and the hooks then write nothing until it starts again (only if the app crashes can files wait for its next start). Nothing is sent anywhere.
-
-Prayer times, when on, download your zone's times for this month from JAKIM's e-solat (`www.e-solat.gov.my`) with Windows' own `curl.exe`, and next month's on the last day of the month, so they are in before Maghrib. It also downloads when you change zone. Only the zone code and the month's first and last dates are sent. The times are kept beside the settings file. Last month's times are deleted after Subuh on the 1st, and another zone's times as soon as you change zone.
-
-To look for updates, the notch asks GitHub (`api.github.com`) for the newest release when it starts and every 6 hours, with Windows' own `curl.exe`. Nothing about you is sent. Clicking **Update** downloads the installer from the project's GitHub releases page.
-
-## Uninstall
-
-Turn **Show when Claude needs you** off first, so Claude Code's `settings.json` no longer lists the notch's hooks. If you forget, uninstalling still deletes the app's `events` folder, and the leftover hooks then do nothing; you can remove the lines containing `claude-notch` by hand.
-
-## Build from source
-
-On Windows, with Rust (MSVC toolchain) and `tauri-cli` installed, run from `src-tauri`:
-
-```
-cargo tauri build
-```
-
-The installer lands in `target\release\bundle\nsis\`. Run `cargo test` for the Rust tests and `node --test tests/*.test.js` for the page tests. Maintainer notes (building from WSL, releasing, the test checklist) are in [docs/MAINTAINING.md](docs/MAINTAINING.md).
+More: [full guide](docs/GUIDE.md) (settings, privacy, uninstall) · [maintainer notes](docs/MAINTAINING.md).

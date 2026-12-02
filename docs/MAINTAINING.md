@@ -1,6 +1,6 @@
 # Maintaining Notch
 
-Notes for whoever builds and releases Notch. Users only need the [README](../README.md).
+Notes for whoever builds and releases Notch. Users only need the [README](../README.md) and the [guide](GUIDE.md).
 
 ## Building from WSL
 
