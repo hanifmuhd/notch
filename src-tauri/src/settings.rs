@@ -106,6 +106,11 @@ pub struct Settings {
     pub claude_glow: Glow,
     #[serde(deserialize_with = "or_green")]
     pub prayer_glow: Glow,
+    /// PC page (PC page design): weather for the prayer zone's town, and the low-battery alert.
+    #[serde(deserialize_with = "or_on")]
+    pub weather_on: bool,
+    #[serde(deserialize_with = "or_on")]
+    pub low_battery: bool,
 }
 
 impl Default for Settings {
@@ -129,6 +134,8 @@ impl Default for Settings {
             animate: true,
             claude_glow: Glow::Amber,
             prayer_glow: Glow::Green,
+            weather_on: true,
+            low_battery: true,
         }
     }
 }
@@ -231,6 +238,8 @@ mod tests {
             animate: false,
             claude_glow: Glow::Amber,
             prayer_glow: Glow::Green,
+            weather_on: true,
+            low_battery: true,
         };
         save(&path, &s).unwrap();
         assert_eq!(load(&path), s);
@@ -296,6 +305,20 @@ mod tests {
         let path = dir.join("settings.json");
         save(&path, &Settings { animate: false, ..Settings::default() }).unwrap();
         assert!(!load(&path).animate);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pc_switches_default_on_and_round_trip() {
+        let d = Settings::default();
+        assert!(d.weather_on && d.low_battery);
+        let dir = test_dir("pc");
+        let path = dir.join("settings.json");
+        save(&path, &Settings { weather_on: false, low_battery: false, ..Settings::default() }).unwrap();
+        let s = load(&path);
+        assert!(!s.weather_on && !s.low_battery);
+        fs::write(&path, r#"{"session_threshold":75}"#).unwrap(); // a file from before the PC page
+        assert!(load(&path).weather_on);
         let _ = fs::remove_dir_all(&dir);
     }
 

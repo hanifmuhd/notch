@@ -34,6 +34,9 @@ struct Inner {
     wsl_projects: Option<(String, PathBuf)>,
     /// When finding the WSL home last failed: it is tried again after half an hour, not every refresh.
     wsl_lookup_failed: Option<std::time::Instant>,
+    /// The PC page's weather: the last forecast, and whether the last try failed.
+    weather: Option<crate::weather::WeatherView>,
+    weather_failed: bool,
     /// The window in front when each session's prompt was sent (jump spec): where it was typed.
     windows: std::collections::HashMap<String, isize>,
     /// Whether a noted window still exists (Win32 IsWindow; replaceable in tests).
@@ -81,6 +84,8 @@ impl AppState {
             shown: Vec::new(),
             wsl_projects: None,
             wsl_lookup_failed: None,
+            weather: None,
+            weather_failed: false,
             windows: std::collections::HashMap::new(),
             alive: window_alive,
             settings,
@@ -145,6 +150,14 @@ impl AppState {
         vm.pod = s.sessions.pod();
         if s.reading.as_ref().is_some_and(|r| r.session.resets_at.is_some()) {
             vm.projects = (!s.shown.is_empty()).then(|| s.shown.clone());
+        }
+        if s.settings.weather_on {
+            vm.weather = s.weather.clone();
+            vm.weather_note = match (&s.weather, s.weather_failed) {
+                (_, true) => Some("Weather unavailable. Will retry.".into()),
+                (None, false) => Some("Loading weather…".into()),
+                _ => None,
+            };
         }
         if !s.logged_out {
             vm.history = s.reading.as_ref().and_then(|r| crate::history::view(&s.history, &r.week, now));
@@ -320,6 +333,15 @@ impl AppState {
         let mut s = self.lock();
         s.shown = tally.shares();
         s.tally = tally;
+    }
+
+    /// Stores a weather try: the forecast, or a failure (the last forecast is kept but flagged).
+    pub fn set_weather(&self, w: Option<crate::weather::WeatherView>) {
+        let mut s = self.lock();
+        s.weather_failed = w.is_none();
+        if w.is_some() {
+            s.weather = w;
+        }
     }
 
     /// The window noted for a session, if any.

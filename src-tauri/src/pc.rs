@@ -65,6 +65,27 @@ pub fn battery(ac: Option<bool>, charging: bool, pct: Option<u8>, secs_left: Opt
     Some(BatteryView { pct, text, low: !on_ac && pct <= LOW_PCT })
 }
 
+/// Whether to tell the owner the battery is low: once when it gets low on battery, armed again
+/// once it is plugged in or back above 25%.
+pub fn low_battery_due(armed: &mut bool, b: Option<&BatteryView>) -> bool {
+    let Some(b) = b else { return false };
+    let on_battery = !matches!(b.text.as_str(), "Charging" | "Plugged in");
+    if !on_battery || b.pct > LOW_PCT + 5 {
+        *armed = true;
+        return false;
+    }
+    let due = *armed && b.low;
+    if due {
+        *armed = false;
+    }
+    due
+}
+
+/// The battery now, for the low-battery check.
+pub fn battery_now() -> Option<BatteryView> {
+    read_battery()
+}
+
 /// One reading of the counters the rates are made from.
 #[derive(Debug, Clone, Copy)]
 pub struct Sample {
@@ -170,6 +191,18 @@ mod tests {
         assert_eq!(rate(1_000, 5_000, 2.0), Some(2_000.0));
         assert_eq!(rate(5_000, 1_000, 2.0), None); // the adapter restarted: no spike, no negative
         assert_eq!(rate(1_000, 5_000, 0.0), None);
+    }
+
+    #[test]
+    fn low_battery_tells_once_until_charged() {
+        let low = battery(Some(false), false, Some(19), None);
+        let charging = battery(Some(true), true, Some(19), None);
+        let mut armed = true;
+        assert!(low_battery_due(&mut armed, low.as_ref()));
+        assert!(!low_battery_due(&mut armed, battery(Some(false), false, Some(15), None).as_ref())); // once
+        assert!(!low_battery_due(&mut armed, charging.as_ref())); // plugged in: armed again, no alert
+        assert!(low_battery_due(&mut armed, low.as_ref()));
+        assert!(!low_battery_due(&mut armed, None)); // no battery
     }
 
     #[test]

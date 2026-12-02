@@ -21,6 +21,7 @@ mod tokens;
 mod tray;
 mod update;
 mod usage;
+mod weather;
 mod view;
 
 use alerts::AlertEvent;
@@ -28,7 +29,7 @@ use app_state::AppState;
 use chrono::{DateTime, Local, Utc};
 use serde::Serialize;
 use settings::Settings;
-use source::SystemRunner;
+use source::{Runner, SystemRunner};
 use placement::{notch_origin, pick_monitor, Rect};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -880,6 +881,43 @@ fn pc_stats() -> pc::PcView {
     view
 }
 
+/// The PC page's background work (PC page design): the low-battery alert every minute, and the
+/// weather for the prayer zone's town every 30 minutes (5 after a failure). Nothing is sent with
+/// weather off.
+fn track_pc(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut armed = true;
+        let mut coords: Option<(String, (f64, f64))> = None;
+        let mut next_weather = std::time::Instant::now();
+        let mut last_town = String::new();
+        loop {
+            let s = app.state::<AppState>().settings();
+            if s.low_battery {
+                if let Some(b) = pc::battery_now().filter(|b| pc::low_battery_due(&mut armed, Some(b))) {
+                    toast(&app, format!("Battery at {}%", b.pct), "Plug in soon.".into());
+                }
+            }
+            let places = prayer_zones::ZONES.iter().find(|(c, _)| *c == s.prayer_zone).map_or("Kuala Lumpur", |(_, p)| *p);
+            let town = weather::town_of(places);
+            if s.weather_on && (town != last_town || std::time::Instant::now() >= next_weather) {
+                last_town = town.clone();
+                let run = |url: &str| SystemRunner.run(source::CURL, &["-s", "-f", "-m", "20", "-A", "Notch", url], Duration::from_secs(25)).ok();
+                let at = coords.as_ref().filter(|(t, _)| *t == town).map(|(_, c)| *c).or_else(|| {
+                    let c = weather::parse_geocode(&run(&weather::geocode_url(&town))?)?;
+                    coords = Some((town.clone(), c));
+                    Some(c)
+                });
+                let w = at.and_then(|(lat, lon)| weather::parse_forecast(&town, &run(&weather::forecast_url(lat, lon))?));
+                let ok = w.is_some();
+                app.state::<AppState>().set_weather(w);
+                emit(&app, None);
+                next_weather = std::time::Instant::now() + Duration::from_secs(if ok { 30 * 60 } else { 5 * 60 });
+            }
+            std::thread::sleep(Duration::from_secs(60));
+        }
+    });
+}
+
 /// Whether the notch window is on screen now, for the page's start (it may miss the first event).
 #[tauri::command]
 fn notch_shown() -> bool {
@@ -967,6 +1005,7 @@ fn main() {
             tray::build(app.handle())?;
             track_events(app.handle().clone());
             track_prayer(app.handle().clone());
+            track_pc(app.handle().clone());
             refresh_hooks(app.handle().clone());
             apply_visibility(app.handle()); // show_notch=false must not flash the notch at launch
             #[cfg(debug_assertions)]
