@@ -33,3 +33,13 @@ test('fallback_to_usage_when_last_gone', () => {
   assert.equal(pageFor({ pages: ['usage'], reason: null, last: 'prayer' }), 'usage');
   assert.equal(pageFor({ pages: ['usage', 'prayer'], reason: null, last: null }), 'usage');
 });
+
+test('reason_prayer_only_while_unseen', () => {
+  const { reasonFor } = require('../src/pages.js');
+  assert.equal(reasonFor({ flash: { prayer: true, seen: false }, moon: false, attention: 0 }), 'prayer');
+  // opened once during the banner: the next open goes back to the page you chose
+  assert.equal(reasonFor({ flash: { prayer: true, seen: true }, moon: false, attention: 0 }), null);
+  assert.equal(reasonFor({ flash: null, moon: true, attention: 0 }), 'prayer');
+  assert.equal(reasonFor({ flash: null, moon: false, attention: 2 }), 'needs');
+  assert.equal(reasonFor({ flash: null, moon: false, attention: 0 }), null);
+});

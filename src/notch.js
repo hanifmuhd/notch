@@ -590,7 +590,7 @@ function setOpen(open) {
   clearTimeout(hoverTimer);
   if (open && !isOpen && lastVm) {
     // A prayer alert opens Prayer, a session that waits or finished opens Sessions.
-    const reason = (flash && flash.prayer) || moon ? 'prayer' : lastVm.attention > 0 ? 'needs' : null;
+    const reason = reasonFor({ flash, moon, attention: lastVm.attention });
     page = pageFor({ pages: pagesOf(lastVm, tasksOn), reason, last: page });
     renderPages(lastVm);
   }
