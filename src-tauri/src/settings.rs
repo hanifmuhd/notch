@@ -37,6 +37,11 @@ fn or_default<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(d: D) ->
     Ok(T::deserialize(serde_json::Value::deserialize(d)?).unwrap_or_default())
 }
 
+/// Like `or_default`, for a switch that is on by default.
+fn or_on<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    Ok(bool::deserialize(serde_json::Value::deserialize(d)?).unwrap_or(true))
+}
+
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum SourcePref {
@@ -71,6 +76,7 @@ pub struct Settings {
     #[serde(deserialize_with = "or_default")]
     pub prayer_sound: SoundChoice,
     /// Split light and repeat glow blinks while the notch rests (tiny notch spec 4).
+    #[serde(deserialize_with = "or_on")]
     pub animate: bool,
 }
 
@@ -258,6 +264,18 @@ mod tests {
         let path = dir.join("settings.json");
         save(&path, &Settings { animate: false, ..Settings::default() }).unwrap();
         assert!(!load(&path).animate);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bad_animate_keeps_the_other_settings() {
+        let dir = test_dir("bad_animate");
+        let path = dir.join("settings.json");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&path, r#"{"session_threshold":75,"animate":"yes"}"#).unwrap();
+        let s = load(&path);
+        assert_eq!(s.session_threshold, 75); // not reset with everything else
+        assert!(s.animate); // the bad value falls back to the default, on
         let _ = fs::remove_dir_all(&dir);
     }
 
