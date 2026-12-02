@@ -38,6 +38,7 @@
       <p class="notice" id="notice" hidden><button class="link-btn" type="button" id="install">Install Claude Code to see your limits</button></p>
       <p class="notice" id="update" aria-live="polite" hidden><button class="link-btn" type="button" id="update-btn"></button></p>
       <div class="page" id="page-usage" data-page="usage" role="tabpanel" aria-labelledby="tab-usage">
+      <div class="usage-top">
       <div class="dial" id="dial-wrap" role="img" aria-label="Claude usage">
         <div class="dial__ring" id="dial"></div>
         <div class="dial__mid"><span class="dial__pct" id="dial-pct"></span><span class="dial__sub" id="dial-sub"></span></div>
@@ -46,6 +47,11 @@
         <div class="line" data-line="session"><i class="line__dot is-session"></i><span class="line__name">Session</span><span class="line__pct"></span><span class="line__when"></span></div>
         <div class="line" data-line="week"><i class="line__dot is-week"></i><span class="line__name">Week</span><span class="line__pct"></span><span class="line__when"></span></div>
         <p class="runs" id="runs" hidden></p>
+      </div>
+      </div>
+      <div class="hist" id="hist" hidden>
+        <p class="hist__say" id="hist-say"></p>
+        <div id="hist-chart"></div>
       </div>
       </div>
       <div class="page" id="page-prayer" data-page="prayer" role="tabpanel" aria-labelledby="tab-prayer" hidden>

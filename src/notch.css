@@ -112,6 +112,30 @@ button { font: inherit; color: inherit; }
 .dial__pct.is-full { color: var(--danger); }
 .dial__sub { margin-top: 4px; font-size: 11px; font-weight: 600; color: var(--ink-muted); }
 
+/* Usage page (usage history spec 5.5): small rings beside the two lines, then the week */
+.usage-top { display: flex; align-items: center; gap: 14px; }
+.usage-top .dial { width: 64px; height: 64px; margin: 0; flex: none; }
+.usage-top .dial__mid { display: none; } /* the lines beside it carry the numbers */
+.usage-top .lines { margin-top: 0; flex: 1; min-width: 0; }
+.hist { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.hist[hidden] { display: none; }
+.hist__say { margin: 0 0 8px; font-size: 13px; font-weight: 600; text-wrap: pretty; }
+.hist__say.is-ok b { color: var(--week); }
+.hist__say.is-alert { color: var(--alert); }
+.hist__say.is-full { color: var(--danger); }
+.hist__say.is-new { color: var(--ink-muted); }
+.hist__chart { display: block; overflow: visible; }
+.hist__base { stroke: var(--track); }
+.hist__pace { stroke: #f3f1ee66; stroke-dasharray: 3 4; }
+.hist__bar { fill: var(--week); }
+.hist__bar.is-today { fill-opacity: .55; } /* the day isn't over */
+.hist__future { fill: none; stroke: #ffffff33; stroke-dasharray: 3 3; }
+.hist__axis { fill: var(--ink-muted); font: 600 10.5px var(--font); }
+.hist__axis.is-today { fill: var(--ink); }
+.hist__axis.is-off { fill: var(--ink-faint); font-size: 9.5px; }
+.hist__peak { fill: var(--ink); font: 700 10.5px var(--font); }
+.hist__hit { fill: transparent; }
+
 /* one line per limit */
 .lines { margin-top: 14px; display: grid; gap: 6px; }
 .lines[hidden] { display: none; }

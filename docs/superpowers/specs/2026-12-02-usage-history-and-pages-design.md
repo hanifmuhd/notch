@@ -62,7 +62,7 @@ Anti-goals (a failure even if it works)
 
 - The week runs from `resets_at - 7 days` to `resets_at`, split at local midnight into 7 or 8 day slots (the first and last may be part-days); shown as 7 bars by merging a tiny first slot (under 2 hours) into the next one. *(Builder's call within this rule.)*
 - A day's bar = its `week_pct` minus the previous **recorded** day's `week_pct` (minus 0 for the first day of the week). Never negative (clamp to 0).
-- A past day with no entry: an **empty slot** (no bar, no number). The next recorded day's bar then holds those days' use too and is marked "includes days the PC was off" (shown in its tooltip and the chart's text label; drawn the same blue but with a short gap label "+off" under the day name).
+- A past day with no entry: an **empty slot** (no bar, no number). The next recorded day's bar then holds those days' use too and is marked "includes days the PC was off" (shown in its tooltip and the chart's text label; the missing day itself shows "off" in its empty column).
 - Today: drawn at reduced opacity (the day isn't over); label "Today".
 - Days still to come: an empty dashed box.
 - The largest finished-day bar carries its number above it (direct label). No other numbers on bars.
