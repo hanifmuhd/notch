@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { lineOf, eventOf } = require('../src/lip.js');
 
 const lim = (used_pct, level = 'normal') => ({ used_pct, level });
-const vm = (o = {}) => ({ pill: 'normal', session: lim(47), week: lim(30), attention: 0, flash: null, ...o });
+const vm = (o = {}) => ({ pill: 'normal', session: lim(47), week: lim(30), attention: 0, needs: 0, flash: null, ...o });
 
 test('line_session_only', () => {
   assert.deepEqual(lineOf(vm()), { hidden: false, pct: 47, level: 'normal', stale: false });
@@ -32,7 +32,7 @@ test('line_hidden_when_logged_out', () => {
 });
 
 test('event_needs_beats_flash', () => {
-  assert.equal(eventOf(vm(), vm({ attention: 1, flash: 'own needs you' })), 'needs');
+  assert.equal(eventOf(vm(), vm({ attention: 1, needs: 1, flash: 'own needs you' })), 'needs');
 });
 
 test('event_finished', () => {
@@ -60,4 +60,15 @@ test('event_no_reading_yet_is_quiet', () => {
 test('event_first_numbers_are_not_a_crossing', () => {
   assert.equal(eventOf(vm({ pill: 'no_data' }), vm({ session: lim(93, 'alert') })), null);
   assert.equal(eventOf(null, vm({ session: lim(93, 'alert') })), null);
+});
+
+test('event_finished_is_not_needs', () => {
+  // A finished session raises "needs a look" (attention) but nobody waits for you.
+  assert.equal(eventOf(vm(), vm({ attention: 1, flash: 'own finished' })), 'finished');
+  assert.equal(eventOf(vm(), vm({ attention: 1 })), null); // a short reply: no notice, no pop
+});
+
+test('event_needs_after_finished', () => {
+  // A finished session then asks for you: attention stays 1, needs rises.
+  assert.equal(eventOf(vm({ attention: 1 }), vm({ attention: 1, needs: 1, flash: 'own needs you' })), 'needs');
 });

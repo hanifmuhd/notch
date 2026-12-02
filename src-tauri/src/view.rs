@@ -52,6 +52,8 @@ pub struct ViewModel {
     /// Sessions that need you or finished, newest first (max 5); filled by `AppState::view`.
     pub sessions: Vec<SessionRow>,
     pub attention: usize,
+    /// Sessions that need you (not finished ones); filled by `AppState::view`.
+    pub needs: usize,
     /// The session shown in the pod beside the notch (working or needs you).
     pub pod: Option<Pod>,
     /// "top", "taskbar" or "taskbar_mini"; set by main.rs from the taskbar measurement.
@@ -303,7 +305,7 @@ pub fn build(
             }
         }
     };
-    ViewModel { pill, pill_text, session, week, updated_text, announce: None, refreshing: false, flash: None, sessions: Vec::new(), attention: 0, pod: None, mode: "top", prayer: None, banner: None }
+    ViewModel { pill, pill_text, session, week, updated_text, announce: None, refreshing: false, flash: None, sessions: Vec::new(), attention: 0, needs: 0, pod: None, mode: "top", prayer: None, banner: None }
 }
 
 #[cfg(test)]

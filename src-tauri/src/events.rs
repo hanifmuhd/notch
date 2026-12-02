@@ -208,6 +208,11 @@ impl Sessions {
         self.entries.iter().filter(|x| x.status != Status::Working).count()
     }
 
+    /// Entries that wait for you (needs you only): what pops the notch and plays the bell.
+    pub fn needs(&self) -> usize {
+        self.entries.iter().filter(|x| x.status == Status::NeedsYou).count()
+    }
+
     pub fn pod(&self) -> Option<Pod> {
         let active: Vec<&Entry> = self.entries.iter().filter(|x| x.status != Status::Finished).collect();
         let pick = active

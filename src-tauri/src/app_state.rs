@@ -101,6 +101,7 @@ impl AppState {
         vm.refreshing = s.in_flight;
         vm.sessions = s.sessions.rows();
         vm.attention = s.sessions.attention();
+        vm.needs = s.sessions.needs();
         vm.pod = s.sessions.pod();
         if s.settings.prayer_on {
             let place = crate::prayer_zones::ZONES
@@ -577,6 +578,7 @@ mod tests {
         s.apply_events(vec![ev("a", Kind::NeedsYou("m".into())), ev("b", Kind::Finished)], Utc::now());
         let vm = s.view(Local::now(), None);
         assert_eq!(vm.attention, 2);
+        assert_eq!(vm.needs, 1); // only the needs-you session waits for you
         assert_eq!(vm.sessions.len(), 2);
         assert_eq!(vm.sessions[0].status, "finished"); // newest first
         assert_eq!(vm.sessions[1].status, "needs_you");

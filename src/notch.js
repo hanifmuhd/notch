@@ -587,7 +587,7 @@ async function playAlert(kind) {
 /** Sounds for a view: a new prayer banner, or more sessions needing you than before. */
 function soundFor(vm) {
   if (vm.banner) playAlert(vm.banner.kind);
-  const a = vm.attention || 0;
+  const a = vm.needs || 0;
   if (seenAttention !== null && a > seenAttention && !vm.banner) playAlert('needs');
   seenAttention = a;
 }
@@ -614,7 +614,7 @@ function setGlow() {
 
 /** After a new view: pop the notch for what changed, and keep the glow for what waits. */
 function popFor(prev, vm) {
-  if (!vm.attention) glowNeeds = false; // answered in the terminal: nothing waits any more
+  if (!vm.needs) glowNeeds = false; // answered in the terminal: nothing waits any more
   if (!lineOf(vm).hidden) glowNoData = false;
   const ev = eventOf(prev, vm);
   if (!isOpen && ev === 'needs') glowNeeds = true;

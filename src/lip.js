@@ -23,7 +23,7 @@ function lineOf(vm) {
 
 /** What made the notch need to speak, comparing the previous view with this one (or null). */
 function eventOf(prev, vm) {
-  if (prev && vm.attention > prev.attention) return 'needs';
+  if (prev && vm.needs > prev.needs) return 'needs'; // finished sessions count in attention, not here
   if (vm.flash) return 'finished';
   // A crossing needs numbers before and after: the first reading after a start is not one.
   if (prev && !lineOf(prev).hidden && !lineOf(vm).hidden && RANK[worst(vm)] > RANK[worst(prev)]) return 'alert';
