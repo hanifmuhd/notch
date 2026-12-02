@@ -27,6 +27,8 @@ pub struct PcView {
     /// Bytes per second over Ethernet and Wi-Fi.
     pub down: Option<f64>,
     pub up: Option<f64>,
+    /// Now playing (now playing design); filled by the `pc_stats` command, not by `read`.
+    pub media: Option<crate::media::MediaView>,
 }
 
 /// Low battery (PC page design): at or below this, on battery.
@@ -119,7 +121,7 @@ pub fn read(prev: Option<&Sample>) -> (PcView, Sample) {
     let secs = prev.map_or(0.0, |p| now.at.duration_since(p.at).as_secs_f64());
     let cpu = prev.and_then(|p| cpu_pct(p.cpu?, now.cpu?));
     let net = prev.and_then(|p| net_rate(&p.net, &now.net, secs));
-    let view = PcView { battery: read_battery(), cpu, memory: read_memory(), down: net.map(|n| n.0), up: net.map(|n| n.1) };
+    let view = PcView { battery: read_battery(), cpu, memory: read_memory(), down: net.map(|n| n.0), up: net.map(|n| n.1), media: None };
     (view, now)
 }
 

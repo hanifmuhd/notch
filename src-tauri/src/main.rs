@@ -7,6 +7,7 @@ mod fullscreen;
 mod history;
 mod hit;
 mod hooks;
+mod media;
 mod monitors;
 mod pace;
 mod pc;
@@ -879,9 +880,23 @@ fn jump_session(state: State<AppState>, id: String) -> bool {
 fn pc_stats() -> pc::PcView {
     static PREV: Mutex<Option<pc::Sample>> = Mutex::new(None);
     let mut prev = PREV.lock().unwrap_or_else(|e| e.into_inner());
-    let (view, now) = pc::read(prev.as_ref());
+    let (mut view, now) = pc::read(prev.as_ref());
     *prev = Some(now);
+    drop(prev);
+    view.media = media::now();
     view
+}
+
+/// The PC page's player buttons: "prev", "toggle" or "next" (now playing design).
+#[tauri::command(async)]
+fn media_control(action: String) -> Result<(), String> {
+    media::control(&action)
+}
+
+/// The PC page's time bar: jump the current song to `ms` from its start.
+#[tauri::command(async)]
+fn media_seek(ms: u64) -> Result<(), String> {
+    media::seek(ms)
 }
 
 /// Wakes the PC thread now (weather turned on, or the prayer zone changed).
@@ -1007,6 +1022,8 @@ fn main() {
             notch_shown,
             jump_session,
             pc_stats,
+            media_control,
+            media_seek,
             list_distros,
             open_install_page,
             get_task_alerts,
