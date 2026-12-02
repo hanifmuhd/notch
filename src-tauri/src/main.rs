@@ -175,6 +175,7 @@ fn refresh(app: &AppHandle) {
         let result = catch_unwind(AssertUnwindSafe(|| app_state::fetch(&state, &SystemRunner)))
             .unwrap_or(app_state::Fetched::Failed);
         let events = state.finish_refresh(result);
+        state.scan_projects(&SystemRunner); // this session by project, from Claude's own logs
         emit(app, announce(&events));
         on_alert(app, events);
         if !state.take_refresh_again() || !state.try_start_refresh() {

@@ -31,7 +31,8 @@ It downloads the newest installer, installs it quietly and starts the notch.
 - The panel has pages, named along its top: **Usage**, **Prayer** (with prayer times on) and **Sessions** (with Task alerts on). Click a name or press ← → to switch. A prayer alert opens Prayer and a session that needs you opens Sessions; otherwise the panel opens on the page you used last.
 - **Sessions** lists your Claude Code sessions. A session you typed into while the notch was running is a button: click it to bring that window to the front (restored if minimised), whether Claude runs in a WSL terminal, VS Code or the Claude desktop app. It brings the window, not a tab inside it.
 - When a limit was full, the notch tells you the moment it resets: a Windows notification ("Claude is ready again"), a short pop ("Session limit reset") and your alert sound.
-- **Usage** shows small rings beside one line per limit with its reset time ("Session runs out around" when you use the session faster than the clock), then one sentence on where your week ends ("At this pace the week ends near 82%. You'll last.", or in amber when it runs out before the reset) and one bar per day of the current week: how much of the weekly limit each day used, against a dashed even pace of 14% a day. Today's bar is lighter (the day isn't over), days to come are dashed boxes, and a day with no reading (the PC was off) says "no data": its use lands on the next day's bar. Point at a bar for its numbers.
+- **Usage** shows small rings beside one line per limit with its reset time ("Session runs out around" when you use the session faster than the clock), then one sentence on where your week ends ("At this pace the week ends near 82%. You'll last.", or in amber when it runs out before the reset) and one bar per day of the current week: how much of the weekly limit each day used, against a dashed even pace of 14% a day. Today's bar is lighter (the day isn't over), days to come are dashed boxes, and a day with no reading (the PC was off) says "no data": its use lands on the next day's bar. Point at a bar for its numbers. Days before the notch started keeping history stay blank.
+- Under it, **This session by project** shows which projects used the current 5-hour session: up to four, biggest first, each with its share of the session's tokens, then "Others". It counts Claude in WSL and on Windows and starts over when the session resets.
 - The gear opens the settings window (also in the tray menu). The refresh button updates now; it also updates by itself every 5 minutes.
 - When a newer version is out, Windows shows one notification ("Notch 1.4.1 is ready"), and the panel shows **Update to 1.4.1** (or whichever version) at the top. Click it and the notch downloads the new version, installs it and starts again by itself, with your settings kept.
 - Old numbers turn grey and show "As of" with the time. This happens when WSL is stopped, you are offline, or Claude returns an error.
@@ -82,6 +83,8 @@ Right-click the tray icon. Its tooltip shows the current numbers.
 Never reads your Claude login; only runs `claude /usage`.
 
 The app runs `claude -p --settings '{"disableAllHooks":true}' --output-format json /usage` (inside WSL when needed), reads the percentages and reset times from the answer, and keeps them on your PC. It does not open your Claude credentials file and does not contact claude.ai or api.anthropic.com itself.
+
+This session by project reads Claude Code's own log files on your PC (`.claude/projects`, in WSL and in your Windows user folder), only the lines added since its last look, and keeps nothing but each project's token count in memory. It does not store or send any of your prompts or replies.
 
 Usage history is kept in `history.json` beside the settings file: one week % per day of the current week, nothing else. It starts over when your week resets.
 
@@ -219,6 +222,7 @@ Pages and usage history (v1.8)
 
 56. Open the panel: Usage, Prayer and Sessions are named at the top (only Usage with prayer times and Task alerts off, and then no names). Click each, then use ← →: the page changes and the panel resizes.
 57. The Usage page shows the week sentence and today's bar. After a day or two, each day has its own bar; turn the PC off for a day and that day says "no data" while the next bar holds its use.
+61. Work in two projects in one session: the Usage page lists both under "This session by project", the busier one first; the shares add up to 100%.
 58. Get a prayer alert, then open the notch: it opens on Prayer. Make Claude ask permission, then open it: it opens on Sessions.
 59. Send a prompt in a terminal, switch to another app, open Sessions and click that session's row: the terminal comes to the front (minimise it first: it is restored).
 60. Use up your session limit and wait for its reset time: "Claude is ready again" appears, the notch pops "Session limit reset" and the alert sound plays.

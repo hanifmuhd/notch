@@ -137,6 +137,17 @@ button { font: inherit; color: inherit; }
 .hist__pace-label { pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .hist__peak { fill: var(--ink); font: 700 10.5px var(--font); }
 .hist__hit { fill: transparent; }
+/* this session by project: name, a thin bar in the session colour, the share */
+.byproj { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.byproj[hidden] { display: none; }
+.byproj__title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.byproj__list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.byproj__row { display: grid; grid-template-columns: 96px 1fr 34px; align-items: center; gap: 10px; font-size: 12.5px; }
+.byproj__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.byproj__row.is-others .byproj__name { color: var(--ink-muted); }
+.byproj__bar { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.byproj__bar i { display: block; height: 100%; border-radius: inherit; background: var(--session); }
+.byproj__pct { text-align: right; font-weight: 700; }
 
 /* one line per limit */
 .lines { margin-top: 14px; display: grid; gap: 6px; }
