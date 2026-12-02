@@ -33,6 +33,10 @@ pub struct Notice {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SessionRow {
+    /// Claude's session id, for jumping to its window.
+    pub id: String,
+    /// A window was noted for this session and still exists; set by `AppState::view`.
+    pub can_jump: bool,
     pub project: String,
     pub status: &'static str,
     pub since_ms: i64,
@@ -196,11 +200,18 @@ impl Sessions {
             .rev()
             .take(MAX_ROWS)
             .map(|x| SessionRow {
+                id: x.session_id.clone(),
+                can_jump: false,
                 project: x.project.clone(),
                 status: x.status.name(),
                 since_ms: x.since.timestamp_millis(),
             })
             .collect()
+    }
+
+    /// Whether this session is still listed.
+    pub fn knows(&self, id: &str) -> bool {
+        self.entries.iter().any(|x| x.session_id == id)
     }
 
     /// Entries that need a look (needs you or finished), including ones past the 5 shown.

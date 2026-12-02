@@ -86,7 +86,7 @@ function renderSettings(screens) {
     zoneSel.replaceChildren(...groups.values());
   }
   zoneSel.value = settings.prayer_zone;
-  for (const name of ['bell', 'needs_sound', 'prayer_sound']) {
+  for (const name of ['bell', 'needs_sound', 'prayer_sound', 'claude_glow', 'prayer_glow']) {
     for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.checked = r.value === settings[name];
   }
   renderSounds();
@@ -122,6 +122,9 @@ $('#s-task-finished').addEventListener('change', (e) => save({ task_finished: e.
 $('#s-prayer-on').addEventListener('change', (e) => save({ prayer_on: e.target.checked }));
 zoneSel.addEventListener('change', () => save({ prayer_zone: zoneSel.value }));
 for (const r of document.querySelectorAll('input[name="prayer_remind"]')) r.addEventListener('change', () => save({ prayer_remind: Number(r.value) }));
+for (const name of ['claude_glow', 'prayer_glow']) {
+  for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.addEventListener('change', () => save({ [name]: r.value }));
+}
 for (const input of document.querySelectorAll('[data-threshold]')) {
   const key = input.dataset.threshold;
   input.addEventListener('input', () => { $(`[data-out="${key}"]`).textContent = input.value + '%'; });

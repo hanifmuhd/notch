@@ -107,6 +107,21 @@ fn on_alert(app: &AppHandle, events: Vec<AlertEvent>) {
     }
 }
 
+/// A full limit has reset: the toast, a pop with the notice, and the alert sound (back alert spec).
+fn announce_back(app: &AppHandle, events: Vec<AlertEvent>) {
+    let pop = events
+        .iter()
+        .map(|e| match e {
+            AlertEvent::Back(alerts::LimitKind::Session) => "Session limit reset",
+            _ => "Week limit reset",
+        })
+        .collect::<Vec<_>>()
+        .join(" · ");
+    emit_flash(app, announce(&events), Some(pop));
+    let _ = app.emit("back", ());
+    on_alert(app, events);
+}
+
 /// Titles of the events joined for screen readers, or None when there are none.
 fn announce(events: &[AlertEvent]) -> Option<String> {
     let now = Local::now();
@@ -820,6 +835,32 @@ fn apply_visibility(app: &AppHandle) {
     eprintln!("notch visible={want} show_notch={show_notch} fullscreen={fullscreen} foreground_class={}", fullscreen::foreground_class());
 }
 
+/// Brings a session's window to the front, restoring it if minimised (jump spec). False only when
+/// the window is gone. Called only from the owner's click, so the notch owns the foreground and
+/// Windows lets it hand that over.
+#[tauri::command]
+fn jump_session(state: State<AppState>, id: String) -> bool {
+    let Some(hwnd) = state.session_window(&id).filter(|h| app_state::window_alive(*h)) else { return false };
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SetForegroundWindow, ShowWindowAsync, SW_RESTORE};
+        let w = HWND(hwnd as *mut _);
+        unsafe {
+            if IsIconic(w).as_bool() {
+                let _ = ShowWindowAsync(w, SW_RESTORE); // async: a hung app cannot freeze the notch
+            }
+            let _ = SetForegroundWindow(w);
+        }
+        true // the window exists; Windows may still decline to bring it forward
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        false
+    }
+}
+
 /// Whether the notch window is on screen now, for the page's start (it may miss the first event).
 #[tauri::command]
 fn notch_shown() -> bool {
@@ -888,6 +929,7 @@ fn main() {
             install_update,
             focus_previous,
             notch_shown,
+            jump_session,
             list_distros,
             open_install_page,
             get_task_alerts,
@@ -918,7 +960,11 @@ fn main() {
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
                 let last = *LAST_REFRESH_START.lock().unwrap_or_else(|e| e.into_inner());
-                if due(Utc::now(), last) {
+                let back = handle.state::<AppState>().take_back_due(Utc::now());
+                if !back.is_empty() {
+                    announce_back(&handle, back);
+                    refresh(&handle); // the numbers have changed too
+                } else if due(Utc::now(), last) {
                     refresh(&handle);
                 }
                 std::thread::sleep(REFRESH_CHECK);

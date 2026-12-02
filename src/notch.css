@@ -189,6 +189,12 @@ button { font: inherit; color: inherit; }
 .sessions__list { margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff3d transparent; }
 .sessions__off { margin: 0; font-size: 12px; color: var(--ink-muted); }
 .session { display: flex; align-items: baseline; gap: 12px; min-height: 24px; font-size: 12.5px; }
+/* a row with a noted window is a button: the whole row brings that window forward (jump spec) */
+.session__jump { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; margin: 0 -6px; padding: 3px 6px;
+  border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.session__jump:hover { background: var(--hover); }
+.session__jump:active { background: #ffffff1f; }
+.session__jump:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .session__project { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session__status { color: var(--ink-muted); }
 .session__status.is-needs-you { color: var(--alert); }
@@ -217,8 +223,8 @@ button { font: inherit; color: inherit; }
 
 /* calm glow while a session needs you (owner's choice): it breathes three times to catch the
    eye, then stays as a steady glow, because a glow that animates forever costs CPU every frame */
-.notch[data-mode^="taskbar"].is-needs .pill, .notch[data-mode^="taskbar"].is-needs .panel { box-shadow: 0 2px 14px 1px #f0a54140; animation: breathe 2.4s ease-in-out 3; }
-@keyframes breathe { 0%, 100% { box-shadow: 0 2px 14px 1px #f0a54140; } 50% { box-shadow: 0 2px 18px 2px #f0a54166; } }
+.notch[data-mode^="taskbar"].is-needs .pill, .notch[data-mode^="taskbar"].is-needs .panel { box-shadow: 0 2px 14px 1px color-mix(in srgb, var(--claude-glow, var(--glow-amber)) 25%, transparent); animation: breathe 2.4s ease-in-out 3; }
+@keyframes breathe { 0%, 100% { box-shadow: 0 2px 14px 1px color-mix(in srgb, var(--claude-glow, var(--glow-amber)) 25%, transparent); } 50% { box-shadow: 0 2px 18px 2px color-mix(in srgb, var(--claude-glow, var(--glow-amber)) 40%, transparent); } }
 
 /* ---------- top of screen: rest as a lip, peek on hover, open on click (tiny notch spec) ---------- */
 
@@ -247,10 +253,11 @@ button { font: inherit; color: inherit; }
 .glow { position: absolute; top: 0; left: 50%; width: var(--peek-w, 196px); height: var(--closed-h); transform: translateX(-50%);
   border-radius: 0 0 var(--closed-r) var(--closed-r); opacity: 0; pointer-events: none; will-change: opacity;
   /* unslop-anything-ignore glow-shadow */ /* taste-skill-ignore */
-  box-shadow: 0 3px 16px 3px #f0a541a6;
+  box-shadow: 0 3px 16px 3px color-mix(in srgb, var(--claude-glow, var(--glow-amber)) 65%, transparent);
   transition: width var(--morph) var(--spring), height var(--morph) var(--spring), border-radius var(--morph) var(--out), opacity 300ms var(--out); }
 .notch.is-rest .glow { width: var(--lip-w); height: var(--lip-h); border-radius: 0 0 var(--lip-r) var(--lip-r); }
 .notch.is-glow .glow { opacity: 1; }
+.notch[data-glow="prayer"] .glow { box-shadow: 0 3px 16px 3px color-mix(in srgb, var(--prayer-glow, var(--glow-green)) 65%, transparent); }
 .glow.is-blink { animation: blink 2.4s ease-in-out var(--blinks, 1); }
 @keyframes blink { 50% { opacity: .3; } }
 .notch[data-mode^="taskbar"] .glow { display: none; }
@@ -300,7 +307,7 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   :root { --spring: linear; --morph: 1ms; }
   .panel__inner, .notch.is-open .panel__inner { filter: none; transition: opacity 120ms linear; }
-  .notch[data-mode^="taskbar"].is-needs .pill, .notch[data-mode^="taskbar"].is-needs .panel { animation: none; box-shadow: 0 0 0 1.5px var(--alert); }
+  .notch[data-mode^="taskbar"].is-needs .pill, .notch[data-mode^="taskbar"].is-needs .panel { animation: none; box-shadow: 0 0 0 1.5px var(--claude-glow, var(--glow-amber)); }
   .glow.is-blink { animation: none; }
   .ring__arc, .prayer__bar i { transition: none; }
   .icon-btn:active { transform: none; }

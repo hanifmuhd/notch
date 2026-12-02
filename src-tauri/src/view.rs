@@ -102,6 +102,7 @@ pub fn toast_text(e: &AlertEvent, now: DateTime<Local>) -> (String, String) {
         AlertEvent::Full(k, resets) => {
             (format!("{} limit full", name(k)), format!("Back {}", when_text(now, *resets)))
         }
+        AlertEvent::Back(k) => ("Claude is ready again".into(), format!("Your {} limit has reset.", name(k).to_lowercase())),
     }
 }
 
@@ -527,6 +528,13 @@ mod tests {
     #[test]
     fn pill_state_json() {
         assert_eq!(serde_json::to_string(&PillState::NoClaude).unwrap(), "\"no_claude\"");
+    }
+
+    #[test]
+    fn toast_text_back() {
+        let now = local(28, 10, 0);
+        assert_eq!(toast_text(&AlertEvent::Back(LimitKind::Session), now), ("Claude is ready again".to_string(), "Your session limit has reset.".to_string()));
+        assert_eq!(toast_text(&AlertEvent::Back(LimitKind::Week), now).1, "Your week limit has reset.");
     }
 
     #[test]

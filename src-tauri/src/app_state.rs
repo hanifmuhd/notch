@@ -22,6 +22,14 @@ struct Inner {
     /// One week % per day of the current week (usage history spec 5.1), kept in history.json.
     history: crate::history::History,
     history_path: PathBuf,
+    /// Reset times of full limits, announced when they pass (back alert spec).
+    back: crate::alerts::Back,
+    /// Recent foreground changes (time, window), to find the window in front when a prompt was sent.
+    fg_log: Vec<(DateTime<Utc>, isize)>,
+    /// The window in front when each session's prompt was sent (jump spec): where it was typed.
+    windows: std::collections::HashMap<String, isize>,
+    /// Whether a noted window still exists (Win32 IsWindow; replaceable in tests).
+    alive: fn(isize) -> bool,
     settings: Settings,
     settings_path: PathBuf,
     /// None = not looked for yet (never shown as "Claude not installed").
@@ -59,6 +67,10 @@ impl AppState {
             alerts_path,
             history: crate::history::load(&history_path),
             history_path,
+            back: Vec::new(),
+            fg_log: Vec::new(),
+            windows: std::collections::HashMap::new(),
+            alive: window_alive,
             settings,
             settings_path,
             // Auto re-detects on the first refresh; explicit prefs resolve at once.
@@ -96,6 +108,7 @@ impl AppState {
                         eprintln!("history: save failed: {e}");
                     }
                 }
+                crate::alerts::track_back(&mut inner.back, &r, Utc::now());
                 s.reading = Some(r);
                 s.logged_out = false;
             }
@@ -112,6 +125,9 @@ impl AppState {
         vm.announce = announce;
         vm.refreshing = s.in_flight;
         vm.sessions = s.sessions.rows();
+        for row in &mut vm.sessions {
+            row.can_jump = s.windows.get(&row.id).is_some_and(|h| (s.alive)(*h));
+        }
         vm.attention = s.sessions.attention();
         vm.needs = s.sessions.needs();
         vm.pod = s.sessions.pod();
@@ -214,7 +230,20 @@ impl AppState {
     pub fn apply_events(&self, events: Vec<(HookEvent, DateTime<Utc>, bool)>, now: DateTime<Utc>) -> Vec<Notice> {
         let mut s = self.lock();
         let finished_on = s.settings.task_finished;
-        events.into_iter().filter_map(|(e, at, quiet)| s.sessions.apply(e, at, now, quiet, finished_on)).collect()
+        // The window in front (never the notch) when the prompt was sent is where it was typed.
+        // Replayed events at start (quiet) get none: who knows where they were typed.
+        for (e, at, quiet) in &events {
+            if e.kind == crate::events::Kind::Prompt && !quiet {
+                let front = s.fg_log.iter().rev().find(|(t, _)| t <= at).map_or(s.prev_foreground, |(_, h)| *h);
+                if front != 0 {
+                    s.windows.insert(e.session_id.clone(), front);
+                }
+            }
+        }
+        let notices = events.into_iter().filter_map(|(e, at, quiet)| s.sessions.apply(e, at, now, quiet, finished_on)).collect();
+        let inner = &mut *s;
+        inner.windows.retain(|id, _| inner.sessions.knows(id));
+        notices
     }
 
     /// Clears finished sessions older than 30 min; true if any went.
@@ -227,12 +256,34 @@ impl AppState {
         self.lock().sessions.seen()
     }
 
+    /// The window noted for a session, if any.
+    pub fn session_window(&self, id: &str) -> Option<isize> {
+        self.lock().windows.get(id).copied()
+    }
+
+    /// Full limits whose reset time has come, each once.
+    pub fn take_back_due(&self, now: DateTime<Utc>) -> Vec<AlertEvent> {
+        crate::alerts::back_due(&mut self.lock().back, now)
+    }
+
     pub fn prev_foreground(&self) -> isize {
         self.lock().prev_foreground
     }
 
     pub fn set_prev_foreground(&self, hwnd: isize) {
-        self.lock().prev_foreground = hwnd;
+        self.note_foreground(hwnd, Utc::now());
+    }
+
+    /// Notes the window in front (never the notch) and when it got there.
+    pub fn note_foreground(&self, hwnd: isize, at: DateTime<Utc>) {
+        let mut s = self.lock();
+        s.prev_foreground = hwnd;
+        if s.fg_log.last().is_none_or(|(_, h)| *h != hwnd) {
+            s.fg_log.push((at, hwnd));
+            if s.fg_log.len() > 32 {
+                s.fg_log.remove(0);
+            }
+        }
     }
 }
 
@@ -250,6 +301,19 @@ impl Inner {
         }
         events
     }
+}
+
+/// Whether a window handle still names a window.
+#[cfg(windows)]
+pub fn window_alive(hwnd: isize) -> bool {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::IsWindow;
+    hwnd != 0 && unsafe { IsWindow(Some(HWND(hwnd as *mut _))) }.as_bool()
+}
+
+#[cfg(not(windows))]
+pub fn window_alive(_hwnd: isize) -> bool {
+    false
 }
 
 /// Auto must probe (slow), so it starts undetected and the next refresh detects.
@@ -351,6 +415,55 @@ mod tests {
             week: Limit { used_pct: 10.0, resets_at: Some(now + Duration::days(3)) },
             fetched_at: now,
         }
+    }
+
+    fn prompt(id: &str) -> (crate::events::HookEvent, DateTime<Utc>, bool) {
+        use crate::events::{HookEvent, Kind};
+        (HookEvent { session_id: id.into(), project: "own".into(), kind: Kind::Prompt }, Utc::now(), false)
+    }
+
+    #[test]
+    fn prompt_notes_the_window_in_front() {
+        let s = state();
+        s.set_prev_foreground(42);
+        s.lock().alive = |h| h == 42;
+        s.apply_events(vec![prompt("a")], Utc::now());
+        let rows = s.view(Local::now(), None).sessions;
+        assert_eq!((rows[0].id.as_str(), rows[0].can_jump), ("a", true));
+        assert_eq!(s.session_window("a"), Some(42));
+    }
+
+    #[test]
+    fn window_is_the_one_in_front_when_the_prompt_was_sent() {
+        use crate::events::{HookEvent, Kind};
+        let s = state();
+        let t0 = Utc::now() - Duration::seconds(10);
+        s.note_foreground(41, t0); // the terminal, where the prompt was typed
+        s.note_foreground(42, t0 + Duration::seconds(5)); // then a browser, before the file was read
+        let ev = (HookEvent { session_id: "a".into(), project: "own".into(), kind: Kind::Prompt }, t0 + Duration::seconds(2), false);
+        s.apply_events(vec![ev], Utc::now());
+        assert_eq!(s.session_window("a"), Some(41));
+    }
+
+    #[test]
+    fn row_cannot_jump_without_a_live_window() {
+        let s = state();
+        s.apply_events(vec![prompt("a")], Utc::now()); // nothing was in front yet
+        assert!(!s.view(Local::now(), None).sessions[0].can_jump);
+        s.set_prev_foreground(42);
+        s.lock().alive = |_| false; // the window was closed
+        s.apply_events(vec![prompt("b")], Utc::now());
+        assert!(s.view(Local::now(), None).sessions.iter().all(|r| !r.can_jump));
+    }
+
+    #[test]
+    fn window_note_goes_with_the_session() {
+        use crate::events::{HookEvent, Kind};
+        let s = state();
+        s.set_prev_foreground(42);
+        s.apply_events(vec![prompt("a")], Utc::now());
+        s.apply_events(vec![(HookEvent { session_id: "a".into(), project: "own".into(), kind: Kind::End }, Utc::now(), false)], Utc::now());
+        assert_eq!(s.session_window("a"), None);
     }
 
     #[test]

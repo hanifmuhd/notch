@@ -313,17 +313,37 @@ function renderLine(key, lv) {
   row.querySelector('.line__when').textContent = lv.span_text || lv.reset_text;
 }
 
+let sessionsKey = '';
+
 function renderSessions(vm) {
   const rows = vm.sessions || [];
   const off = tasksOn === false;
   $('#sessions').hidden = rows.length === 0 && !off;
   $('#sessions-off').hidden = !off || rows.length > 0;
   $('#sessions-none').hidden = rows.length > 0 || off;
+  // Claude's tool events arrive every few seconds without changing the rows: rebuilding them each
+  // time would drop keyboard focus and swallow a click that straddles the rebuild.
+  const key = JSON.stringify(rows.map((r) => [r.id, r.status, r.can_jump, r.project, ageText(r.since_ms)]));
+  if (key === sessionsKey) return;
+  sessionsKey = key;
   $('#session-list').replaceChildren(...rows.map((r) => {
     const li = el('li', 'session');
     const label = { needs_you: 'needs you', working: 'working', finished: 'finished' }[r.status] || r.status;
-    li.append(
-      el('span', 'session__project', r.project || 'Claude'),
+    const project = r.project || 'Claude';
+    // With a window noted for it, the row is a button that brings that window forward (jump spec).
+    const row = r.can_jump ? el('button', 'session__jump') : li;
+    if (r.can_jump) {
+      row.type = 'button';
+      row.setAttribute('aria-label', `Bring ${project}'s window to the front (${label})`);
+      row.addEventListener('click', () => {
+        call('jump_session', { id: r.id }).then((ok) => {
+          if (ok === false && lastVm) { r.can_jump = false; renderSessions(lastVm); } // the window is gone
+        });
+      });
+      li.append(row);
+    }
+    row.append(
+      el('span', 'session__project', project),
       el('span', 'session__status is-' + r.status.replace('_', '-'), label),
       el('span', 'session__age', ageText(r.since_ms)),
     );
@@ -675,6 +695,9 @@ async function followSettings() {
   const s = await call('get_settings');
   if (!s) return; // not loaded yet, or the call failed; keep what is shown
   soundSettings = s;
+  // glow colours: the page's swatch tokens, one for Claude's glow and one for the prayer glow
+  notch.style.setProperty('--claude-glow', `var(--glow-${s.claude_glow || 'amber'})`);
+  notch.style.setProperty('--prayer-glow', `var(--glow-${s.prayer_glow || 'green'})`);
   animateOn = s.animate !== false;
   if (lastVm) { renderPill(lastVm); renderLip(lastVm); } // the switch may have turned Split (or the taskbar's dot) on or off
   // The window may have switched Task alerts: read it again, keeping the last answer meanwhile so
@@ -757,6 +780,7 @@ setInterval(() => { if (glowWas && animateOn) blink(1); }, 30000);
 function setGlow() {
   const on = isTop() && !isOpen && (glowNeeds || glowNoData || moon || !!(flash && flash.prayer && !flash.seen));
   notch.classList.toggle('is-glow', on);
+  notch.dataset.glow = glowNeeds || glowNoData ? 'claude' : 'prayer'; // Claude's wait comes first
   if (on && !glowWas) blink(3);
   glowWas = on;
 }
@@ -812,6 +836,7 @@ function takeFlash(vm) {
   // It also says when the pointer arrives: a cursor that stops right after input is switched on
   // never sends mouseenter.
   await listen('pointer', (e) => { if (e.payload) hoverIn(); else hoverOut(); });
+  await listen('back', () => playAlert('needs')); // a full limit has reset
   const onShown = (on) => { shown = on !== false; if (lastVm) renderLip(lastVm); };
   await listen('notch-shown', (e) => onShown(e.payload));
   onShown(await call('notch_shown'));

@@ -12,6 +12,13 @@
   --track: #ffffff24;
   --line: #ffffff17;
   --hover: #ffffff14;
+  /* glow colours (glow colours spec): the six swatches, each checked over light and dark apps */
+  --glow-amber: #f0a541;
+  --glow-green: #2fbf7a;
+  --glow-teal: #22b3c9;
+  --glow-blue: #6f8cff;
+  --glow-purple: #a77bff;
+  --glow-pink: #ff6faa;
 
   /* semantic */
   --surface: var(--black);
