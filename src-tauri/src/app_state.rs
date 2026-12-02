@@ -37,6 +37,8 @@ struct Inner {
     /// The PC page's weather: the last forecast, and whether the last try failed.
     weather: Option<crate::weather::WeatherView>,
     weather_failed: bool,
+    /// Apps using the microphone or camera now (capture thread).
+    capture: Option<crate::capture::CaptureView>,
     weather_at: Option<std::time::Instant>,
     /// The window in front when each session's prompt was sent (jump spec): where it was typed.
     windows: std::collections::HashMap<String, isize>,
@@ -87,6 +89,7 @@ impl AppState {
             wsl_lookup_failed: None,
             weather: None,
             weather_failed: false,
+            capture: None,
             weather_at: None,
             windows: std::collections::HashMap::new(),
             alive: window_alive,
@@ -160,6 +163,9 @@ impl AppState {
                 (None, false) => Some("Loading weather…".into()),
                 _ => None,
             };
+        }
+        if s.settings.capture_dot {
+            vm.capture = s.capture.clone();
         }
         if !s.logged_out {
             vm.history = s.reading.as_ref().and_then(|r| crate::history::view(&s.history, &r.week, now));
@@ -335,6 +341,14 @@ impl AppState {
         let mut s = self.lock();
         s.shown = tally.shares();
         s.tally = tally;
+    }
+
+    /// Stores what the capture thread found; true when it changed (the view goes out again).
+    pub fn set_capture(&self, c: Option<crate::capture::CaptureView>) -> bool {
+        let mut s = self.lock();
+        let changed = s.capture != c;
+        s.capture = c;
+        changed
     }
 
     /// Stores a weather try for `town`: the forecast, or a failure. After a failure the last
@@ -517,6 +531,18 @@ mod tests {
     fn prompt(id: &str) -> (crate::events::HookEvent, DateTime<Utc>, bool) {
         use crate::events::{HookEvent, Kind};
         (HookEvent { session_id: id.into(), project: "own".into(), kind: Kind::Prompt }, Utc::now(), false)
+    }
+
+    #[test]
+    fn capture_shows_only_with_the_switch_on() {
+        let c = crate::capture::CaptureView { mic: true, cam: false, text: "Microphone in use · Teams".into() };
+        let s = state();
+        assert!(s.set_capture(Some(c.clone())));
+        assert!(!s.set_capture(Some(c.clone())), "same set is not a change");
+        assert_eq!(s.view(Local::now(), None).capture, Some(c.clone()));
+        let off = test_state(Settings { capture_dot: false, ..Settings::default() });
+        off.set_capture(Some(c));
+        assert_eq!(off.view(Local::now(), None).capture, None);
     }
 
     #[test]

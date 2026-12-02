@@ -133,3 +133,6 @@ Pages and usage history (v1.8)
 60. Use up your session limit and wait for its reset time: "Claude is ready again" appears, the notch pops "Session limit reset" and the alert sound plays.
 61. Work in two projects in one session: the Usage page lists both under "This session by project", the busier one first; the shares add up to 100%.
 62. Open the PC page: battery, CPU, memory and network show and change every 2 seconds; the weather shows your zone's town. Close the panel: the notch's CPU drops back. Turn Weather off in Settings: the weather section goes.
+63. Open the Music page with nothing playing: it says "Nothing playing". Play a song in YouTube Music in a Chrome tab, then in the installed YouTube Music app, then in the Spotify app (and Apple Music if installed): the Music page shows the song, artist, album picture and the app's name; previous, play/pause and next work; drag the time bar to 1:00 and the song jumps there (or the bar has no knob for a player that refuses jumps).
+64. Join a call or open Voice Recorder: an amber dot appears right of the lip and the PC page says "Microphone in use · <app>". Open the Camera app: a green dot. Close them: the dots go. Turn "Mic and camera dot" off in Settings: dot and line go at once.
+65. Switch Show in to Taskbar with the mic in use: no dot (Windows shows its own mic icon by the clock).

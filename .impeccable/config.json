@@ -11,6 +11,24 @@
         ],
         "createdAt": "2026-11-05T05:03:55.379Z",
         "reason": "Claude: all 6 flags are the segmented-control track's 2px inset; each segment is its own padded pill (8px x 10px)"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/now-playing/mock.html"
+        ],
+        "createdAt": "2026-12-02T09:52:58.579Z",
+        "reason": "Claude: flags the PC page's 1px section divider (shipped .pc__sec pattern, 10px gap), not a bordered container"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "docs/design/now-playing/mock.html"
+        ],
+        "createdAt": "2026-12-02T09:52:58.589Z",
+        "reason": "Claude: mockup has only single-line text at 1.4 body leading; the real panel gets its own check in task 2"
       }
     ]
   }

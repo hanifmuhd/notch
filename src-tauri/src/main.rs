@@ -2,11 +2,13 @@
 
 mod alerts;
 mod app_state;
+mod capture;
 mod events;
 mod fullscreen;
 mod history;
 mod hit;
 mod hooks;
+mod media;
 mod monitors;
 mod pace;
 mod pc;
@@ -884,6 +886,30 @@ fn pc_stats() -> pc::PcView {
     view
 }
 
+/// The Music page's player, asked every 2 s while that page is open (music page design).
+#[tauri::command(async)]
+fn media_now() -> Option<media::MediaView> {
+    media::now()
+}
+
+/// The PC page's player buttons: "prev", "toggle" or "next" (now playing design).
+#[tauri::command(async)]
+fn media_control(action: String) -> Result<(), String> {
+    media::control(&action)
+}
+
+/// The album picture, asked by the page only when `art_id` changes.
+#[tauri::command(async)]
+fn media_art() -> Option<String> {
+    media::art()
+}
+
+/// The PC page's time bar: jump the current song to `ms` from its start.
+#[tauri::command(async)]
+fn media_seek(ms: u64) -> Result<(), String> {
+    media::seek(ms)
+}
+
 /// Wakes the PC thread now (weather turned on, or the prayer zone changed).
 static PC_KICK: std::sync::OnceLock<std::sync::mpsc::Sender<()>> = std::sync::OnceLock::new();
 
@@ -1007,6 +1033,10 @@ fn main() {
             notch_shown,
             jump_session,
             pc_stats,
+            media_now,
+            media_control,
+            media_seek,
+            media_art,
             list_distros,
             open_install_page,
             get_task_alerts,
@@ -1025,6 +1055,12 @@ fn main() {
             track_events(app.handle().clone());
             track_prayer(app.handle().clone());
             track_pc(app.handle().clone());
+            let handle = app.handle().clone();
+            capture::watch(move |c| {
+                if handle.state::<AppState>().set_capture(c) {
+                    emit(&handle, None);
+                }
+            });
             refresh_hooks(app.handle().clone());
             apply_visibility(app.handle()); // show_notch=false must not flash the notch at launch
             #[cfg(debug_assertions)]

@@ -142,7 +142,7 @@ function renderPill(vm) {
   pill.classList.toggle('is-quiet', !flash && (!hasNumbers(vm) || vm.pill === 'stale'));
   // Screen readers get the whole closed state in one label.
   pill.setAttribute('aria-label', (flash && flash.text) || (hasNumbers(vm)
-    ? `Claude usage: session ${vm.session.value_text}, ${vm.session.span_text || vm.session.countdown_text}; week ${vm.week.value_text}${sessionsSaid(vm)}${moon ? '; a prayer alert is waiting' : ''}`
+    ? `Claude usage: session ${vm.session.value_text}, ${vm.session.span_text || vm.session.countdown_text}; week ${vm.week.value_text}${sessionsSaid(vm)}${moon ? '; a prayer alert is waiting' : ''}${vm.capture ? '; ' + vm.capture.text : ''}`
     : left.textContent + sessionsSaid(vm)));
 }
 
@@ -407,7 +407,7 @@ function renderPages(vm) {
     t.tabIndex = on ? 0 : -1;
   }
   for (const p of document.querySelectorAll('.page')) p.hidden = p.dataset.page !== page;
-  syncPc();
+  syncAsks();
 }
 
 // ---------- PC page (PC page design): sampled only while it is open ----------
@@ -431,17 +431,170 @@ function renderPc(v) {
   $('#pc-down').parentElement.setAttribute('aria-label', v.down == null ? 'Network: measuring' : `Network: down ${perSec(v.down)}, up ${perSec(v.up)}`);
 }
 
-/** Asks Windows every 2 s while the PC page is open, and not at all otherwise. */
-function syncPc() {
-  const want = isOpen && page === 'pc';
-  if (want && !pcTimer) {
-    const tick = () => invoke('pc_stats').then(renderPc).catch(() => {});
-    tick();
-    pcTimer = setInterval(tick, 2000);
-  } else if (!want && pcTimer) {
+/** One ask at a time (a player that hangs must not pile asks up); an ask made while one runs
+ *  (after a button press) runs once more when it returns. */
+function asker(cmd, render) {
+  let busy = false, again = false;
+  const tick = () => {
+    if (busy) { again = true; return; }
+    busy = true;
+    invoke(cmd).then(render).catch(() => {}).finally(() => {
+      busy = false;
+      if (again) { again = false; tick(); }
+    });
+  };
+  return tick;
+}
+const pcTick = asker('pc_stats', renderPc);
+const musicTick = asker('media_now', (m) => renderMedia(m));
+let musicTimer = null;
+
+/** Asks Windows every 2 s while the PC or Music page is open, and not at all otherwise. */
+function syncAsks() {
+  const pc = isOpen && page === 'pc';
+  if (pc && !pcTimer) {
+    pcTick();
+    pcTimer = setInterval(pcTick, 2000);
+  } else if (!pc && pcTimer) {
     clearInterval(pcTimer);
     pcTimer = null;
   }
+  const music = isOpen && page === 'music';
+  if (music && !musicTimer) {
+    musicTick();
+    musicTimer = setInterval(musicTick, 2000);
+  } else if (!music && musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+    clearInterval(mediaTimer);
+    mediaTimer = null;
+    seeking = false; // a drag cut short by the page closing
+  }
+}
+
+// ---------- Now playing (now playing design) ----------
+
+const seek = $('#pc-media-seek');
+let media = null; // the last answer, with the time it came
+let mediaTimer = null; // moves the bar once a second between answers while playing
+let seeking = false; // the bar is being dragged: answers do not move it
+let holdUntil = 0; // after a jump, players report the old spot for a moment
+let playHold = null; // after play/pause: { playing, until }, players report the old state for a moment
+let artId = 0;
+const SEEK_KEY_MS = 5000;
+
+/** m:ss, or h:mm:ss from an hour. */
+function clock(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+function showPos(ms) {
+  const len = media.len_ms;
+  seek.value = ms;
+  seek.style.setProperty('--p', `${len ? (ms / len) * 100 : 0}%`);
+  $('#pc-media-pos').textContent = clock(ms);
+  seek.setAttribute('aria-valuetext', `${clock(ms)} of ${clock(len)}`);
+}
+
+function renderMedia(m) {
+  if (!m) seeking = false; // a drag cut short by the song going away
+  // Right after a jump, an answer far from where the bar was dropped is the old position.
+  if (m && media && m.len_ms != null && Date.now() < holdUntil) {
+    const expected = Math.min(media.pos_ms + (media.playing ? Date.now() - media.at : 0), m.len_ms);
+    if (Math.abs(m.pos_ms - expected) > 3000) m = { ...m, pos_ms: expected };
+  }
+  // Right after play/pause, the button shows what was pressed until the player agrees.
+  if (m && playHold && Date.now() < playHold.until && m.playing !== playHold.playing) m = { ...m, playing: playHold.playing };
+  const sec = $('#pc-media');
+  const none = $('#music-none');
+  const changed = sec.hidden !== !m || none.hidden !== !!m;
+  sec.hidden = !m;
+  none.hidden = !!m; // shown once an answer says nothing plays
+  clearInterval(mediaTimer);
+  mediaTimer = null;
+  media = m && { ...m, at: Date.now() };
+  if (m) {
+    $('#pc-media-k').textContent = `Now playing · ${m.app}`;
+    $('#pc-media-title').textContent = m.title;
+    $('#pc-media-title').title = m.title;
+    $('#pc-media-artist').textContent = m.artist;
+    $('#pc-prev').disabled = !m.can_prev;
+    $('#pc-next').disabled = !m.can_next;
+    const toggle = $('#pc-toggle');
+    toggle.disabled = !m.can_toggle;
+    toggle.setAttribute('aria-label', m.playing ? 'Pause' : 'Play');
+    toggle.querySelector('use').setAttribute('href', m.playing ? '#i-pause' : '#i-play');
+    if (m.art_id !== artId) {
+      artId = m.art_id;
+      const img = $('#pc-media-art');
+      img.hidden = true;
+      if (artId) invoke('media_art').then((url) => { if (url && artId === m.art_id) { img.src = url; img.hidden = false; } }).catch(() => {});
+    }
+    const timed = m.len_ms != null;
+    if (timed !== !$('#pc-media-time').hidden) { $('#pc-media-time').hidden = !timed; }
+    if (timed) {
+      seek.max = m.len_ms;
+      seek.disabled = !m.can_seek;
+      $('#pc-media-len').textContent = clock(m.len_ms);
+      if (!seeking) showPos(m.pos_ms);
+      if (m.playing && musicTimer) mediaTimer = setInterval(() => { if (!seeking) showPos(Math.min(media.pos_ms + Date.now() - media.at, media.len_ms)); }, 1000);
+    }
+  }
+  keepFocus(sec);
+  if (changed) { fitPanel(); reportHits(); }
+}
+
+/** A focused player button that was just disabled or hidden hands the focus to its neighbour,
+ *  so the keyboard does not fall back to the start of the page. */
+function keepFocus(sec) {
+  const a = document.activeElement;
+  if (!sec.contains(a) || (!a.disabled && !sec.hidden)) return;
+  const next = sec.hidden ? $('#tab-music') : ['#pc-toggle', '#pc-prev', '#pc-next', '#pc-media-seek'].map($).find((b) => !b.disabled && b.offsetParent);
+  if (next) next.focus({ preventScroll: true });
+}
+
+for (const [id, action] of [['#pc-prev', 'prev'], ['#pc-toggle', 'toggle'], ['#pc-next', 'next']]) {
+  $(id).addEventListener('click', () => {
+    if (action === 'toggle' && media) {
+      playHold = { playing: !media.playing, until: Date.now() + 2000 };
+      const pos = media.len_ms == null ? media.pos_ms : Math.min(media.pos_ms + (media.playing ? Date.now() - media.at : 0), media.len_ms);
+      renderMedia({ ...media, pos_ms: pos }); // the icon changes at once
+    }
+    invoke('media_control', { action }).catch(() => { playHold = null; }).finally(musicTick);
+  });
+}
+/** Jumps the song to `ms`; the bar stays where it was dropped while the player catches up. */
+function jumpTo(ms) {
+  seeking = false;
+  if (media) media = { ...media, pos_ms: ms, at: Date.now() };
+  holdUntil = Date.now() + 2500;
+  invoke('media_seek', { ms: Math.round(ms) }).finally(musicTick).catch(() => {});
+}
+
+seek.addEventListener('input', () => { seeking = true; if (media) showPos(+seek.value); });
+seek.addEventListener('change', () => jumpTo(+seek.value));
+// ← → jump 5 s (the bar's own step is 1 s so the knob moves with the clock)
+seek.addEventListener('keydown', (e) => {
+  if (!media || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  e.preventDefault();
+  const ms = Math.max(0, Math.min(media.len_ms, +seek.value + (e.key === 'ArrowRight' ? SEEK_KEY_MS : -SEEK_KEY_MS)));
+  showPos(ms);
+  jumpTo(ms);
+});
+
+/** The mic/camera dot beside the lip and its line on the PC page (now playing design). */
+function renderCapture(vm) {
+  const c = vm.capture;
+  const cap = $('#cap');
+  cap.hidden = !c || !isTop();
+  cap.classList.toggle('has-mic', !!c && c.mic);
+  cap.classList.toggle('has-cam', !!c && c.cam);
+  $('#pc-cap').hidden = !c;
+  $('#pc-cap-text').textContent = c ? c.text : '';
+  $('#pc-cap-line').classList.toggle('has-mic', !!c && c.mic);
+  $('#pc-cap-line').classList.toggle('has-cam', !!c && c.cam);
 }
 
 function renderWeather(vm) {
@@ -501,6 +654,7 @@ function render(vm) {
   renderHistory(vm);
   renderProjects(vm);
   renderWeather(vm);
+  renderCapture(vm);
   renderPrayer(vm);
   renderSessions(vm);
   renderPages(vm);
@@ -656,7 +810,7 @@ function setOpen(open) {
   }
   if (open === isOpen) return;
   isOpen = open;
-  syncPc(); // the PC page stops measuring once the panel closes
+  syncAsks(); // the PC and Music pages stop asking once the panel closes
   pill.setAttribute('aria-expanded', String(open));
   clearInterval(ageTimer);
   settle();
@@ -714,7 +868,8 @@ window.addEventListener('blur', () => {
   if (pinned) { pinned = false; setOpen(false); }
 });
 document.addEventListener('keydown', (e) => {
-  if (isOpen && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+  // ← → move the time bar while it has the focus, and switch pages otherwise
+  if (isOpen && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target !== seek) {
     e.preventDefault();
     stepPage(e.key === 'ArrowRight' ? 1 : -1);
     return;
