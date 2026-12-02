@@ -173,7 +173,10 @@ const HOP = [{ transform: 'scale(1)' }, { transform: 'scale(1.06, 1.75)', offset
 let splitTimer = null;
 let afterPop = null; // 'needs' or 'finished': played on the lip once the pop has gone back to it
 
+let oneShotUntil = 0; // a pull-in or finished light is playing: Split waits for it
+
 function light(color, frames, opts) {
+  run.getAnimations().forEach((a) => a.cancel()); // one light at a time, in its own colour
   run.style.background = color;
   run.animate(frames, opts);
 }
@@ -182,7 +185,7 @@ const SPLIT_MS = 1400; // slower spread from the middle to both ends (owner: 0.9
 const SPLIT_EVERY = 1500; // a new run every 1.5 s, with a short pause between (owner)
 
 function split() {
-  if (notch.classList.contains('is-rest')) light('var(--week)', SPLIT, { duration: SPLIT_MS, easing: 'cubic-bezier(.3,0,.2,1)' });
+  if (notch.classList.contains('is-rest') && Date.now() >= oneShotUntil) light('var(--week)', SPLIT, { duration: SPLIT_MS, easing: 'cubic-bezier(.3,0,.2,1)' });
 }
 
 /** Split every 1.5 s while a session works, or a still blue line when motion is off. */
@@ -196,6 +199,7 @@ function setWorking(on) {
 /** Needs you: amber light pulls in three times. Finished: one hop and a cream light closing in. */
 function playLip(kind) {
   if (reduced() || !notch.classList.contains('is-rest')) return;
+  oneShotUntil = Date.now() + (kind === 'needs' ? 3300 : 700);
   if (kind === 'needs') light('var(--alert)', PULL, { duration: 1100, iterations: 3, easing: 'cubic-bezier(.4,0,.2,1)' });
   if (kind === 'finished') {
     pill.animate(HOP, { duration: 650, easing: 'cubic-bezier(.34,1.4,.55,1)' });
