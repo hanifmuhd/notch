@@ -193,10 +193,14 @@ button { font: inherit; color: inherit; }
 .pc__wx span { font-size: 13px; color: var(--ink-muted); }
 .pc__note { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
 .pc__note[hidden], .pc__wx[hidden], .pc__row[hidden] { display: none; }
-.pc__cap { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
-.pc__cap i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--glow-amber); }
-.pc__cap i.is-cam { background: var(--glow-green); }
+.pc__cap { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; }
+.pc__dots { display: flex; gap: 4px; flex: none; margin-top: 5px; } /* centred on the first line when the names wrap */
+.pc__dots i { display: none; width: 8px; height: 8px; border-radius: 50%; }
+.pc__cap.has-mic .pc__mic { display: block; background: var(--glow-amber); }
+.pc__cap.has-cam .pc__cam { display: block; background: var(--glow-green); }
 /* Now playing (now playing design): the player's picture, song, buttons and time bar */
+/* a player's name can be one long id when Windows has no name for it: one line, cut with "…" */
+#pc-media-k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; }
 .np__art { position: relative; width: 72px; height: 72px; border-radius: 8px; background: #1c1c1e; display: grid; place-items: center; overflow: hidden; }
 .np__note { width: 26px; height: 26px; color: var(--ink-faint); }

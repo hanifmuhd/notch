@@ -343,8 +343,6 @@ impl AppState {
         s.tally = tally;
     }
 
-    /// Stores a weather try for `town`: the forecast, or a failure. After a failure the last
-    /// forecast stays only if it is for the same town and under two hours old.
     /// Stores what the capture thread found; true when it changed (the view goes out again).
     pub fn set_capture(&self, c: Option<crate::capture::CaptureView>) -> bool {
         let mut s = self.lock();
@@ -353,6 +351,8 @@ impl AppState {
         changed
     }
 
+    /// Stores a weather try for `town`: the forecast, or a failure. After a failure the last
+    /// forecast stays only if it is for the same town and under two hours old.
     pub fn set_weather(&self, town: &str, w: Option<crate::weather::WeatherView>) {
         let mut s = self.lock();
         s.weather_failed = w.is_none();

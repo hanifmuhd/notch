@@ -433,10 +433,14 @@ function renderPc(v) {
 }
 
 let pcBusy = false; // one ask at a time: a player that hangs must not pile asks up
+let pcAgain = false; // asked while busy (after a button press): ask once more when it returns
 const pcTick = () => {
-  if (pcBusy) return;
+  if (pcBusy) { pcAgain = true; return; }
   pcBusy = true;
-  invoke('pc_stats').then(renderPc).catch(() => {}).finally(() => { pcBusy = false; });
+  invoke('pc_stats').then(renderPc).catch(() => {}).finally(() => {
+    pcBusy = false;
+    if (pcAgain) { pcAgain = false; pcTick(); }
+  });
 };
 
 /** Asks Windows every 2 s while the PC page is open, and not at all otherwise. */
@@ -461,6 +465,7 @@ let media = null; // the last answer, with the time it came
 let mediaTimer = null; // moves the bar once a second between answers while playing
 let seeking = false; // the bar is being dragged: answers do not move it
 let holdUntil = 0; // after a jump, players report the old spot for a moment
+let playHold = null; // after play/pause: { playing, until }, players report the old state for a moment
 let artId = 0;
 const SEEK_KEY_MS = 5000;
 
@@ -486,6 +491,8 @@ function renderMedia(m) {
     const expected = Math.min(media.pos_ms + (media.playing ? Date.now() - media.at : 0), m.len_ms);
     if (Math.abs(m.pos_ms - expected) > 3000) m = { ...m, pos_ms: expected };
   }
+  // Right after play/pause, the button shows what was pressed until the player agrees.
+  if (m && playHold && Date.now() < playHold.until && m.playing !== playHold.playing) m = { ...m, playing: playHold.playing };
   const sec = $('#pc-media');
   const changed = sec.hidden !== !m;
   sec.hidden = !m;
@@ -519,11 +526,28 @@ function renderMedia(m) {
       if (m.playing && pcTimer) mediaTimer = setInterval(() => { if (!seeking) showPos(Math.min(media.pos_ms + Date.now() - media.at, media.len_ms)); }, 1000);
     }
   }
+  keepFocus(sec);
   if (changed) { fitPanel(); reportHits(); }
 }
 
+/** A focused player button that was just disabled or hidden hands the focus to its neighbour,
+ *  so the keyboard does not fall back to the start of the page. */
+function keepFocus(sec) {
+  const a = document.activeElement;
+  if (!sec.contains(a) || (!a.disabled && !sec.hidden)) return;
+  const next = sec.hidden ? $('#tab-pc') : ['#pc-toggle', '#pc-prev', '#pc-next', '#pc-media-seek'].map($).find((b) => !b.disabled && b.offsetParent);
+  if (next) next.focus({ preventScroll: true });
+}
+
 for (const [id, action] of [['#pc-prev', 'prev'], ['#pc-toggle', 'toggle'], ['#pc-next', 'next']]) {
-  $(id).addEventListener('click', () => invoke('media_control', { action }).finally(pcTick).catch(() => {}));
+  $(id).addEventListener('click', () => {
+    if (action === 'toggle' && media) {
+      playHold = { playing: !media.playing, until: Date.now() + 2000 };
+      const pos = media.len_ms == null ? media.pos_ms : Math.min(media.pos_ms + (media.playing ? Date.now() - media.at : 0), media.len_ms);
+      renderMedia({ ...media, pos_ms: pos }); // the icon changes at once
+    }
+    invoke('media_control', { action }).catch(() => { playHold = null; }).finally(pcTick);
+  });
 }
 /** Jumps the song to `ms`; the bar stays where it was dropped while the player catches up. */
 function jumpTo(ms) {
@@ -553,7 +577,8 @@ function renderCapture(vm) {
   cap.classList.toggle('has-cam', !!c && c.cam);
   $('#pc-cap').hidden = !c;
   $('#pc-cap-text').textContent = c ? c.text : '';
-  $('#pc-cap-dot').classList.toggle('is-cam', !!c && !c.mic);
+  $('#pc-cap-line').classList.toggle('has-mic', !!c && c.mic);
+  $('#pc-cap-line').classList.toggle('has-cam', !!c && c.cam);
 }
 
 function renderWeather(vm) {

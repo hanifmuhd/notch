@@ -23,9 +23,21 @@ pub fn name_of(key: &str) -> String {
     package.rsplit('.').next().unwrap_or(package).to_string()
 }
 
-/// The names of the apps using it now (stop time 0), sorted, each once.
-pub fn in_use(entries: &[(String, u64)]) -> Vec<String> {
-    let mut names: Vec<String> = entries.iter().filter(|(_, stop)| *stop == 0).map(|(k, _)| name_of(k)).collect();
+/// The name shown: the program's own description ("Google Chrome"), else the name from its key
+/// with a capital first letter.
+pub fn pick_name(description: Option<String>, key: &str) -> String {
+    if let Some(d) = description.map(|d| d.trim().to_string()).filter(|d| !d.is_empty()) {
+        return d;
+    }
+    let name = name_of(key);
+    let mut c = name.chars();
+    c.next().map_or(name.clone(), |f| f.to_uppercase().chain(c).collect())
+}
+
+/// The names of the apps using it now (stop time 0), sorted, each once; `name` turns a key into
+/// the shown name.
+pub fn in_use(entries: &[(String, u64)], name: impl Fn(&str) -> String) -> Vec<String> {
+    let mut names: Vec<String> = entries.iter().filter(|(_, stop)| *stop == 0).map(|(k, _)| name(k)).collect();
     names.sort();
     names.dedup();
     names
@@ -99,6 +111,33 @@ mod win {
         Some(v)
     }
 
+    /// A program's own name from its version info ("Google Chrome" for chrome.exe), if it has one.
+    fn description(path: &str) -> Option<String> {
+        use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
+        let path = HSTRING::from(path);
+        unsafe {
+            let size = GetFileVersionInfoSizeW(&path, None);
+            if size == 0 {
+                return None;
+            }
+            let mut data = vec![0u8; size as usize];
+            GetFileVersionInfoW(&path, None, size, data.as_mut_ptr().cast()).ok()?;
+            let (mut p, mut len) = (std::ptr::null_mut(), 0u32);
+            // the first language and code page the file lists
+            if !VerQueryValueW(data.as_ptr().cast(), &HSTRING::from(r"\VarFileInfo\Translation"), &mut p, &mut len).as_bool() || len < 4 {
+                return None;
+            }
+            let lang = *(p as *const u16);
+            let cp = *(p as *const u16).add(1);
+            let key = format!(r"\StringFileInfo\{lang:04x}{cp:04x}\FileDescription");
+            if !VerQueryValueW(data.as_ptr().cast(), &HSTRING::from(key), &mut p, &mut len).as_bool() || len == 0 {
+                return None;
+            }
+            let chars = std::slice::from_raw_parts(p as *const u16, len as usize);
+            Some(String::from_utf16_lossy(chars).trim_end_matches('\0').to_string())
+        }
+    }
+
     /// Every app listed for one capability ("microphone" or "webcam") with its stop time.
     fn scan(root: HKEY, capability: &str) -> Vec<String> {
         let Some(cap) = open(root, capability) else { return Vec::new() };
@@ -114,7 +153,12 @@ mod win {
             }
         }
         unsafe { let _ = RegCloseKey(cap); }
-        in_use(&entries)
+        in_use(&entries, |k| pick_name(k.contains('#').then(|| description(&k.replace('#', "\\"))).flatten(), k))
+    }
+
+    #[cfg(test)]
+    pub fn describe_for_test(key: &str) -> Option<String> {
+        description(&key.replace('#', "\\"))
     }
 
     pub fn run(on_change: impl Fn(Option<CaptureView>)) {
@@ -165,16 +209,25 @@ mod tests {
     #[test]
     fn only_running_apps() {
         let e = [("a#Teams.exe".to_string(), 0), ("a#Discord.exe".to_string(), 1345), ("b#Teams.exe".to_string(), 0)];
-        assert_eq!(in_use(&e), vec!["Teams"]);
+        assert_eq!(in_use(&e, name_of), vec!["Teams"]);
     }
 
     #[cfg(windows)]
     #[test]
     #[ignore] // reads the real privacy list: cargo test print_capture -- --ignored --nocapture
     fn print_capture() {
+        #[cfg(windows)]
+        println!("{}", pick_name(None, "x") + " / chrome: " + &in_use(&[(r"C:#Program Files#Google#Chrome#Application#chrome.exe".into(), 0)], |k| pick_name(win::describe_for_test(k), k)).join(","));
         let (tx, rx) = std::sync::mpsc::channel();
         watch(move |c| { let _ = tx.send(c); });
         println!("{:?}", rx.recv_timeout(std::time::Duration::from_secs(5)));
+    }
+
+    #[test]
+    fn program_description_wins_else_capitalised() {
+        assert_eq!(pick_name(Some("Google Chrome".into()), "C:#x#chrome.exe"), "Google Chrome");
+        assert_eq!(pick_name(Some("  ".into()), "C:#x#msedge.exe"), "Msedge");
+        assert_eq!(pick_name(None, "Microsoft.WindowsCamera_8wekyb3d8bbwe"), "WindowsCamera");
     }
 
     #[test]
