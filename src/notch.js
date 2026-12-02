@@ -10,6 +10,7 @@ const panel = $('#panel');
 const lip = $('#lip');
 const lipFill = $('#lip-fill');
 const glow = $('#glow');
+const halo = $('#halo'); // taskbar: the capsule's blue glow while Claude works
 const run = lip.querySelector('.lip__run');
 const usageView = $('[data-view="usage"]');
 const HOVER_INTENT = 300; // the pointer must rest this long before hover opens (spec 5.2)
@@ -94,9 +95,9 @@ const hasNumbers = (vm) => !['no_claude', 'logged_out', 'no_data'].includes(vm.p
 
 // ---------- closed notch: rings and % on the left ear, countdown on the right ----------
 
-// In the taskbar there is no pod, so a still blue dot on the ring's corner says a session is
-// working (still, not blinking: a nonstop animation costs ~9 % of a core).
-const working = (vm) => vm.mode !== 'top' && vm.pod && vm.pod.status === 'working';
+// In the taskbar the glow round the capsule splits from its middle while a session works;
+// with motion off a still blue dot on the ring's corner says it instead.
+const working = (vm) => vm.mode !== 'top' && vm.pod && vm.pod.status === 'working' && !(animateOn && !reduced());
 function pillRing(vm) {
   const r = ring(vm, 20);
   if (working(vm)) r.append(svgEl('circle', { cx: 19.6, cy: 4.4, r: 3.8, class: 'ring__busy' }));
@@ -161,7 +162,7 @@ function renderLip(vm) {
   lipFill.style.setProperty('--fill', l.pct / 100);
   lipFill.className = 'lip__fill ' + LEVEL[l.level] + (l.stale ? ' is-stale' : '');
   notch.classList.toggle('is-needs', !!vm.pod && vm.pod.status === 'needs_you');
-  setWorking(shown && isTop() && !l.hidden && !!vm.pod && vm.pod.status === 'working');
+  setWorking(shown && !l.hidden && !!vm.pod && vm.pod.status === 'working'); // top and taskbar
 }
 
 // The lip's light (tiny notch spec, ideas A to C): short one-shot animations on transform and
@@ -169,6 +170,8 @@ function renderLip(vm) {
 const SPLIT = [{ transform: 'scaleX(.02)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.6 }, { transform: 'scaleX(1)', opacity: 0 }];
 const PULL = [{ transform: 'scaleX(1)', opacity: 0 }, { opacity: 1, offset: 0.15 }, { transform: 'scaleX(.04)', opacity: 1, offset: 0.75 }, { transform: 'scaleX(.04)', opacity: 0 }];
 const CLOSE = [{ transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(0)', opacity: 1, offset: 0.8 }, { transform: 'scaleX(0)', opacity: 0 }];
+// The capsule's glow starts as a soft oval, not a sliver: a squeezed shadow would read as a hard bar.
+const HALO = [{ transform: 'scaleX(.25)', opacity: 0 }, { transform: 'scaleX(.55)', opacity: 1, offset: 0.25 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.6 }, { transform: 'scaleX(1)', opacity: 0 }];
 const HOP = [{ transform: 'scale(1)' }, { transform: 'scale(1.06, 1.75)', offset: 0.35 }, { transform: 'scale(1)' }];
 let splitTimer = null;
 let shown = true; // false while Rust hides the window (Show notch off, a full-screen app)
@@ -186,7 +189,9 @@ const SPLIT_MS = 1400; // slower spread from the middle to both ends (owner: 0.9
 const SPLIT_EVERY = 1500; // a new run every 1.5 s, with a short pause between (owner)
 
 function split() {
-  if (notch.classList.contains('is-rest') && Date.now() >= oneShotUntil) light('var(--week)', SPLIT, { duration: SPLIT_MS, easing: 'cubic-bezier(.3,0,.2,1)' });
+  const opts = { duration: SPLIT_MS, easing: 'cubic-bezier(.3,0,.2,1)' };
+  if (!isTop()) { if (!isOpen) halo.animate(HALO, opts); return; } // the glow round the capsule splits
+  if (notch.classList.contains('is-rest') && Date.now() >= oneShotUntil) light('var(--week)', SPLIT, opts);
 }
 
 /** Split every 1.5 s while a session works, or a still blue line when motion is off. */
@@ -533,7 +538,7 @@ async function followSettings() {
   if (!s) return; // not loaded yet, or the call failed; keep what is shown
   soundSettings = s;
   animateOn = s.animate !== false;
-  if (lastVm) renderLip(lastVm); // the switch may have turned Split on or off
+  if (lastVm) { renderPill(lastVm); renderLip(lastVm); } // the switch may have turned Split (or the taskbar's dot) on or off
   tasksOn = null; // the window may have switched Task alerts; read it again when the panel opens
   reportHits();
 }

@@ -510,8 +510,9 @@ fn place_window(app: &AppHandle) -> Result<(), String> {
     *NOTCH_MONITOR.lock().unwrap_or_else(|e| e.into_inner()) = Some(picked.0.clone());
     let (pw, ph) = ((w * scale).round() as i32, (h * scale).round() as i32);
     let (x, y) = match (current, bar) {
-        // The capsule sits at the window's bottom-right, just left of the tray; the panel grows up.
-        (Mode::Taskbar | Mode::TaskbarMini, Some(t)) => (t.tray_left - (CAPSULE_MARGIN * scale).round() as i32 - pw, t.bottom - ph),
+        // The capsule sits CAPSULE_MARGIN in from the window's bottom-right, so it ends that far left
+        // of the tray and its working glow has room on every side; the panel grows up.
+        (Mode::Taskbar | Mode::TaskbarMini, Some(t)) => (t.tray_left - pw, t.bottom - ph),
         _ => notch_origin(picked.1, pw),
     };
     #[cfg(debug_assertions)]

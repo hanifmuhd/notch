@@ -235,7 +235,7 @@ button { font: inherit; color: inherit; }
 /* ---------- taskbar mode (spec 5.5): a capsule in the taskbar that grows upward ---------- */
 
 /* the window's bottom-right corner sits on the taskbar, just left of the tray */
-.notch[data-mode^="taskbar"] { top: auto; bottom: 8px; left: auto; right: 0; transform: none; }
+.notch[data-mode^="taskbar"] { top: auto; bottom: 8px; left: auto; right: 8px; transform: none; } /* 8 px: CAPSULE_MARGIN, room for the glow */
 .notch[data-mode^="taskbar"] .pill { min-width: 0; max-width: 172px; border-radius: 16px; box-shadow: 0 0 0 1px #ffffff14; }
 /* the capsule never grows past the width the taskbar fit was measured for: long text ellipsizes */
 .notch[data-mode^="taskbar"] .pill { padding: 0 10px; gap: 10px; } /* tighter, so "100%  4:59  bell  moon" fits in 172 px */
@@ -248,6 +248,11 @@ button { font: inherit; color: inherit; }
 /* tight taskbar: rings only; hover still opens the full panel */
 .notch[data-mode="taskbar_mini"] .pill { padding: 0 6px; gap: 0; }
 .notch[data-mode="taskbar_mini"] .ear__pct, .notch[data-mode="taskbar_mini"] .ear--right { display: none; }
+/* Split in the taskbar (owner): the whole glow round the capsule is the light, spreading from the
+   middle to both ends. A still shadow scaled by transform, so each frame is composited, not painted. */
+.halo { display: none; }
+.notch[data-mode^="taskbar"] .halo { display: block; position: absolute; inset: 0; border-radius: 16px; pointer-events: none;
+  box-shadow: 0 0 10px 2px #9fb8ffb3; opacity: 0; will-change: transform, opacity; }
 
 
 
