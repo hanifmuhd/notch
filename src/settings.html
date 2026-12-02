@@ -54,6 +54,11 @@
         <p class="setting__hint" id="s-task-hint" hidden></p>
         <label class="check"><input type="checkbox" id="s-task-finished"><span>Also when a task finishes</span></label>
       </div>
+      <div class="setting__row">
+        <span id="s-claude-glow-label">Glow colour</span>
+        <span class="swatches" role="radiogroup" aria-labelledby="s-claude-glow-label" aria-describedby="s-claude-glow-hint"><label><input type="radio" name="claude_glow" value="amber"><span class="swatch" style="--c: var(--glow-amber)"></span><span class="sr-only">Amber</span></label><label><input type="radio" name="claude_glow" value="green"><span class="swatch" style="--c: var(--glow-green)"></span><span class="sr-only">Green</span></label><label><input type="radio" name="claude_glow" value="teal"><span class="swatch" style="--c: var(--glow-teal)"></span><span class="sr-only">Teal</span></label><label><input type="radio" name="claude_glow" value="blue"><span class="swatch" style="--c: var(--glow-blue)"></span><span class="sr-only">Blue</span></label><label><input type="radio" name="claude_glow" value="purple"><span class="swatch" style="--c: var(--glow-purple)"></span><span class="sr-only">Purple</span></label><label><input type="radio" name="claude_glow" value="pink"><span class="swatch" style="--c: var(--glow-pink)"></span><span class="sr-only">Pink</span></label></span>
+      </div>
+      <p class="setting__hint" id="s-claude-glow-hint">Under the notch while Claude needs you or has no numbers.</p>
     </section>
 
     <section class="group" id="g-prayer" aria-labelledby="h-prayer" hidden>
@@ -72,6 +77,11 @@
           <label><input type="radio" name="prayer_remind" value="15"><span>15m<span class="sr-only">inutes</span></span></label>
         </span>
       </div>
+      <div class="setting__row" data-prayer-only>
+        <span id="s-prayer-glow-label">Glow colour</span>
+        <span class="swatches" role="radiogroup" aria-labelledby="s-prayer-glow-label" aria-describedby="s-prayer-glow-hint"><label><input type="radio" name="prayer_glow" value="amber"><span class="swatch" style="--c: var(--glow-amber)"></span><span class="sr-only">Amber</span></label><label><input type="radio" name="prayer_glow" value="green"><span class="swatch" style="--c: var(--glow-green)"></span><span class="sr-only">Green</span></label><label><input type="radio" name="prayer_glow" value="teal"><span class="swatch" style="--c: var(--glow-teal)"></span><span class="sr-only">Teal</span></label><label><input type="radio" name="prayer_glow" value="blue"><span class="swatch" style="--c: var(--glow-blue)"></span><span class="sr-only">Blue</span></label><label><input type="radio" name="prayer_glow" value="purple"><span class="swatch" style="--c: var(--glow-purple)"></span><span class="sr-only">Purple</span></label><label><input type="radio" name="prayer_glow" value="pink"><span class="swatch" style="--c: var(--glow-pink)"></span><span class="sr-only">Pink</span></label></span>
+      </div>
+      <p class="setting__hint" id="s-prayer-glow-hint" data-prayer-only>Under the notch after a prayer alert, until you open the notch.</p>
     </section>
 
     <section class="group" id="g-sounds" aria-labelledby="h-sounds" hidden>

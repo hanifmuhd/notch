@@ -39,7 +39,7 @@ It downloads the newest installer, installs it quietly and starts the notch.
 - With **Task alerts** on, the notch tells you when a Claude Code session needs your permission or answer, and when a reply that took a minute or more finishes. The notch shows the line for a few seconds, then a bell with a count; the panel lists the sessions. Each also gives a Windows notification. Closing the panel clears the finished ones.
 - While a Claude Code session is working, a blue light runs from the middle of the lip to both ends, again and again with a short pause. When a session needs you, the notch opens by itself with the line for a few seconds, then an amber light pulls into the middle of the lip and an amber glow stays under it, blinking now and then, until you open the panel. When a task finishes, the notch shows it for a few seconds and the lip gives a small hop. Clicks in the first half second after the notch opens by itself go nowhere, so a click aimed at your app is not caught. In the taskbar, a blue glow round the whole capsule spreads from its middle to both ends while a session works, and a soft amber glow breathes around the capsule when one needs you. A session that stops sending news (Esc, a crash, a closed terminal) disappears after 10 minutes.
 - If Claude Code is logged out or missing, the notch opens once to say so and the amber glow stays until you open the panel.
-- With **Prayer times** on, the panel shows the next prayer for your JAKIM zone, its time and how long until it, a line since the previous prayer, and today's five times (Subuh, Zohor, Asar, Maghrib, Isyak). At each prayer time the notch shows a moon with "Maghrib · It's time to pray · 18:58" for a minute, and before it "Maghrib in 10 min · 18:58" for 20 seconds; each also gives a Windows notification. After that the amber glow stays under the lip (in the taskbar, a small blue moon beside the numbers) until you open the notch. If the times cannot be downloaded, the panel says "Prayer times unavailable — will retry" and nothing alerts.
+- With **Prayer times** on, the panel shows the next prayer for your JAKIM zone, its time and how long until it, a line since the previous prayer, and today's five times (Subuh, Zohor, Asar, Maghrib, Isyak). At each prayer time the notch shows a moon with "Maghrib · It's time to pray · 18:58" for a minute, and before it "Maghrib in 10 min · 18:58" for 20 seconds; each also gives a Windows notification. After that the prayer glow (green unless you change it) stays under the lip (in the taskbar, a small blue moon beside the numbers) until you open the notch. If the times cannot be downloaded, the panel says "Prayer times unavailable. Will retry." and nothing alerts.
 - **Sounds**: when more sessions need you, and before a prayer, the notch plays a bell; at the prayer time it plays your own azan if you added one, or the bell. The prayer sound wins over a bell, and opening the notch stops any sound.
 
 ## Settings
@@ -48,7 +48,7 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 
 - **Display**: Show in, Show on, Stay behind windows, Animate while Claude works.
 - **Claude**: Get usage from, Start WSL, Show when Claude needs you, Also when a task finishes.
-- **Prayer**: Prayer times, Zone, Remind before.
+- **Prayer**: Prayer times, Zone, Remind before, Glow colour.
 - **Sounds**: the bell, what Claude needs you plays, what the prayer time plays.
 - **Alert levels**: Session alert at, Week alert at.
 - **About**: your version, with **Check for updates** (or **Update to x.y.z** when one is out).
@@ -60,8 +60,9 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 - **Get usage from**: Auto looks on Windows first, then in each WSL distro. Or pick Windows, or one WSL distro.
 - **Start WSL if it's stopped**: only for a WSL source. When off, the notch will not start WSL and shows old numbers instead.
 - **Show when Claude needs you** (Task alerts): adds the notch's own hooks to Claude Code's `settings.json` for the install it reads usage from, and removes them when you turn it off. Your other hooks stay as they are, and the first change keeps a copy as `settings.json.notch-backup`. It is greyed out until Claude Code is found, or while WSL is stopped and "Start WSL" is off.
+- **Glow colour** (Claude): the glow under the notch while Claude needs you or has no numbers, and round the taskbar capsule when a session needs you. Amber by default; six colours to choose from, each visible over light and dark apps.
 - **Also when a task finishes**: on by default. Off means only "needs you" alerts.
-- **Prayer times**: off by default. **Zone** is your JAKIM zone (default WLY01, Kuala Lumpur and Putrajaya). **Remind before**: Off, 5, 10 (default) or 15 minutes. Zone and Remind before show while Prayer times is on.
+- **Prayer times**: off by default. **Zone** is your JAKIM zone (default WLY01, Kuala Lumpur and Putrajaya). **Remind before**: Off, 5, 10 (default) or 15 minutes. **Glow colour**: the glow under the notch after a prayer alert (green by default). Zone, Remind before and Glow colour show while Prayer times is on.
 - **Bell**: Chime (default), Ding, Soft or Double. **Play** lets you hear it.
 - **Claude needs you**: Bell (default), My file or Off. **Prayer time**: Bell (default), My azan or Off; the reminder before a prayer plays the bell unless this is Off. **Choose file** takes an mp3, wav, ogg or m4a up to 10 MB and keeps a copy in the app's folder, so moving the original does not matter; **Remove** deletes the copy and goes back to the bell.
 - **Session alert at** and **Week alert at**: the percentage that triggers an amber warning and one Windows notification, from 50 to 99. At 100 percent it always alerts as full.

@@ -50,6 +50,14 @@ button { font: inherit; color: inherit; }
 .select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* The open list is drawn by Windows on white unless the options carry their own colours. */
 .select option, .select optgroup { background: var(--surface); color: var(--ink); }
+/* glow colours: a row of swatches; the chosen one has a cream ring */
+.swatches { display: inline-flex; gap: 8px; }
+.swatches label { position: relative; cursor: pointer; display: grid; place-items: center; width: 28px; height: 28px; }
+.swatches input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.swatch { width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--black); }
+.swatches label:hover .swatch { box-shadow: 0 0 0 2px var(--black), 0 0 0 4px #ffffff40; }
+.swatches input:checked + .swatch { box-shadow: 0 0 0 2px var(--black), 0 0 0 4px var(--cream); }
+.swatches input:focus-visible + .swatch { outline: 2px solid var(--focus); outline-offset: 5px; }
 .segmented { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); }
 .segmented label { position: relative; cursor: pointer; }
 .segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }

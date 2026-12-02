@@ -22,6 +22,29 @@ pub enum Bell {
     Double,
 }
 
+/// The glow's colour under the notch (glow colours): one of six swatches checked for visibility
+/// over light and dark apps. The page maps each to its colour.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Glow {
+    #[default]
+    Amber,
+    Green,
+    Teal,
+    Blue,
+    Purple,
+    Pink,
+}
+
+fn green() -> Glow {
+    Glow::Green
+}
+
+/// Like `or_default`, for the prayer glow, which defaults to green.
+fn or_green<'de, D: Deserializer<'de>>(d: D) -> Result<Glow, D::Error> {
+    Ok(Glow::deserialize(serde_json::Value::deserialize(d)?).unwrap_or_else(|_| green()))
+}
+
 /// What an alert plays: the chosen bell, the owner's own file, or nothing.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 #[serde(rename_all = "lowercase")]
@@ -78,6 +101,11 @@ pub struct Settings {
     /// Split light and repeat glow blinks while the notch rests (tiny notch spec 4).
     #[serde(deserialize_with = "or_on")]
     pub animate: bool,
+    /// Glow under the notch while Claude needs you or has no numbers, and after a prayer alert.
+    #[serde(deserialize_with = "or_default")]
+    pub claude_glow: Glow,
+    #[serde(deserialize_with = "or_green")]
+    pub prayer_glow: Glow,
 }
 
 impl Default for Settings {
@@ -99,6 +127,8 @@ impl Default for Settings {
             needs_sound: SoundChoice::Bell,
             prayer_sound: SoundChoice::Bell,
             animate: true,
+            claude_glow: Glow::Amber,
+            prayer_glow: Glow::Green,
         }
     }
 }
@@ -199,6 +229,8 @@ mod tests {
             needs_sound: SoundChoice::Off,
             prayer_sound: SoundChoice::File,
             animate: false,
+            claude_glow: Glow::Amber,
+            prayer_glow: Glow::Green,
         };
         save(&path, &s).unwrap();
         assert_eq!(load(&path), s);
@@ -264,6 +296,29 @@ mod tests {
         let path = dir.join("settings.json");
         save(&path, &Settings { animate: false, ..Settings::default() }).unwrap();
         assert!(!load(&path).animate);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn glow_colours_default_and_round_trip() {
+        let d = Settings::default();
+        assert_eq!((d.claude_glow, d.prayer_glow), (Glow::Amber, Glow::Green));
+        let dir = test_dir("glow");
+        let path = dir.join("settings.json");
+        save(&path, &Settings { claude_glow: Glow::Teal, prayer_glow: Glow::Pink, ..Settings::default() }).unwrap();
+        let s = load(&path);
+        assert_eq!((s.claude_glow, s.prayer_glow), (Glow::Teal, Glow::Pink));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unknown_glow_colour_keeps_the_rest() {
+        let dir = test_dir("glow_bad");
+        let path = dir.join("settings.json");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&path, r#"{"session_threshold":75,"prayer_glow":"gold"}"#).unwrap();
+        let s = load(&path);
+        assert_eq!((s.session_threshold, s.prayer_glow), (75, Glow::Green));
         let _ = fs::remove_dir_all(&dir);
     }
 
