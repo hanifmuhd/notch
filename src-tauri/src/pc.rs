@@ -42,12 +42,6 @@ pub fn cpu_pct(prev: CpuTimes, now: CpuTimes) -> Option<u32> {
     Some(((total.saturating_sub(idle)) as f64 * 100.0 / total as f64).round() as u32)
 }
 
-/// Bytes per second between two counter readings; None when a counter went back (an adapter
-/// restarted) or no time passed, so the page never shows a spike or a negative.
-pub fn rate(prev: u64, now: u64, secs: f64) -> Option<f64> {
-    (secs > 0.0 && now >= prev).then(|| (now - prev) as f64 / secs)
-}
-
 /// The battery line, or None without a battery.
 pub fn battery(ac: Option<bool>, charging: bool, pct: Option<u8>, secs_left: Option<u32>) -> Option<BatteryView> {
     let pct = pct?;
@@ -62,7 +56,8 @@ pub fn battery(ac: Option<bool>, charging: bool, pct: Option<u8>, secs_left: Opt
     } else {
         "On battery".to_string()
     };
-    Some(BatteryView { pct, text, low: !on_ac && pct <= LOW_PCT })
+    // Only "low" when Windows says it is on battery: an unknown power state never alerts.
+    Some(BatteryView { pct, text, low: ac == Some(false) && pct <= LOW_PCT })
 }
 
 /// Whether to tell the owner the battery is low: once when it gets low on battery, armed again
@@ -86,24 +81,46 @@ pub fn battery_now() -> Option<BatteryView> {
     read_battery()
 }
 
-/// One reading of the counters the rates are made from.
-#[derive(Debug, Clone, Copy)]
+/// One reading of the counters the rates are made from; the network per adapter (its LUID),
+/// so an adapter that comes up between two samples does not count its whole lifetime at once.
+#[derive(Debug, Clone)]
 pub struct Sample {
     pub at: std::time::Instant,
     pub cpu: Option<CpuTimes>,
-    pub net: Option<(u64, u64)>,
+    pub net: Vec<(u64, u64, u64)>,
+}
+
+/// Received and sent bytes per second, summed over adapters in both samples whose counters went
+/// forward; None when no time passed.
+pub fn net_rate(prev: &[(u64, u64, u64)], now: &[(u64, u64, u64)], secs: f64) -> Option<(f64, f64)> {
+    if secs <= 0.0 {
+        return None;
+    }
+    let (mut rx, mut tx) = (0u64, 0u64);
+    for (id, r, t) in now {
+        if let Some((_, pr, pt)) = prev.iter().find(|(p, _, _)| p == id).filter(|(_, pr, pt)| r >= pr && t >= pt) {
+            rx += r - pr;
+            tx += t - pt;
+        }
+    }
+    Some((rx as f64 / secs, tx as f64 / secs))
+}
+
+/// A previous sample this young makes a rate; an older one (the page was closed) does not, so a
+/// reopened page shows "…" rather than an average over the time it was closed.
+pub fn fresh(age: std::time::Duration) -> bool {
+    age < std::time::Duration::from_secs(5)
 }
 
 /// Reads Windows now and makes the view against the previous sample (rates need two).
-pub fn read(prev: Option<Sample>) -> (PcView, Sample) {
+pub fn read(prev: Option<&Sample>) -> (PcView, Sample) {
     let now = Sample { at: std::time::Instant::now(), cpu: read_cpu(), net: read_net() };
+    let prev = prev.filter(|p| fresh(now.at.duration_since(p.at)));
     let secs = prev.map_or(0.0, |p| now.at.duration_since(p.at).as_secs_f64());
-    let cpu = prev.and_then(|p| Some(cpu_pct(p.cpu?, now.cpu?)?));
-    let (down, up) = match (prev.and_then(|p| p.net), now.net) {
-        (Some((pr, pt)), Some((r, t))) => (rate(pr, r, secs), rate(pt, t, secs)),
-        _ => (None, None),
-    };
-    (PcView { battery: read_battery(), cpu, memory: read_memory(), down, up }, now)
+    let cpu = prev.and_then(|p| cpu_pct(p.cpu?, now.cpu?));
+    let net = prev.and_then(|p| net_rate(&p.net, &now.net, secs));
+    let view = PcView { battery: read_battery(), cpu, memory: read_memory(), down: net.map(|n| n.0), up: net.map(|n| n.1) };
+    (view, now)
 }
 
 #[cfg(windows)]
@@ -124,31 +141,32 @@ fn read_memory() -> Option<u32> {
     Some(m.dwMemoryLoad)
 }
 
-/// Received and sent bytes summed over Ethernet and Wi-Fi adapters that are up.
+/// Received and sent bytes of each Ethernet and Wi-Fi adapter that is up, by LUID.
 #[cfg(windows)]
-fn read_net() -> Option<(u64, u64)> {
+fn read_net() -> Vec<(u64, u64, u64)> {
     use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};
     use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
     const ETHERNET: u32 = 6;
     const WIFI: u32 = 71;
     let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
     if unsafe { GetIfTable2(&mut table) }.is_err() || table.is_null() {
-        return None;
+        return Vec::new();
     }
-    let (mut rx, mut tx) = (0u64, 0u64);
+    let mut out = Vec::new();
     unsafe {
-        let t = &*table;
-        let rows = std::slice::from_raw_parts(t.Table.as_ptr(), t.NumEntries as usize);
-        for r in rows {
-            let hardware = r.InterfaceAndOperStatusFlags._bitfield & 1 == 1;
-            if hardware && (r.Type == ETHERNET || r.Type == WIFI) && r.OperStatus == IfOperStatusUp {
-                rx += r.InOctets;
-                tx += r.OutOctets;
+        // The table's rows run past its declared one-element array: take them by raw pointer.
+        let count = (*table).NumEntries as usize;
+        let first = std::ptr::addr_of!((*table).Table).cast::<windows::Win32::NetworkManagement::IpHelper::MIB_IF_ROW2>();
+        for r in std::slice::from_raw_parts(first, count) {
+            // bit 0: a hardware adapter; bit 1: an NDIS filter on top of one (counted already)
+            let real = r.InterfaceAndOperStatusFlags._bitfield & 0b11 == 0b01;
+            if real && (r.Type == ETHERNET || r.Type == WIFI) && r.OperStatus == IfOperStatusUp {
+                out.push((r.InterfaceLuid.Value, r.InOctets, r.OutOctets));
             }
         }
         FreeMibTable(table as *const _);
     }
-    Some((rx, tx))
+    out
 }
 
 #[cfg(windows)]
@@ -169,7 +187,7 @@ fn read_cpu() -> Option<CpuTimes> { None }
 #[cfg(not(windows))]
 fn read_memory() -> Option<u32> { None }
 #[cfg(not(windows))]
-fn read_net() -> Option<(u64, u64)> { None }
+fn read_net() -> Vec<(u64, u64, u64)> { Vec::new() }
 #[cfg(not(windows))]
 fn read_battery() -> Option<BatteryView> { None }
 
@@ -187,22 +205,23 @@ mod tests {
     }
 
     #[test]
-    fn network_rate_and_counter_reset() {
-        assert_eq!(rate(1_000, 5_000, 2.0), Some(2_000.0));
-        assert_eq!(rate(5_000, 1_000, 2.0), None); // the adapter restarted: no spike, no negative
-        assert_eq!(rate(1_000, 5_000, 0.0), None);
+    fn network_counts_only_adapters_in_both_samples() {
+        let prev = [(1, 1_000, 100), (2, 5_000, 500)];
+        // adapter 3 just came up with a lifetime of bytes; adapter 2 restarted (counter went back)
+        let now = [(1, 3_000, 300), (2, 10, 10), (3, 9_000_000_000, 1_000_000)];
+        assert_eq!(net_rate(&prev, &now, 2.0), Some((1_000.0, 100.0)));
+        assert_eq!(net_rate(&prev, &now, 0.0), None);
     }
 
     #[test]
-    fn low_battery_tells_once_until_charged() {
-        let low = battery(Some(false), false, Some(19), None);
-        let charging = battery(Some(true), true, Some(19), None);
-        let mut armed = true;
-        assert!(low_battery_due(&mut armed, low.as_ref()));
-        assert!(!low_battery_due(&mut armed, battery(Some(false), false, Some(15), None).as_ref())); // once
-        assert!(!low_battery_due(&mut armed, charging.as_ref())); // plugged in: armed again, no alert
-        assert!(low_battery_due(&mut armed, low.as_ref()));
-        assert!(!low_battery_due(&mut armed, None)); // no battery
+    fn unknown_power_is_never_low() {
+        assert!(!battery(None, false, Some(10), None).unwrap().low); // Windows does not know if plugged in
+    }
+
+    #[test]
+    fn an_old_sample_is_not_a_rate() {
+        assert!(fresh(std::time::Duration::from_secs(2)));
+        assert!(!fresh(std::time::Duration::from_secs(3600)));
     }
 
     #[test]

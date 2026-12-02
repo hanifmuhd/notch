@@ -37,6 +37,7 @@ struct Inner {
     /// The PC page's weather: the last forecast, and whether the last try failed.
     weather: Option<crate::weather::WeatherView>,
     weather_failed: bool,
+    weather_at: Option<std::time::Instant>,
     /// The window in front when each session's prompt was sent (jump spec): where it was typed.
     windows: std::collections::HashMap<String, isize>,
     /// Whether a noted window still exists (Win32 IsWindow; replaceable in tests).
@@ -86,6 +87,7 @@ impl AppState {
             wsl_lookup_failed: None,
             weather: None,
             weather_failed: false,
+            weather_at: None,
             windows: std::collections::HashMap::new(),
             alive: window_alive,
             settings,
@@ -335,12 +337,19 @@ impl AppState {
         s.tally = tally;
     }
 
-    /// Stores a weather try: the forecast, or a failure (the last forecast is kept but flagged).
-    pub fn set_weather(&self, w: Option<crate::weather::WeatherView>) {
+    /// Stores a weather try for `town`: the forecast, or a failure. After a failure the last
+    /// forecast stays only if it is for the same town and under two hours old.
+    pub fn set_weather(&self, town: &str, w: Option<crate::weather::WeatherView>) {
         let mut s = self.lock();
         s.weather_failed = w.is_none();
         if w.is_some() {
             s.weather = w;
+            s.weather_at = Some(std::time::Instant::now());
+        } else {
+            let young = s.weather_at.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(2 * 3600));
+            if !young || s.weather.as_ref().is_some_and(|old| old.town != town) {
+                s.weather = None;
+            }
         }
     }
 

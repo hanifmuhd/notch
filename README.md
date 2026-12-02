@@ -88,7 +88,7 @@ The app runs `claude -p --settings '{"disableAllHooks":true}' --output-format js
 
 This session by project reads Claude Code's own log files on your PC (`.claude/projects`, in WSL and in your Windows user folder), only the lines added since its last look, and keeps nothing but each project's token count in memory. It does not store or send any of your prompts or replies.
 
-Weather, when on (Settings, PC), sends your prayer zone's first town name (for example "Gombak") to Open-Meteo (`geocoding-api.open-meteo.com`) once to find its coordinates, then those coordinates to `api.open-meteo.com` every 30 minutes, with Windows' own `curl.exe`. Nothing else about you is sent. Battery, CPU, memory and network come from Windows itself and never leave your PC.
+Weather, when on (Settings, PC), sends a town name from your prayer zone (for example "Gombak") to Open-Meteo (`geocoding-api.open-meteo.com`) once to find its coordinates, then those coordinates to `api.open-meteo.com` every 30 minutes, with Windows' own `curl.exe`. Like any web request, Open-Meteo also sees your IP address; nothing else about you is sent. Battery, CPU, memory and network come from Windows itself and never leave your PC.
 
 Usage history is kept in `history.json` beside the settings file: one week % per day of the current week, nothing else. It starts over when your week resets.
 

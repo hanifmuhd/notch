@@ -272,6 +272,9 @@ fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> 
     if let Some(kick) = PRAYER_KICK.get() {
         let _ = kick.send(()); // prayer on/off, zone or reminder may have changed
     }
+    if let Some(kick) = PC_KICK.get() {
+        let _ = kick.send(()); // weather on/off or the zone may have changed
+    }
     let vm = emit(&app, announce(&events));
     // Both pages keep a copy of the settings; each reloads it after any save.
     let _ = app.emit("settings-changed", ());
@@ -872,22 +875,27 @@ fn jump_session(state: State<AppState>, id: String) -> bool {
 
 /// The PC page's numbers (PC page design); the page asks every 2 s while it is open, and the
 /// rates come from the difference with the previous ask.
-#[tauri::command]
+#[tauri::command(async)] // off the main thread: reading the adapters can take a few ms
 fn pc_stats() -> pc::PcView {
     static PREV: Mutex<Option<pc::Sample>> = Mutex::new(None);
     let mut prev = PREV.lock().unwrap_or_else(|e| e.into_inner());
-    let (view, now) = pc::read(*prev);
+    let (view, now) = pc::read(prev.as_ref());
     *prev = Some(now);
     view
 }
+
+/// Wakes the PC thread now (weather turned on, or the prayer zone changed).
+static PC_KICK: std::sync::OnceLock<std::sync::mpsc::Sender<()>> = std::sync::OnceLock::new();
 
 /// The PC page's background work (PC page design): the low-battery alert every minute, and the
 /// weather for the prayer zone's town every 30 minutes (5 after a failure). Nothing is sent with
 /// weather off.
 fn track_pc(app: AppHandle) {
+    let (kick, woken) = std::sync::mpsc::channel::<()>();
+    let _ = PC_KICK.set(kick);
     std::thread::spawn(move || {
         let mut armed = true;
-        let mut coords: Option<(String, (f64, f64))> = None;
+        let mut coords: Option<(String, (String, (f64, f64)))> = None; // zone → (town, coordinates)
         let mut next_weather = std::time::Instant::now();
         let mut last_town = String::new();
         loop {
@@ -897,28 +905,34 @@ fn track_pc(app: AppHandle) {
                     toast(&app, format!("Battery at {}%", b.pct), "Plug in soon.".into());
                 }
             }
-            let places = prayer_zones::ZONES.iter().find(|(c, _)| *c == s.prayer_zone).map_or("Kuala Lumpur", |(_, p)| *p);
-            let town = weather::town_of(places);
-            if s.weather_on && (town != last_town || std::time::Instant::now() >= next_weather) {
-                last_town = town.clone();
+            let zone = s.prayer_zone.clone();
+            if s.weather_on && (zone != last_town || std::time::Instant::now() >= next_weather) {
+                last_town = zone.clone();
+                let places = prayer_zones::ZONES.iter().find(|(c, _)| *c == zone).map_or("Kuala Lumpur", |(_, p)| *p);
                 // Best-effort revocation: the certificate is still checked, but Windows often cannot
                 // reach Open-Meteo's revocation server (CRYPT_E_REVOCATION_OFFLINE), which failed every try.
                 let run = |url: &str| {
                     let args = ["-s", "-f", "-m", "20", "-A", "Notch", "--ssl-revoke-best-effort", url];
                     SystemRunner.run(source::CURL, &args, Duration::from_secs(25)).ok()
                 };
-                let at = coords.as_ref().filter(|(t, _)| *t == town).map(|(_, c)| *c).or_else(|| {
-                    let c = weather::parse_geocode(&run(&weather::geocode_url(&town))?)?;
-                    coords = Some((town.clone(), c));
+                // The zone's towns in turn, until one is found in the zone's own state.
+                let found = coords.as_ref().filter(|(z, _)| *z == zone).map(|(_, c)| c.clone()).or_else(|| {
+                    let states = weather::state_names(&zone);
+                    let c = weather::towns_of(&zone, places).into_iter().take(4).find_map(|town| {
+                        let at = weather::parse_geocode_in(&run(&weather::geocode_url(&town))?, states)?;
+                        Some((town, at))
+                    })?;
+                    coords = Some((zone.clone(), c.clone()));
                     Some(c)
                 });
-                let w = at.and_then(|(lat, lon)| weather::parse_forecast(&town, &run(&weather::forecast_url(lat, lon))?));
+                let town = found.as_ref().map_or_else(|| weather::town_of(places), |(t, _)| t.clone());
+                let w = found.and_then(|(t, (lat, lon))| weather::parse_forecast(&t, &run(&weather::forecast_url(lat, lon))?));
                 let ok = w.is_some();
-                app.state::<AppState>().set_weather(w);
+                app.state::<AppState>().set_weather(&town, w);
                 emit(&app, None);
                 next_weather = std::time::Instant::now() + Duration::from_secs(if ok { 30 * 60 } else { 5 * 60 });
             }
-            std::thread::sleep(Duration::from_secs(60));
+            let _ = woken.recv_timeout(Duration::from_secs(60)); // or at once on a settings change
         }
     });
 }
