@@ -18,6 +18,11 @@
     <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 16 16"><rect x="2" y="3" width="2" height="10" rx="1" fill="currentColor"/><path fill="currentColor" d="M14 3.6v8.8a.8.8 0 0 1-1.2.7L6 8.7a.8.8 0 0 1 0-1.4l6.8-4.4a.8.8 0 0 1 1.2.7z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 16 16"><rect x="12" y="3" width="2" height="10" rx="1" fill="currentColor"/><path fill="currentColor" d="M2 3.6v8.8a.8.8 0 0 0 1.2.7L10 8.7a.8.8 0 0 0 0-1.4L3.2 2.9A.8.8 0 0 0 2 3.6z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 16 16"><path fill="currentColor" d="M4 2.9v10.2a.9.9 0 0 0 1.4.8l8-5.1a.9.9 0 0 0 0-1.6l-8-5.1A.9.9 0 0 0 4 2.9z"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
 </svg>
 
 <div class="notch is-rest" id="notch" data-mode="top">
@@ -78,6 +83,26 @@
       <p class="sessions__none" id="sessions-none" hidden>No Claude Code sessions right now. They show here while Claude works or waits for you.</p>
       </div>
       <div class="page" id="page-pc" data-page="pc" role="tabpanel" aria-labelledby="tab-pc" hidden>
+        <section class="pc__sec" id="pc-media" aria-labelledby="pc-media-k" hidden>
+          <h2 class="pc__k" id="pc-media-k">Now playing</h2>
+          <div class="np">
+            <span class="np__art"><svg class="np__note" aria-hidden="true"><use href="#i-note"/></svg><img id="pc-media-art" alt="" width="72" height="72" hidden></span>
+            <div class="np__text">
+              <p class="np__title" id="pc-media-title"></p>
+              <p class="np__artist" id="pc-media-artist"></p>
+              <div class="np__btns">
+                <button class="np__btn" type="button" id="pc-prev" aria-label="Previous"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+                <button class="np__btn np__btn--play" type="button" id="pc-toggle" aria-label="Pause"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
+                <button class="np__btn" type="button" id="pc-next" aria-label="Next"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <div class="np__time" id="pc-media-time" hidden>
+            <span id="pc-media-pos">0:00</span>
+            <input class="np__seek" type="range" id="pc-media-seek" min="0" max="1" step="5000" value="0" aria-label="Position">
+            <span id="pc-media-len">0:00</span>
+          </div>
+        </section>
         <section class="pc__sec" id="pc-battery" aria-label="Battery" hidden>
           <p class="pc__row"><b id="pc-batt-pct"></b><span id="pc-batt-text"></span></p>
           <div class="pc__bar" aria-hidden="true"><i id="pc-batt-bar"></i></div>

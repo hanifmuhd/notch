@@ -893,6 +893,12 @@ fn media_control(action: String) -> Result<(), String> {
     media::control(&action)
 }
 
+/// The album picture, asked by the page only when `art_id` changes.
+#[tauri::command(async)]
+fn media_art() -> Option<String> {
+    media::art()
+}
+
 /// The PC page's time bar: jump the current song to `ms` from its start.
 #[tauri::command(async)]
 fn media_seek(ms: u64) -> Result<(), String> {
@@ -1024,6 +1030,7 @@ fn main() {
             pc_stats,
             media_control,
             media_seek,
+            media_art,
             list_distros,
             open_install_page,
             get_task_alerts,

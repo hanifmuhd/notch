@@ -9,8 +9,9 @@ pub struct MediaView {
     pub title: String,
     pub artist: String,
     pub app: String,
-    /// The album picture as a `data:` URL, or None (the page shows a plain square).
-    pub art: Option<String>,
+    /// Which album picture: changes with the picture, 0 when there is none (the page shows a
+    /// plain square). The picture itself comes from `art()`, so it is not resent every tick.
+    pub art_id: u32,
     pub playing: bool,
     pub can_prev: bool,
     pub can_toggle: bool,
@@ -91,6 +92,11 @@ pub fn now() -> Option<MediaView> {
     win::now()
 }
 
+/// The picture of the last song that had one, as a `data:` URL.
+pub fn art() -> Option<String> {
+    win::art()
+}
+
 #[cfg(windows)]
 mod win {
     use super::*;
@@ -138,11 +144,11 @@ mod win {
                 len_ms = Some(len);
             }
         }
-        let art = art_for(&aumid, &title, &artist, &props);
+        let art_id = art_for(&aumid, &title, &artist, &props);
         let base = MediaView {
             artist,
             app: app_name(&aumid, display_name(&aumid)),
-            art,
+            art_id,
             playing,
             can_prev: c.IsPreviousEnabled().unwrap_or(false),
             can_toggle: c.IsPlayPauseToggleEnabled().unwrap_or(false),
@@ -155,13 +161,16 @@ mod win {
         view(&title, base)
     }
 
-    /// The picture is read once per song (same app, title and artist) and kept until the song changes.
-    fn art_for(aumid: &str, title: &str, artist: &str, props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties) -> Option<String> {
-        static LAST: Mutex<Option<(String, Option<String>)>> = Mutex::new(None);
+    /// The last picture found: (song key, picture, its id). Ids start at 1; 0 means "no picture".
+    static ART: Mutex<Option<(String, String, u32)>> = Mutex::new(None);
+
+    /// The picture's id for this song, reading the picture once per song (same app, title and
+    /// artist). The picture itself goes to the page through `art()` only when the id changes.
+    fn art_for(aumid: &str, title: &str, artist: &str, props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties) -> u32 {
         let key = format!("{aumid}\n{title}\n{artist}");
-        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, art)) = last.as_ref().filter(|(k, _)| *k == key) {
-            return art.clone();
+        let mut last = ART.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, _, id)) = last.as_ref().filter(|(k, _, _)| *k == key) {
+            return *id;
         }
         let art = (|| -> windows::core::Result<Option<String>> {
             let stream = props.Thumbnail()?.OpenReadAsync()?.join()?;
@@ -177,11 +186,20 @@ mod win {
         })()
         .ok()
         .flatten();
-        // Some players send the picture a moment after the song: keep trying until one arrives.
-        if art.is_some() {
-            *last = Some((key, art.clone()));
+        // Some players send the picture a moment after the song: no picture is not remembered, so
+        // the next tick tries again.
+        match art {
+            Some(a) => {
+                let id = last.as_ref().map_or(0, |l| l.2).wrapping_add(1).max(1);
+                *last = Some((key, a, id));
+                id
+            }
+            None => 0,
         }
-        art
+    }
+
+    pub fn art() -> Option<String> {
+        ART.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|l| l.1.clone())
     }
 
     /// Windows' name for an app id, from the Start menu's app list; cached per id.
@@ -239,6 +257,7 @@ mod win {
     pub fn now() -> Option<MediaView> { None }
     pub fn control(_: &str) -> Result<(), String> { Err("Windows only".into()) }
     pub fn seek(_: u64) -> Result<(), String> { Err("Windows only".into()) }
+    pub fn art() -> Option<String> { None }
 }
 
 #[cfg(test)]
@@ -294,7 +313,7 @@ mod tests {
     #[ignore] // reads the real player: cargo test print_now_playing -- --ignored --nocapture
     fn print_now_playing() {
         let v = now();
-        println!("{:?}", v.map(|m| MediaView { art: m.art.map(|a| format!("{} chars", a.len())), ..m }));
+        println!("{v:?} art {:?} chars", art().map(|a| a.len()));
     }
 
     #[test]

@@ -429,20 +429,93 @@ function renderPc(v) {
   $('#pc-down').textContent = v.down == null ? '…' : `↓ ${perSec(v.down)}`;
   $('#pc-up').textContent = v.up == null ? 'Network' : `↑ ${perSec(v.up)}`;
   $('#pc-down').parentElement.setAttribute('aria-label', v.down == null ? 'Network: measuring' : `Network: down ${perSec(v.down)}, up ${perSec(v.up)}`);
+  renderMedia(v.media);
 }
+
+const pcTick = () => invoke('pc_stats').then(renderPc).catch(() => {});
 
 /** Asks Windows every 2 s while the PC page is open, and not at all otherwise. */
 function syncPc() {
   const want = isOpen && page === 'pc';
   if (want && !pcTimer) {
-    const tick = () => invoke('pc_stats').then(renderPc).catch(() => {});
-    tick();
-    pcTimer = setInterval(tick, 2000);
+    pcTick();
+    pcTimer = setInterval(pcTick, 2000);
   } else if (!want && pcTimer) {
     clearInterval(pcTimer);
     pcTimer = null;
+    clearInterval(mediaTimer);
+    mediaTimer = null;
   }
 }
+
+// ---------- Now playing (now playing design) ----------
+
+const seek = $('#pc-media-seek');
+let media = null; // the last answer, with the time it came
+let mediaTimer = null; // moves the bar once a second between answers while playing
+let seeking = false; // the bar is being dragged: answers do not move it
+let artId = 0;
+
+/** m:ss, or h:mm:ss from an hour. */
+function clock(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+function showPos(ms) {
+  const len = media.len_ms;
+  seek.value = ms;
+  seek.style.setProperty('--p', `${len ? (ms / len) * 100 : 0}%`);
+  $('#pc-media-pos').textContent = clock(ms);
+  seek.setAttribute('aria-valuetext', `${clock(ms)} of ${clock(len)}`);
+}
+
+function renderMedia(m) {
+  const sec = $('#pc-media');
+  const changed = sec.hidden !== !m;
+  sec.hidden = !m;
+  clearInterval(mediaTimer);
+  mediaTimer = null;
+  media = m && { ...m, at: Date.now() };
+  if (m) {
+    $('#pc-media-k').textContent = `Now playing · ${m.app}`;
+    $('#pc-media-title').textContent = m.title;
+    $('#pc-media-title').title = m.title;
+    $('#pc-media-artist').textContent = m.artist;
+    $('#pc-prev').disabled = !m.can_prev;
+    $('#pc-next').disabled = !m.can_next;
+    const toggle = $('#pc-toggle');
+    toggle.disabled = !m.can_toggle;
+    toggle.setAttribute('aria-label', m.playing ? 'Pause' : 'Play');
+    toggle.querySelector('use').setAttribute('href', m.playing ? '#i-pause' : '#i-play');
+    if (m.art_id !== artId) {
+      artId = m.art_id;
+      const img = $('#pc-media-art');
+      img.hidden = true;
+      if (artId) invoke('media_art').then((url) => { if (url && artId === m.art_id) { img.src = url; img.hidden = false; } }).catch(() => {});
+    }
+    const timed = m.len_ms != null;
+    if (timed !== !$('#pc-media-time').hidden) { $('#pc-media-time').hidden = !timed; }
+    if (timed) {
+      seek.max = m.len_ms;
+      seek.disabled = !m.can_seek;
+      $('#pc-media-len').textContent = clock(m.len_ms);
+      if (!seeking) showPos(m.pos_ms);
+      if (m.playing) mediaTimer = setInterval(() => { if (!seeking) showPos(Math.min(media.pos_ms + Date.now() - media.at, media.len_ms)); }, 1000);
+    }
+  }
+  if (changed) { fitPanel(); reportHits(); }
+}
+
+for (const [id, action] of [['#pc-prev', 'prev'], ['#pc-toggle', 'toggle'], ['#pc-next', 'next']]) {
+  $(id).addEventListener('click', () => invoke('media_control', { action }).finally(pcTick).catch(() => {}));
+}
+seek.addEventListener('input', () => { seeking = true; if (media) showPos(+seek.value); });
+seek.addEventListener('change', () => {
+  seeking = false;
+  invoke('media_seek', { ms: Math.round(+seek.value) }).finally(pcTick).catch(() => {});
+});
 
 function renderWeather(vm) {
   const w = vm.weather;
@@ -714,7 +787,8 @@ window.addEventListener('blur', () => {
   if (pinned) { pinned = false; setOpen(false); }
 });
 document.addEventListener('keydown', (e) => {
-  if (isOpen && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+  // ← → move the time bar while it has the focus, and switch pages otherwise
+  if (isOpen && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target !== seek) {
     e.preventDefault();
     stepPage(e.key === 'ArrowRight' ? 1 : -1);
     return;
