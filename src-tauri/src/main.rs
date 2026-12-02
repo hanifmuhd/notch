@@ -4,6 +4,7 @@ mod alerts;
 mod app_state;
 mod events;
 mod fullscreen;
+mod history;
 mod hit;
 mod hooks;
 mod monitors;
