@@ -241,6 +241,7 @@ function renderSessions(vm) {
   const off = tasksOn === false;
   $('#sessions').hidden = rows.length === 0 && !off;
   $('#sessions-off').hidden = !off || rows.length > 0;
+  $('#sessions-none').hidden = rows.length > 0 || off;
   $('#session-list').replaceChildren(...rows.map((r) => {
     const li = el('li', 'session');
     const label = { needs_you: 'needs you', working: 'working', finished: 'finished' }[r.status] || r.status;
@@ -273,6 +274,44 @@ function renderPrayer(vm) {
   }));
 }
 
+// ---------- pages: Usage, Prayer, Sessions (usage history spec 5.4) ----------
+
+const tabs = $('#tabs');
+let page = 'usage'; // the page shown, and the one the next open returns to
+
+function renderPages(vm) {
+  const pages = pagesOf(vm, tasksOn);
+  if (!pages.includes(page)) page = 'usage';
+  tabs.hidden = pages.length < 2; // one page needs no names
+  for (const t of tabs.querySelectorAll('[role="tab"]')) {
+    const on = t.dataset.page === page;
+    t.hidden = !pages.includes(t.dataset.page);
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+  }
+  for (const p of document.querySelectorAll('.page')) p.hidden = p.dataset.page !== page;
+}
+
+function showPage(name, focus) {
+  page = name;
+  if (lastVm) renderPages(lastVm);
+  fitPanel();
+  reportHits();
+  if (focus) $(`#tab-${name}`).focus();
+}
+
+/** ← and → step through the pages that are there, wrapping round. */
+function stepPage(dir) {
+  const shown = [...tabs.querySelectorAll('[role="tab"]')].filter((t) => !t.hidden).map((t) => t.dataset.page);
+  if (shown.length < 2) return;
+  showPage(shown[(shown.indexOf(page) + dir + shown.length) % shown.length], tabs.contains(document.activeElement));
+}
+
+tabs.addEventListener('click', (e) => {
+  const t = e.target.closest('[role="tab"]');
+  if (t) showPage(t.dataset.page, true);
+});
+
 function render(vm) {
   lastVm = vm;
   notch.dataset.mode = vm.mode || 'top';
@@ -292,6 +331,7 @@ function render(vm) {
   $('#notice').hidden = vm.pill !== 'no_claude';
   renderPrayer(vm);
   renderSessions(vm);
+  renderPages(vm);
   $('#updated').textContent = vm.refreshing ? 'Updating…' : vm.pill === 'no_claude' ? '' : vm.updated_text;
   const refresh = $('#refresh');
   refresh.setAttribute('aria-label', vm.refreshing ? 'Refreshing' : 'Refresh now');
@@ -429,6 +469,12 @@ function peekUntil(ms) {
 function setOpen(open) {
   clearTimeout(closeTimer);
   clearTimeout(hoverTimer);
+  if (open && !isOpen && lastVm) {
+    // A prayer alert opens Prayer, a session that waits or finished opens Sessions.
+    const reason = (flash && flash.prayer) || moon ? 'prayer' : lastVm.attention > 0 ? 'needs' : null;
+    page = pageFor({ pages: pagesOf(lastVm, tasksOn), reason, last: page });
+    renderPages(lastVm);
+  }
   if (open) {
     stopSound(); // opening the notch is "seen": the sound stops and the moon goes
     if (flash) flash.seen = true;
@@ -495,6 +541,11 @@ window.addEventListener('blur', () => {
   if (pinned) { pinned = false; setOpen(false); }
 });
 document.addEventListener('keydown', (e) => {
+  if (isOpen && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    stepPage(e.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
   if (e.key !== 'Escape') return;
   pinned = false;
   setOpen(false);
