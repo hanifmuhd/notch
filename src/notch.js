@@ -220,13 +220,90 @@ function renderDial(vm) {
   const show = hasNumbers(vm);
   $('#dial-wrap').hidden = !show;
   if (!show) return;
-  dial.replaceChildren(ring(vm, 136, true));
+  dial.replaceChildren(ring(vm, 64));
   $('#dial-pct').textContent = vm.session.value_text;
   $('#dial-pct').className = 'dial__pct ' + LEVEL[vm.session.level];
   const c = vm.session.countdown_text;
   $('#dial-sub').textContent = vm.pill === 'full' ? (vm.pill_text || '') : c === 'ready' ? 'ready' : c === 'now' ? 'resets now' : `resets in ${c}`;
   $('#dial-wrap').setAttribute('aria-label',
     `Session ${vm.session.value_text} used, ${vm.session.reset_text}. Week ${vm.week.value_text} used, ${vm.week.reset_text}.`);
+}
+
+// ---------- the Usage page's week: one bar per day and where the week ends (spec 5.2, 5.3) ----------
+
+const HIST = { w: 296, base: 96, plot: 56, barW: 28 };
+const EVEN_PACE = 100 / 7;
+const pctText = (p) => `${Math.round(p)}%`;
+
+function renderHistory(vm) {
+  const h = hasNumbers(vm) ? vm.history : null;
+  $('#hist').hidden = !h;
+  if (!h) return;
+  const say = $('#hist-say');
+  say.className = 'hist__say is-' + h.tone;
+  if (h.highlight && h.sentence.includes(h.highlight)) {
+    const [before, after] = h.sentence.split(h.highlight);
+    say.replaceChildren(before, el('b', null, h.highlight), after);
+  } else say.textContent = h.sentence;
+  $('#hist-chart').replaceChildren(historyChart(h));
+}
+
+function historyChart(h) {
+  const n = h.bars.length;
+  const col = HIST.w / n;
+  const barW = Math.min(HIST.barW, col - 9);
+  const height = HIST.base + 22;
+  const y = (pct) => HIST.base - (HIST.plot * pct) / h.top;
+  const spoken = h.bars.filter((b) => b.kind !== 'future').map((b) => {
+    const who = b.kind === 'today' ? 'today' : b.name;
+    if (b.pct == null) return `${who} no reading`;
+    return `${who} ${pctText(b.pct)}${b.kind === 'today' ? ' so far' : ''}${b.with_off ? ' including days with no reading' : ''}`;
+  });
+  const svg = svgEl('svg', { width: HIST.w, height, viewBox: `0 0 ${HIST.w} ${height}`, class: 'hist__chart', role: 'img',
+    'aria-label': `Week used per day: ${spoken.join(', ')}` });
+  svg.append(svgEl('line', { x1: 0, y1: HIST.base + 0.5, x2: HIST.w, y2: HIST.base + 0.5, class: 'hist__base' }));
+  const paceY = Math.round(y(EVEN_PACE)) + 0.5;
+  svg.append(svgEl('line', { x1: 0, y1: paceY, x2: HIST.w, y2: paceY, class: 'hist__pace' }));
+  h.bars.forEach((b, i) => {
+    const mid = col * (i + 0.5);
+    const x = mid - barW / 2;
+    if (b.kind === 'future') {
+      svg.append(svgEl('rect', { x: x + 0.5, y: HIST.base - 18.5, width: barW - 1, height: 18, rx: 4, class: 'hist__future' }));
+    } else if (b.kind === 'missing') {
+      // no reading that day: say so in its own column; the next bar holds its use
+      const o = svgEl('text', { x: mid, y: HIST.base - 6, 'text-anchor': 'middle', class: 'hist__axis is-off' });
+      o.textContent = 'no data';
+      svg.append(o);
+    } else if (b.pct != null) {
+      const top = Math.min(y(b.pct), HIST.base - 2); // a quiet day still shows as a sliver
+      const r = Math.min(4, (HIST.base - top) / 2);
+      svg.append(svgEl('path', {
+        d: `M${x} ${HIST.base}V${top + r}a${r} ${r} 0 0 1 ${r} ${-r}h${barW - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}V${HIST.base}z`,
+        class: 'hist__bar' + (b.kind === 'today' ? ' is-today' : '') + (b.with_off ? ' is-off' : ''),
+      }));
+      if (i === h.peak) {
+        const t = svgEl('text', { x: mid, y: top - 6, 'text-anchor': 'middle', class: 'hist__peak' });
+        t.textContent = pctText(b.pct);
+        svg.append(t);
+      }
+    }
+    const day = svgEl('text', { x: mid, y: HIST.base + 16, 'text-anchor': 'middle', class: 'hist__axis' + (b.kind === 'today' ? ' is-today' : '') });
+    day.textContent = b.label;
+    svg.append(day);
+    // the whole column answers the pointer with a plain tooltip
+    const hit = svgEl('rect', { x: col * i, y: 0, width: col, height: HIST.base, class: 'hist__hit' });
+    const tip = svgEl('title', {});
+    tip.textContent = b.kind === 'future' ? `${b.name}: still to come`
+      : b.pct == null ? `${b.name}: no reading that day`
+      : `${b.kind === 'today' ? 'Today' : b.name}: ${pctText(b.pct)} of the week${b.kind === 'today' ? ' so far' : ''}${b.with_off ? ' (includes days with no reading)' : ''}`;
+    hit.append(tip);
+    svg.append(hit);
+  });
+  // drawn last, with a black halo, so a tall bar never hides it
+  const pace = svgEl('text', { x: HIST.w, y: paceY - 5, 'text-anchor': 'end', class: 'hist__axis hist__pace-label' });
+  pace.textContent = 'even pace 14%/day';
+  svg.append(pace);
+  return svg;
 }
 
 function renderLine(key, lv) {
@@ -241,6 +318,7 @@ function renderSessions(vm) {
   const off = tasksOn === false;
   $('#sessions').hidden = rows.length === 0 && !off;
   $('#sessions-off').hidden = !off || rows.length > 0;
+  $('#sessions-none').hidden = rows.length > 0 || off;
   $('#session-list').replaceChildren(...rows.map((r) => {
     const li = el('li', 'session');
     const label = { needs_you: 'needs you', working: 'working', finished: 'finished' }[r.status] || r.status;
@@ -273,6 +351,44 @@ function renderPrayer(vm) {
   }));
 }
 
+// ---------- pages: Usage, Prayer, Sessions (usage history spec 5.4) ----------
+
+const tabs = $('#tabs');
+let page = 'usage'; // the page shown, and the one the next open returns to
+
+function renderPages(vm) {
+  const pages = pagesOf(vm, tasksOn);
+  if (!pages.includes(page)) page = 'usage';
+  tabs.hidden = pages.length < 2; // one page needs no names
+  for (const t of tabs.querySelectorAll('[role="tab"]')) {
+    const on = t.dataset.page === page;
+    t.hidden = !pages.includes(t.dataset.page);
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+  }
+  for (const p of document.querySelectorAll('.page')) p.hidden = p.dataset.page !== page;
+}
+
+function showPage(name, focus) {
+  page = name;
+  if (lastVm) renderPages(lastVm);
+  fitPanel();
+  reportHits();
+  if (focus) $(`#tab-${name}`).focus();
+}
+
+/** ← and → step through the pages that are there, wrapping round. */
+function stepPage(dir) {
+  const shown = [...tabs.querySelectorAll('[role="tab"]')].filter((t) => !t.hidden).map((t) => t.dataset.page);
+  if (shown.length < 2) return;
+  showPage(shown[(shown.indexOf(page) + dir + shown.length) % shown.length], tabs.contains(document.activeElement));
+}
+
+tabs.addEventListener('click', (e) => {
+  const t = e.target.closest('[role="tab"]');
+  if (t) showPage(t.dataset.page, true);
+});
+
 function render(vm) {
   lastVm = vm;
   notch.dataset.mode = vm.mode || 'top';
@@ -287,11 +403,14 @@ function render(vm) {
     renderLine('session', vm.session);
     renderLine('week', vm.week);
   }
-  $('#runs').textContent = vm.session.runs_out_text || '';
+  // say which limit: the week has its own sentence below on the Usage page
+  $('#runs').textContent = vm.session.runs_out_text ? 'Session ' + vm.session.runs_out_text.replace(/^Runs/, 'runs') : '';
   $('#runs').hidden = !show || !vm.session.runs_out_text;
   $('#notice').hidden = vm.pill !== 'no_claude';
+  renderHistory(vm);
   renderPrayer(vm);
   renderSessions(vm);
+  renderPages(vm);
   $('#updated').textContent = vm.refreshing ? 'Updating…' : vm.pill === 'no_claude' ? '' : vm.updated_text;
   const refresh = $('#refresh');
   refresh.setAttribute('aria-label', vm.refreshing ? 'Refreshing' : 'Refresh now');
@@ -429,6 +548,12 @@ function peekUntil(ms) {
 function setOpen(open) {
   clearTimeout(closeTimer);
   clearTimeout(hoverTimer);
+  if (open && !isOpen && lastVm) {
+    // A prayer alert opens Prayer, a session that waits or finished opens Sessions.
+    const reason = (flash && flash.prayer) || moon ? 'prayer' : lastVm.attention > 0 ? 'needs' : null;
+    page = pageFor({ pages: pagesOf(lastVm, tasksOn), reason, last: page });
+    renderPages(lastVm);
+  }
   if (open) {
     stopSound(); // opening the notch is "seen": the sound stops and the moon goes
     if (flash) flash.seen = true;
@@ -495,6 +620,11 @@ window.addEventListener('blur', () => {
   if (pinned) { pinned = false; setOpen(false); }
 });
 document.addEventListener('keydown', (e) => {
+  if (isOpen && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    stepPage(e.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
   if (e.key !== 'Escape') return;
   pinned = false;
   setOpen(false);
@@ -547,7 +677,9 @@ async function followSettings() {
   soundSettings = s;
   animateOn = s.animate !== false;
   if (lastVm) { renderPill(lastVm); renderLip(lastVm); } // the switch may have turned Split (or the taskbar's dot) on or off
-  tasksOn = null; // the window may have switched Task alerts; read it again when the panel opens
+  // The window may have switched Task alerts: read it again, keeping the last answer meanwhile so
+  // the Sessions page (and the page you were on) does not vanish while WSL answers.
+  invoke('get_task_alerts').then((t) => { tasksOn = !!t.on; if (lastVm) render(lastVm); }).catch(() => {});
   reportHits();
 }
 

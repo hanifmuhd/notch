@@ -112,6 +112,32 @@ button { font: inherit; color: inherit; }
 .dial__pct.is-full { color: var(--danger); }
 .dial__sub { margin-top: 4px; font-size: 11px; font-weight: 600; color: var(--ink-muted); }
 
+/* Usage page (usage history spec 5.5): small rings beside the two lines, then the week */
+.usage-top { display: flex; align-items: center; gap: 14px; }
+.usage-top .dial { width: 64px; height: 64px; margin: 0; flex: none; }
+.usage-top .dial__mid { display: none; } /* the lines beside it carry the numbers */
+.usage-top .lines { margin-top: 0; flex: 1; min-width: 0; }
+.hist { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.hist[hidden] { display: none; }
+.hist__say { margin: 0 0 8px; font-size: 13px; font-weight: 600; text-wrap: pretty; }
+.hist__say.is-ok b { color: var(--week); }
+.hist__say.is-alert { color: var(--alert); }
+.hist__say.is-full { color: var(--danger); }
+.hist__say.is-new { color: var(--ink-muted); }
+.hist__chart { display: block; overflow: visible; }
+.hist__base { stroke: var(--track); }
+.hist__pace { stroke: #f3f1ee66; stroke-dasharray: 3 4; }
+.hist__bar { fill: var(--week); }
+.hist__bar.is-today { fill-opacity: .55; } /* the day isn't over */
+.hist__bar.is-off { fill: none; stroke: var(--week); stroke-width: 1.5; stroke-dasharray: 3 2; } /* holds days with no reading: not one heavy day */
+.hist__future { fill: none; stroke: #ffffff33; stroke-dasharray: 3 3; }
+.hist__axis { fill: var(--ink-muted); font: 600 10.5px var(--font); }
+.hist__axis.is-today { fill: var(--ink); }
+.hist__axis.is-off { fill: var(--ink-faint); font-size: 9.5px; }
+.hist__pace-label { pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.hist__peak { fill: var(--ink); font: 700 10.5px var(--font); }
+.hist__hit { fill: transparent; }
+
 /* one line per limit */
 .lines { margin-top: 14px; display: grid; gap: 6px; }
 .lines[hidden] { display: none; }
@@ -127,6 +153,19 @@ button { font: inherit; color: inherit; }
 .runs { margin: 0; font-size: 12px; color: var(--alert); }
 
 /* prayer times (prayer spec 5.2): the next prayer, a line since the previous one, today's five */
+/* pages (usage history spec 5.4): the names along the top; the current one in ink, underlined */
+.tabs { display: flex; gap: 18px; margin: -4px 0 14px; }
+.tabs[hidden] { display: none; }
+.tab { padding: 4px 0 5px; border: 0; background: none; font: 600 12.5px var(--font); color: var(--ink-faint); cursor: pointer; }
+.tab[hidden] { display: none; }
+.tab:hover { color: var(--ink-muted); }
+.tab[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+.tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.page[hidden] { display: none; }
+/* a section alone on its page needs no rule above it */
+.page > .prayer, .page > .sessions { margin-top: 0; padding-top: 0; border-top: 0; }
+.sessions__none { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
+.sessions__none[hidden] { display: none; }
 .prayer { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .prayer[hidden], #prayer-body[hidden] { display: none; }
 .prayer__title { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

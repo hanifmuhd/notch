@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="notch.css">
 <script src="lip.js" defer></script>
+<script src="pages.js" defer></script>
 <script src="notch.js" defer></script>
 </head>
 <body>
@@ -29,8 +30,15 @@
   <div class="panel" id="panel" role="region" aria-label="Claude usage">
    <div class="panel__inner" id="panel-inner">
     <div data-view="usage">
+      <div class="tabs" role="tablist" aria-label="Pages" id="tabs" hidden>
+        <button class="tab" role="tab" type="button" id="tab-usage" data-page="usage" aria-controls="page-usage">Usage</button>
+        <button class="tab" role="tab" type="button" id="tab-prayer" data-page="prayer" aria-controls="page-prayer">Prayer</button>
+        <button class="tab" role="tab" type="button" id="tab-sessions" data-page="sessions" aria-controls="page-sessions">Sessions</button>
+      </div>
       <p class="notice" id="notice" hidden><button class="link-btn" type="button" id="install">Install Claude Code to see your limits</button></p>
       <p class="notice" id="update" aria-live="polite" hidden><button class="link-btn" type="button" id="update-btn"></button></p>
+      <div class="page" id="page-usage" data-page="usage" role="tabpanel" aria-labelledby="tab-usage">
+      <div class="usage-top">
       <div class="dial" id="dial-wrap" role="img" aria-label="Claude usage">
         <div class="dial__ring" id="dial"></div>
         <div class="dial__mid"><span class="dial__pct" id="dial-pct"></span><span class="dial__sub" id="dial-sub"></span></div>
@@ -40,19 +48,30 @@
         <div class="line" data-line="week"><i class="line__dot is-week"></i><span class="line__name">Week</span><span class="line__pct"></span><span class="line__when"></span></div>
         <p class="runs" id="runs" hidden></p>
       </div>
+      </div>
+      <div class="hist" id="hist" hidden>
+        <p class="hist__say" id="hist-say"></p>
+        <div id="hist-chart"></div>
+      </div>
+      </div>
+      <div class="page" id="page-prayer" data-page="prayer" role="tabpanel" aria-labelledby="tab-prayer" hidden>
       <section class="prayer" id="prayer" aria-labelledby="prayer-title" hidden>
         <h2 class="prayer__title" id="prayer-title"></h2>
-        <p class="prayer__off" id="prayer-off" hidden>Prayer times unavailable — will retry</p>
+        <p class="prayer__off" id="prayer-off" hidden>Prayer times unavailable. Will retry.</p>
         <div id="prayer-body">
           <p class="prayer__next"><span class="prayer__name" id="prayer-name"></span><span class="prayer__time" id="prayer-time"></span><span class="prayer__in" id="prayer-in"></span></p>
           <div class="prayer__bar" aria-hidden="true"><i id="prayer-bar"></i></div>
           <ol class="prayer__times" id="prayer-times"></ol>
         </div>
       </section>
+      </div>
+      <div class="page" id="page-sessions" data-page="sessions" role="tabpanel" aria-labelledby="tab-sessions" hidden>
       <div class="sessions" id="sessions" hidden>
-        <h2 class="sessions__title">Sessions</h2>
+        <h2 class="sessions__title sr-only">Sessions</h2>
         <ul class="sessions__list" id="session-list"></ul>
         <p class="sessions__off" id="sessions-off" hidden>Turn on Task alerts to see sessions</p>
+      </div>
+      <p class="sessions__none" id="sessions-none" hidden>No Claude Code sessions right now. They show here while Claude works or waits for you.</p>
       </div>
       <div class="panel__foot"><span id="updated"></span>
         <span class="panel__actions">

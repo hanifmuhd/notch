@@ -19,6 +19,9 @@ struct Inner {
     logged_out: bool,
     alerts: AlertState,
     alerts_path: PathBuf,
+    /// One week % per day of the current week (usage history spec 5.1), kept in history.json.
+    history: crate::history::History,
+    history_path: PathBuf,
     settings: Settings,
     settings_path: PathBuf,
     /// None = not looked for yet (never shown as "Claude not installed").
@@ -42,6 +45,7 @@ impl AppState {
     pub fn new(settings: Settings, settings_path: PathBuf) -> Self {
         let source = source_for(&settings.source);
         let alerts_path = settings_path.with_file_name("alerts.json");
+        let history_path = settings_path.with_file_name("history.json");
         let prayer_fired_path = settings_path.with_file_name("prayer-fired.json");
         let prayer_fired = std::fs::read_to_string(&prayer_fired_path)
             .ok()
@@ -53,6 +57,8 @@ impl AppState {
             logged_out: false,
             alerts: alerts::load(&alerts_path),
             alerts_path,
+            history: crate::history::load(&history_path),
+            history_path,
             settings,
             settings_path,
             // Auto re-detects on the first refresh; explicit prefs resolve at once.
@@ -84,6 +90,12 @@ impl AppState {
         s.last_ok = matches!(result, Fetched::Reading(_));
         match result {
             Fetched::Reading(r) => {
+                let inner = &mut *s;
+                if crate::history::record(&mut inner.history, &r.week, r.fetched_at.with_timezone(&chrono::Local)) {
+                    if let Err(e) = crate::history::save(&inner.history_path, &inner.history) {
+                        eprintln!("history: save failed: {e}");
+                    }
+                }
                 s.reading = Some(r);
                 s.logged_out = false;
             }
@@ -103,6 +115,9 @@ impl AppState {
         vm.attention = s.sessions.attention();
         vm.needs = s.sessions.needs();
         vm.pod = s.sessions.pod();
+        if !s.logged_out {
+            vm.history = s.reading.as_ref().and_then(|r| crate::history::view(&s.history, &r.week, now));
+        }
         if s.settings.prayer_on {
             let place = crate::prayer_zones::ZONES
                 .iter()
@@ -336,6 +351,24 @@ mod tests {
             week: Limit { used_pct: 10.0, resets_at: Some(now + Duration::days(3)) },
             fetched_at: now,
         }
+    }
+
+    #[test]
+    fn reading_is_recorded_and_viewed() {
+        let s = state();
+        s.finish_refresh(Fetched::Reading(reading(40.0))); // week 10%
+        let h = s.view(Local::now(), None).history.expect("history view");
+        let today = h.bars.iter().find(|b| b.kind == "today").expect("today's bar");
+        assert_eq!(today.pct, Some(10.0));
+        assert!(s.1.join("history.json").exists());
+    }
+
+    #[test]
+    fn failed_fetch_records_nothing() {
+        let s = state();
+        s.finish_refresh(Fetched::Failed);
+        assert!(s.view(Local::now(), None).history.is_none());
+        assert!(!s.1.join("history.json").exists());
     }
 
     #[test]
