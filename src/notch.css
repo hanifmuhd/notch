@@ -189,6 +189,12 @@ button { font: inherit; color: inherit; }
 .sessions__list { margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff3d transparent; }
 .sessions__off { margin: 0; font-size: 12px; color: var(--ink-muted); }
 .session { display: flex; align-items: baseline; gap: 12px; min-height: 24px; font-size: 12.5px; }
+/* a row with a noted window is a button: the whole row brings that window forward (jump spec) */
+.session__jump { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; margin: 0 -6px; padding: 3px 6px;
+  border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.session__jump:hover { background: var(--hover); }
+.session__jump:active { background: #ffffff1f; }
+.session__jump:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .session__project { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session__status { color: var(--ink-muted); }
 .session__status.is-needs-you { color: var(--alert); }

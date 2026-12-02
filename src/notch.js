@@ -322,8 +322,19 @@ function renderSessions(vm) {
   $('#session-list').replaceChildren(...rows.map((r) => {
     const li = el('li', 'session');
     const label = { needs_you: 'needs you', working: 'working', finished: 'finished' }[r.status] || r.status;
-    li.append(
-      el('span', 'session__project', r.project || 'Claude'),
+    const project = r.project || 'Claude';
+    // With a window noted for it, the row is a button that brings that window forward (jump spec).
+    const row = r.can_jump ? el('button', 'session__jump') : li;
+    if (r.can_jump) {
+      row.type = 'button';
+      row.setAttribute('aria-label', `Bring ${project}'s window to the front (${label})`);
+      row.addEventListener('click', () => {
+        call('jump_session', { id: r.id }).then((ok) => { if (!ok && lastVm) renderSessions(lastVm); });
+      });
+      li.append(row);
+    }
+    row.append(
+      el('span', 'session__project', project),
       el('span', 'session__status is-' + r.status.replace('_', '-'), label),
       el('span', 'session__age', ageText(r.since_ms)),
     );

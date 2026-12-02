@@ -835,6 +835,31 @@ fn apply_visibility(app: &AppHandle) {
     eprintln!("notch visible={want} show_notch={show_notch} fullscreen={fullscreen} foreground_class={}", fullscreen::foreground_class());
 }
 
+/// Brings a session's window to the front, restoring it if minimised (jump spec). False when the
+/// window is gone. Called only from the owner's click, so the notch owns the foreground and
+/// Windows lets it hand that over.
+#[tauri::command]
+fn jump_session(state: State<AppState>, id: String) -> bool {
+    let Some(hwnd) = state.session_window(&id).filter(|h| app_state::window_alive(*h)) else { return false };
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
+        let w = HWND(hwnd as *mut _);
+        unsafe {
+            if IsIconic(w).as_bool() {
+                let _ = ShowWindow(w, SW_RESTORE);
+            }
+            SetForegroundWindow(w).as_bool()
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        false
+    }
+}
+
 /// Whether the notch window is on screen now, for the page's start (it may miss the first event).
 #[tauri::command]
 fn notch_shown() -> bool {
@@ -903,6 +928,7 @@ fn main() {
             install_update,
             focus_previous,
             notch_shown,
+            jump_session,
             list_distros,
             open_install_page,
             get_task_alerts,
