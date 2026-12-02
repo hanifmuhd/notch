@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Notch 1.12.0: a Now playing section with ⏮ ⏯ ⏭ on the PC page, and an amber/green mic/camera dot beside the lip with a Settings switch.
+**Goal:** Notch 1.12.0: a Now playing section (album picture, song, artist, ⏮ ⏯ ⏭, a draggable time bar) on the PC page, and an amber/green mic/camera dot beside the lip with a Settings switch.
 
 **Architecture:** `media.rs` reads Windows' current media session (WinRT `GlobalSystemMediaTransportControlsSessionManager`) inside the existing `pc_stats` tick, so it only runs while the PC page is open; a `media_control` command presses the buttons. `capture.rs` runs one thread that sleeps in `RegNotifyChangeKeyValue` on the ConsentStore key, rescans on change, stores the result in `AppState` and re-emits the view (the weather pattern), so the lip and the PC page render from `vm.capture`.
 
@@ -28,6 +28,7 @@
 3. Long title or artist → one line each with ellipsis; the 340 px panel never widens.
 4. Settings switch off → dots and the PC page row go at once (next emit); on again → current state shows without waiting for a registry change.
 5. Taskbar mode, peek and open panel → no dots (only top mode at rest).
+6. App with a length but no seeking (likely Spotify app) → bar shows and moves but cannot be dragged; ← → do nothing.
 
 ---
 
@@ -38,26 +39,31 @@
 - Modify: `src-tauri/Cargo.toml` (features), `src-tauri/src/pc.rs` (`PcView.media`), `src-tauri/src/main.rs` (`mod media`, `pc_stats`, new `media_control` in the handler list)
 
 **Interfaces:**
-- Produces: `#[derive(Serialize, Debug, Clone, PartialEq)] pub struct MediaView { pub title: String, pub artist: String, pub app: String, pub playing: bool, pub can_prev: bool, pub can_toggle: bool, pub can_next: bool }`
-- `pub fn view(title: &str, artist: &str, app: String, playing: bool, can_prev: bool, can_toggle: bool, can_next: bool) -> Option<MediaView>` (None when title is blank after trim)
+- Produces: `#[derive(Serialize, Debug, Clone, PartialEq, Default)] pub struct MediaView { pub title: String, pub artist: String, pub app: String, pub art: Option<String>, pub playing: bool, pub can_prev: bool, pub can_toggle: bool, pub can_next: bool, pub pos_ms: Option<u64>, pub len_ms: Option<u64>, pub can_seek: bool }`
+- `pub fn view(title: &str, base: MediaView) -> Option<MediaView>` (None when title is blank after trim; otherwise `base` with the trimmed title)
+- `pub fn position_ms(pos_ms: u64, since_update_ms: u64, playing: bool, len_ms: u64) -> u64` (adds the elapsed time only while playing; capped at `len_ms`)
+- `pub fn art_url(bytes: &[u8]) -> Option<String>` (`data:image/png;base64,…` or `data:image/jpeg;base64,…` by magic bytes; None when empty, unknown, or over 512 KB; base64 by hand, no crate)
 - `pub fn app_name(aumid: &str, display: Option<String>) -> String`
-- `pub fn now() -> Option<MediaView>` (Windows; `None` elsewhere), `pub fn control(action: &str) -> Result<(), String>`
-- `PcView` gains `pub media: Option<media::MediaView>`; command `media_control(action: String) -> Result<(), String>` (JS: `invoke('media_control', { action: 'prev'|'toggle'|'next' })`).
+- `pub fn now() -> Option<MediaView>` (Windows; `None` elsewhere), `pub fn control(action: &str) -> Result<(), String>`, `pub fn seek(ms: u64) -> Result<(), String>`
+- `PcView` gains `pub media: Option<media::MediaView>`; commands `media_control(action: String) -> Result<(), String>` (JS: `invoke('media_control', { action: 'prev'|'toggle'|'next' })`) and `media_seek(ms: u64) -> Result<(), String>`.
 
 - [ ] **Step 1: Write the failing tests** in `media.rs`:
 
 ```rust
-#[test] fn blank_title_hides() { assert_eq!(view("  ", "A", "Spotify".into(), true, true, true, true), None); }
-#[test] fn missing_artist_is_kept_empty() { assert_eq!(view("Lagu Rindu", "", "Spotify".into(), false, true, true, true).unwrap().artist, ""); }
+#[test] fn blank_title_hides() { assert_eq!(view("  ", MediaView::default()), None); }
+#[test] fn title_is_trimmed() { assert_eq!(view(" Lagu Rindu ", MediaView::default()).unwrap().title, "Lagu Rindu"); }
+#[test] fn position_moves_only_while_playing() { assert_eq!(position_ms(60_000, 1_500, true, 225_000), 61_500); assert_eq!(position_ms(60_000, 1_500, false, 225_000), 60_000); assert_eq!(position_ms(224_000, 5_000, true, 225_000), 225_000); }
+#[test] fn art_types() { assert!(art_url(&[0x89, b'P', b'N', b'G', 1]).unwrap().starts_with("data:image/png;base64,")); assert!(art_url(&[0xFF, 0xD8, 0xFF, 1]).unwrap().starts_with("data:image/jpeg;base64,")); assert_eq!(art_url(b"GIF89a"), None); assert_eq!(art_url(&vec![0xFF; 600_000]), None); }
+#[test] fn art_base64() { assert_eq!(art_url(&[0xFF, 0xD8, 0xFF]).unwrap(), "data:image/jpeg;base64,/9j/"); }
 #[test] fn display_name_wins() { assert_eq!(app_name("Chrome._crx_cinhimbnkkaeohfgghhklpknlkffjgod", Some("YouTube Music".into())), "YouTube Music"); }
 #[test] fn exe_id_is_trimmed() { assert_eq!(app_name("Spotify.exe", None), "Spotify"); assert_eq!(app_name(r"C:\x\Foo.EXE", Some("".into())), "Foo"); }
 #[test] fn unknown_action_errs() { assert!(control("stop").is_err()); }
 ```
 
 - [ ] **Step 2: Run** `cargo test media` (Windows, via ct.sh). Expected: FAIL, module missing.
-- [ ] **Step 3: Implement.** `app_name`: non-empty display name, else the id after the last `\`, `.exe` stripped case-insensitively. `now()`: `RequestAsync()?.get()?.GetCurrentSession()`, `TryGetMediaPropertiesAsync()?.get()?` (Title, Artist), `GetPlaybackInfo()?` (`PlaybackStatus == Playing`, `Controls()` IsPreviousEnabled / IsPlayPauseToggleEnabled / IsNextEnabled); any error → None. Display name: `CoInitializeEx(MTA)` then `SHCreateItemFromParsingName("shell:AppsFolder\\{aumid}")` → `GetDisplayName(SIGDN_NORMALDISPLAY)`, cached by aumid in a `static Mutex<HashMap>`. `control()`: validate action first (`prev`→`TrySkipPreviousAsync`, `toggle`→`TryTogglePlayPauseAsync`, `next`→`TrySkipNextAsync`, else `Err("unknown action")`), then act on the current session. `pc_stats` sets `view.media = media::now();`. `media_control` is `#[tauri::command(async)]`.
+- [ ] **Step 3: Implement.** `app_name`: non-empty display name, else the id after the last `\`, `.exe` stripped case-insensitively. `now()`: `RequestAsync()?.get()?.GetCurrentSession()`, `TryGetMediaPropertiesAsync()?.get()?` (Title, Artist), `GetPlaybackInfo()?` (`PlaybackStatus == Playing`, `Controls()` IsPreviousEnabled / IsPlayPauseToggleEnabled / IsNextEnabled / IsPlaybackPositionEnabled), `GetTimelineProperties()?` (EndTime − StartTime as `len_ms`, `None` when ≤ 0; `pos_ms` via `position_ms` with `LastUpdatedTime` vs now); any error → None. Picture: `Thumbnail()?.OpenReadAsync()?.get()?` → `DataReader` bytes → `art_url`, cached in a `static Mutex<Option<(String, Option<String>)>>` keyed by app+title+artist so it is read once per song. `seek(ms)`: `TryChangePlaybackPositionAsync(ms * 10_000)` on the current session; `Err` when no session or the call returns false. Display name: `CoInitializeEx(MTA)` then `SHCreateItemFromParsingName("shell:AppsFolder\\{aumid}")` → `GetDisplayName(SIGDN_NORMALDISPLAY)`, cached by aumid in a `static Mutex<HashMap>`. `control()`: validate action first (`prev`→`TrySkipPreviousAsync`, `toggle`→`TryTogglePlayPauseAsync`, `next`→`TrySkipNextAsync`, else `Err("unknown action")`), then act on the current session. `pc_stats` sets `view.media = media::now();`. `media_control` is `#[tauri::command(async)]`.
 - [ ] **Step 4: Run** `cargo test` — all pass, 0 warnings.
-- [ ] **Step 5: Live check** (debug build, CDP `invoke('pc_stats')`): YouTube Music in a Chrome tab, the YouTube Music PWA, and the Spotify app each return title/artist and the right app name; `media_control` toggle pauses each. Record what each app name reads.
+- [ ] **Step 5: Live check** (debug build, CDP `invoke('pc_stats')`): YouTube Music in a Chrome tab, the YouTube Music PWA, and the Spotify app (plus Spotify Web, Apple Music if installed) each return title/artist/picture and the right app name; `media_control` toggle pauses each; `media_seek(60000)` jumps to 1:00 where `can_seek`. Record per app: name, picture yes/no, length yes/no, seek yes/no.
 - [ ] **Step 6: Commit** "Read and control Windows' current media session for the PC page".
 
 ### Task 2: Now playing on the PC page
@@ -66,13 +72,13 @@
 - Modify: `src/index.html` (new first `pc__sec` `#pc-media` in the PC page), `src/notch.css`, `src/notch.js` (`renderPc`)
 
 **Interfaces:**
-- Consumes: `PcView.media`, command `media_control` (Task 1).
+- Consumes: `PcView.media`, commands `media_control`, `media_seek` (Task 1).
 
-- [ ] **Step 1: Markup** per the picture: `<section class="pc__sec" id="pc-media" aria-labelledby="pc-media-k" hidden>` with `h2.pc__k#pc-media-k` ("Now playing · {app}"), title `b#pc-media-title`, artist `span#pc-media-artist`, and three `<button type="button">`s `#pc-prev` (aria-label "Previous"), `#pc-toggle` (aria-label "Pause"/"Play" by `playing`, icon pause/play, the filled white circle), `#pc-next` ("Next"); icons as `<symbol>`s in the existing sprite.
-- [ ] **Step 2: renderPc** shows/hides `#pc-media` by `v.media`, fills text, sets `disabled` from `can_*`; title and artist one line each with ellipsis (`min-width:0` on the text column). Clicks call `invoke('media_control', {action}).then(tick)` so the page updates at once; `tick` must be reachable (lift it out of `syncPc`).
-- [ ] **Step 3: Design pass**: antislop during, unslop-anything review → treat → review; focus ring visible, buttons ≥ 32 px hit area, disabled state readable, contrast AA. Long title check at 340 px (Review Focus 3).
-- [ ] **Step 4: Verify in the real app** (CDP screenshot of the PC page playing and paused, plus a long title); `node --test tests/lip.test.js` green. SendUserFile the PNG to the owner.
-- [ ] **Step 5: Commit** "Show now playing with previous, play/pause and next on the PC page".
+- [ ] **Step 1: Markup** per the picture approved with the owner: `<section class="pc__sec" id="pc-media" aria-labelledby="pc-media-k" hidden>` with `h2.pc__k#pc-media-k` ("Now playing · {app}"), a 56 px rounded picture `img#pc-media-art` (alt "", plain dark square when no `art`), title `b#pc-media-title`, artist `span#pc-media-artist`, a time row `span#pc-media-pos`, `<input type="range" id="pc-media-seek" step="5000" aria-label="Position">`, `span#pc-media-len` (hidden as a row when `len_ms` is null; `disabled` when `!can_seek`), and three `<button type="button">`s `#pc-prev` (aria-label "Previous"), `#pc-toggle` (aria-label "Pause"/"Play" by `playing`, icon pause/play, the filled white circle), `#pc-next` ("Next"); icons as `<symbol>`s in the existing sprite.
+- [ ] **Step 2: renderPc** shows/hides `#pc-media` by `v.media`, fills text, sets `src` only when `art` changed, sets `disabled` from `can_*`; times as m:ss (h:mm:ss from an hour), `aria-valuetext` "1:23 of 3:45". While playing, a 1 s page timer moves the bar and time locally (cleared with the PC timer and when paused); each tick resyncs, except while the bar is being dragged (`input` shows the time under the thumb, `change` calls `invoke('media_seek', { ms })` then `tick`); title and artist one line each with ellipsis (`min-width:0` on the text column). Clicks call `invoke('media_control', {action}).then(tick)` so the page updates at once; `tick` must be reachable (lift it out of `syncPc`).
+- [ ] **Step 3: Design pass**: antislop during, unslop-anything review → treat → review; focus ring visible, buttons ≥ 32 px hit area, disabled state readable, contrast AA. Long title check at 340 px (Review Focus 3); no picture, no length and no seek states.
+- [ ] **Step 4: Verify in the real app** (CDP screenshot of the PC page playing and paused, plus a long title; drag the bar and use ← → in YouTube Music; CPU with music playing and the page open vs closed); `node --test tests/lip.test.js` green. SendUserFile the PNG to the owner.
+- [ ] **Step 5: Commit** "Show now playing with the album picture, buttons and a draggable time bar on the PC page".
 
 ### Task 3: capture.rs, the setting and the view
 
