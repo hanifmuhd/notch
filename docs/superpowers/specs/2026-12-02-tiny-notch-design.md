@@ -65,3 +65,8 @@ Anti-goals
 - **Cheap blinks:** the glow sits on a pseudo-element and the blinks animate only its opacity (not `box-shadow`); today's `breathe` changes the same way.
 - **Visible scale:** the line's track is `#ffffff3d` instead of `#ffffff24`, so the end of the scale shows.
 - Review report: `.unslop-anything/visits/2026-12-02-0032-tiny-notch-design.md` (git-ignored). Score before fixes 16/24.
+
+## 7. Owner changes after 1.6.0
+
+- The peek goes back to the lip as soon as the pointer leaves (was 2 s).
+- Split runs every 1.2 s while Claude works, a pause of about 0.3 s (was one 900 ms run every 3 s). Owner chose this over no pause: CPU while working, debug build, was ~2% at 3 s, ~6% at 1.2 s, ~11% with no pause.

@@ -14,7 +14,7 @@ const run = lip.querySelector('.lip__run');
 const usageView = $('[data-view="usage"]');
 const HOVER_INTENT = 300; // the pointer must rest this long before hover opens (spec 5.2)
 const CLOSE_DELAY = 150; // hover-out grace (taskbar mode, where hover still opens the panel)
-const REST_DELAY = 2000; // top: the peek goes back to the lip this long after the pointer leaves
+const REST_DELAY = 0; // top: the peek goes back to the lip as soon as the pointer leaves (owner)
 const PEEK_MAX = 420; // a long project name in a pop is cut, not allowed to stretch the notch
 const POP_GUARD = 500; // a pop ignores clicks this long, so a click aimed at the app below is not caught
 const MORPH = 500; // matches the size spring in notch.css
@@ -157,7 +157,7 @@ function renderLip(vm) {
 }
 
 // The lip's light (tiny notch spec, ideas A to C): short one-shot animations on transform and
-// opacity only, so between runs nothing redraws.
+// opacity only, which the compositor plays without redrawing the page.
 const SPLIT = [{ transform: 'scaleX(.02)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.6 }, { transform: 'scaleX(1)', opacity: 0 }];
 const PULL = [{ transform: 'scaleX(1)', opacity: 0 }, { opacity: 1, offset: 0.15 }, { transform: 'scaleX(.04)', opacity: 1, offset: 0.75 }, { transform: 'scaleX(.04)', opacity: 0 }];
 const CLOSE = [{ transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(0)', opacity: 1, offset: 0.8 }, { transform: 'scaleX(0)', opacity: 0 }];
@@ -170,15 +170,18 @@ function light(color, frames, opts) {
   run.animate(frames, opts);
 }
 
+const SPLIT_MS = 900;
+const SPLIT_EVERY = 1200; // a short pause between runs; back to back cost ~11% of a core against ~6% (owner)
+
 function split() {
-  if (notch.classList.contains('is-rest')) light('var(--week)', SPLIT, { duration: 900, easing: 'cubic-bezier(.3,0,.2,1)' });
+  if (notch.classList.contains('is-rest')) light('var(--week)', SPLIT, { duration: SPLIT_MS, easing: 'cubic-bezier(.3,0,.2,1)' });
 }
 
-/** Split every 3 s while a session works, or a still blue line when motion is off. */
+/** Split every 1.2 s while a session works, or a still blue line when motion is off. */
 function setWorking(on) {
   const move = on && animateOn && !reduced();
   lip.classList.toggle('is-still', on && !move);
-  if (move && !splitTimer) { split(); splitTimer = setInterval(split, 3000); }
+  if (move && !splitTimer) { split(); splitTimer = setInterval(split, SPLIT_EVERY); }
   if (!move && splitTimer) { clearInterval(splitTimer); splitTimer = null; }
 }
 
