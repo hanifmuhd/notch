@@ -257,16 +257,13 @@ function historyChart(h) {
   const spoken = h.bars.filter((b) => b.kind !== 'future').map((b) => {
     const who = b.kind === 'today' ? 'today' : b.name;
     if (b.pct == null) return `${who} no reading`;
-    return `${who} ${pctText(b.pct)}${b.kind === 'today' ? ' so far' : ''}${b.with_off ? ' including days the PC was off' : ''}`;
+    return `${who} ${pctText(b.pct)}${b.kind === 'today' ? ' so far' : ''}${b.with_off ? ' including days with no reading' : ''}`;
   });
   const svg = svgEl('svg', { width: HIST.w, height, viewBox: `0 0 ${HIST.w} ${height}`, class: 'hist__chart', role: 'img',
     'aria-label': `Week used per day: ${spoken.join(', ')}` });
   svg.append(svgEl('line', { x1: 0, y1: HIST.base + 0.5, x2: HIST.w, y2: HIST.base + 0.5, class: 'hist__base' }));
   const paceY = Math.round(y(EVEN_PACE)) + 0.5;
   svg.append(svgEl('line', { x1: 0, y1: paceY, x2: HIST.w, y2: paceY, class: 'hist__pace' }));
-  const pace = svgEl('text', { x: HIST.w, y: paceY - 5, 'text-anchor': 'end', class: 'hist__axis' });
-  pace.textContent = 'even pace 14%/day';
-  svg.append(pace);
   h.bars.forEach((b, i) => {
     const mid = col * (i + 0.5);
     const x = mid - barW / 2;
@@ -275,14 +272,14 @@ function historyChart(h) {
     } else if (b.kind === 'missing') {
       // no reading that day: say so in its own column; the next bar holds its use
       const o = svgEl('text', { x: mid, y: HIST.base - 6, 'text-anchor': 'middle', class: 'hist__axis is-off' });
-      o.textContent = 'off';
+      o.textContent = 'no data';
       svg.append(o);
     } else if (b.pct != null) {
       const top = Math.min(y(b.pct), HIST.base - 2); // a quiet day still shows as a sliver
       const r = Math.min(4, (HIST.base - top) / 2);
       svg.append(svgEl('path', {
         d: `M${x} ${HIST.base}V${top + r}a${r} ${r} 0 0 1 ${r} ${-r}h${barW - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}V${HIST.base}z`,
-        class: 'hist__bar' + (b.kind === 'today' ? ' is-today' : ''),
+        class: 'hist__bar' + (b.kind === 'today' ? ' is-today' : '') + (b.with_off ? ' is-off' : ''),
       }));
       if (i === h.peak) {
         const t = svgEl('text', { x: mid, y: top - 6, 'text-anchor': 'middle', class: 'hist__peak' });
@@ -297,11 +294,15 @@ function historyChart(h) {
     const hit = svgEl('rect', { x: col * i, y: 0, width: col, height: HIST.base, class: 'hist__hit' });
     const tip = svgEl('title', {});
     tip.textContent = b.kind === 'future' ? `${b.name}: still to come`
-      : b.pct == null ? `${b.name}: no reading (the PC was off)`
-      : `${b.kind === 'today' ? 'Today' : b.name}: ${pctText(b.pct)} of the week${b.kind === 'today' ? ' so far' : ''}${b.with_off ? ' (includes days the PC was off)' : ''}`;
+      : b.pct == null ? `${b.name}: no reading that day`
+      : `${b.kind === 'today' ? 'Today' : b.name}: ${pctText(b.pct)} of the week${b.kind === 'today' ? ' so far' : ''}${b.with_off ? ' (includes days with no reading)' : ''}`;
     hit.append(tip);
     svg.append(hit);
   });
+  // drawn last, with a black halo, so a tall bar never hides it
+  const pace = svgEl('text', { x: HIST.w, y: paceY - 5, 'text-anchor': 'end', class: 'hist__axis hist__pace-label' });
+  pace.textContent = 'even pace 14%/day';
+  svg.append(pace);
   return svg;
 }
 
@@ -676,7 +677,9 @@ async function followSettings() {
   soundSettings = s;
   animateOn = s.animate !== false;
   if (lastVm) { renderPill(lastVm); renderLip(lastVm); } // the switch may have turned Split (or the taskbar's dot) on or off
-  tasksOn = null; // the window may have switched Task alerts; read it again when the panel opens
+  // The window may have switched Task alerts: read it again, keeping the last answer meanwhile so
+  // the Sessions page (and the page you were on) does not vanish while WSL answers.
+  invoke('get_task_alerts').then((t) => { tasksOn = !!t.on; if (lastVm) render(lastVm); }).catch(() => {});
   reportHits();
 }
 

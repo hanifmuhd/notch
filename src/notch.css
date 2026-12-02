@@ -129,10 +129,12 @@ button { font: inherit; color: inherit; }
 .hist__pace { stroke: #f3f1ee66; stroke-dasharray: 3 4; }
 .hist__bar { fill: var(--week); }
 .hist__bar.is-today { fill-opacity: .55; } /* the day isn't over */
+.hist__bar.is-off { fill: none; stroke: var(--week); stroke-width: 1.5; stroke-dasharray: 3 2; } /* holds days with no reading: not one heavy day */
 .hist__future { fill: none; stroke: #ffffff33; stroke-dasharray: 3 3; }
 .hist__axis { fill: var(--ink-muted); font: 600 10.5px var(--font); }
 .hist__axis.is-today { fill: var(--ink); }
 .hist__axis.is-off { fill: var(--ink-faint); font-size: 9.5px; }
+.hist__pace-label { pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .hist__peak { fill: var(--ink); font: 700 10.5px var(--font); }
 .hist__hit { fill: transparent; }
 

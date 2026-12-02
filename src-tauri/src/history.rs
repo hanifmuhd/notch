@@ -106,6 +106,13 @@ fn slots(start: DateTime<Local>, end: DateTime<Local>) -> Vec<NaiveDate> {
     if dates.len() > 1 && midnight(end.date_naive()).is_some_and(|m| (end - m).num_hours() < MIN_SLOT_HOURS) {
         dates.pop();
     }
+    // A reset on the hour leaves two part-days (8 dates): the shorter joins its neighbour, so the
+    // chart always has 7 bars and never names a day twice.
+    if dates.len() == 8 {
+        let first = midnight(dates[1]).map(|m| m - start);
+        let last = midnight(dates[7]).map(|m| end - m);
+        if first <= last { dates.remove(0); } else { dates.pop(); }
+    }
     dates
 }
 
@@ -144,7 +151,7 @@ pub fn view(h: &History, week: &Limit, now: DateTime<Local>) -> Option<HistoryVi
     let peak = bars
         .iter()
         .enumerate()
-        .filter(|(_, b)| b.kind == "past")
+        .filter(|(_, b)| b.kind == "past" && !b.with_off) // a bar holding off days is not one heavy day
         .filter_map(|(i, b)| b.pct.filter(|p| *p > 0.0).map(|p| (i, p)))
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(i, _)| i);
@@ -266,6 +273,24 @@ mod tests {
         let v = view(&hist(&[(1, 6.0), (2, 30.0), (3, 70.0)]), &week(70.0), local(3, 9, 0)).unwrap();
         assert_eq!(v.peak, Some(1)); // Wed 24 beats Tue 6; today's 40 is not finished
         assert_eq!(v.top, 40.0);
+    }
+
+    #[test]
+    fn bar_after_missing_days_is_not_the_peak() {
+        // Installed on Thursday: Tue and Wed have no reading, Thu's bar holds the whole week so far.
+        let v = view(&hist(&[(3, 40.0)]), &week(45.0), local(4, 9, 0)).unwrap();
+        assert!(v.bars[2].with_off);
+        assert_eq!(v.peak, None);
+    }
+
+    #[test]
+    fn a_week_always_has_seven_bars() {
+        // Reset Sat 10:00 (on the hour, as Claude prints it): 8 dates, the shorter end joins its neighbour.
+        let reset = local(5, 10, 0).with_timezone(&Utc);
+        let h = History { week_resets_at: Some(reset), days: vec![DayMark { date: date(2), week_pct: 30.0 }] };
+        let v = view(&h, &Limit { used_pct: 30.0, resets_at: Some(reset) }, local(2, 12, 0)).unwrap();
+        let labels: Vec<&str> = v.bars.iter().map(|b| b.label.as_str()).collect();
+        assert_eq!(labels, ["Sat", "Sun", "Mon", "Tue", "Today", "Thu", "Fri"]);
     }
 
     #[test]
