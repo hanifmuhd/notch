@@ -170,14 +170,14 @@ function light(color, frames, opts) {
   run.animate(frames, opts);
 }
 
-const SPLIT_MS = 900;
-const SPLIT_EVERY = 1200; // a short pause between runs; back to back cost ~11% of a core against ~6% (owner)
+const SPLIT_MS = 1400; // slower spread from the middle to both ends (owner: 0.9 s looked too fast)
+const SPLIT_EVERY = 1500; // a new run every 1.5 s, with a short pause between (owner)
 
 function split() {
   if (notch.classList.contains('is-rest')) light('var(--week)', SPLIT, { duration: SPLIT_MS, easing: 'cubic-bezier(.3,0,.2,1)' });
 }
 
-/** Split every 1.2 s while a session works, or a still blue line when motion is off. */
+/** Split every 1.5 s while a session works, or a still blue line when motion is off. */
 function setWorking(on) {
   const move = on && animateOn && !reduced();
   lip.classList.toggle('is-still', on && !move);

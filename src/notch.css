@@ -227,7 +227,7 @@ button { font: inherit; color: inherit; }
 .lip__fill.is-full { background: var(--danger); }
 .lip__fill.is-stale { opacity: .5; } /* old numbers look old; the peek says "as of" */
 /* the light that runs over the line: Split while Claude works, amber pull-in, cream close on finish.
-   Driven by short one-shot animations from notch.js; Split runs every 1.2 s while Claude works. */
+   Driven by short one-shot animations from notch.js; Split runs every 1.5 s while Claude works. */
 .lip__run { position: absolute; inset: 0; border-radius: inherit; background: var(--week); opacity: 0; will-change: transform, opacity; }
 .lip.is-still { background: #9fb8ff73; } /* working with motion off: the empty part turns blue, the fill keeps showing your use */
 .notch.is-rest .pill { transform-origin: 50% 0; } /* the finished hop grows down from the edge */
