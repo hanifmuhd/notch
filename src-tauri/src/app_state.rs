@@ -28,8 +28,10 @@ struct Inner {
     fg_log: Vec<(DateTime<Utc>, isize)>,
     /// This session's tokens per project from Claude Code's logs (session by project design).
     tally: crate::tokens::Tally,
-    /// The WSL distro's Claude `projects` folder, once found.
-    wsl_projects: Option<PathBuf>,
+    /// The shares last shown, kept while a scan runs so the block does not flicker away.
+    shown: Vec<crate::tokens::Share>,
+    /// The WSL distro's Claude `projects` folder, once found, with the distro it belongs to.
+    wsl_projects: Option<(String, PathBuf)>,
     /// The window in front when each session's prompt was sent (jump spec): where it was typed.
     windows: std::collections::HashMap<String, isize>,
     /// Whether a noted window still exists (Win32 IsWindow; replaceable in tests).
@@ -74,6 +76,7 @@ impl AppState {
             back: Vec::new(),
             fg_log: Vec::new(),
             tally: crate::tokens::Tally::default(),
+            shown: Vec::new(),
             wsl_projects: None,
             windows: std::collections::HashMap::new(),
             alive: window_alive,
@@ -138,8 +141,7 @@ impl AppState {
         vm.needs = s.sessions.needs();
         vm.pod = s.sessions.pod();
         if s.reading.as_ref().is_some_and(|r| r.session.resets_at.is_some()) {
-            let shares = s.tally.shares();
-            vm.projects = (!shares.is_empty()).then_some(shares);
+            vm.projects = (!s.shown.is_empty()).then(|| s.shown.clone());
         }
         if !s.logged_out {
             vm.history = s.reading.as_ref().and_then(|r| crate::history::view(&s.history, &r.week, now));
@@ -276,11 +278,12 @@ impl AppState {
         }
         if let Some(Source::Wsl { distro }) = &source {
             if settings.start_wsl || crate::source::wsl_running(runner, distro) {
-                let known = self.lock().wsl_projects.clone();
+                // Only this distro's folder: reading another's over \\wsl.localhost would start it.
+                let known = self.lock().wsl_projects.clone().filter(|(d, _)| d == distro).map(|(_, p)| p);
                 let found = known.or_else(|| {
                     let target = crate::hooks::Target::Wsl { distro: distro.clone() };
                     let dir = crate::hooks::settings_path(&target, runner).ok()?.parent()?.join("projects");
-                    self.lock().wsl_projects = Some(dir.clone());
+                    self.lock().wsl_projects = Some((distro.clone(), dir.clone()));
                     Some(dir)
                 });
                 dirs.extend(found);
@@ -293,7 +296,9 @@ impl AppState {
     pub fn scan_projects_in(&self, dirs: &[PathBuf]) {
         let reset = self.lock().reading.as_ref().and_then(|r| r.session.resets_at);
         let Some(reset) = reset else {
-            self.lock().tally = crate::tokens::Tally::default(); // idle: nothing to show
+            let mut s = self.lock();
+            s.tally = crate::tokens::Tally::default(); // idle: nothing to show
+            s.shown.clear();
             return;
         };
         let mut tally = std::mem::take(&mut self.lock().tally);
@@ -301,7 +306,9 @@ impl AppState {
         for d in dirs {
             tally.scan_dir(d);
         }
-        self.lock().tally = tally;
+        let mut s = self.lock();
+        s.shown = tally.shares();
+        s.tally = tally;
     }
 
     /// The window noted for a session, if any.
@@ -522,7 +529,9 @@ mod tests {
         let logs = s.1.join("projects");
         std::fs::create_dir_all(logs.join("-home-hanif-own")).unwrap();
         let line = |id: &str, cwd: &str, out: u64| format!(r#"{{"cwd":"{cwd}","timestamp":"{at}","message":{{"id":"{id}","usage":{{"input_tokens":0,"output_tokens":{out}}}}}}}"#);
-        std::fs::write(logs.join("-home-hanif-own").join("a.jsonl"), format!("{}\n{}\n", line("m1", "/h/own", 300), line("m2", "/h/sufiahub", 100))).unwrap();
+        // one log per session, as Claude writes them
+        std::fs::write(logs.join("-home-hanif-own").join("a.jsonl"), format!("{}\n", line("m1", "/h/own", 300))).unwrap();
+        std::fs::write(logs.join("-home-hanif-own").join("b.jsonl"), format!("{}\n", line("m2", "/h/sufiahub", 100))).unwrap();
         s.finish_refresh(Fetched::Reading(r));
         s.scan_projects_in(&[logs]);
         let p = s.view(Local::now(), None).projects.expect("shares");

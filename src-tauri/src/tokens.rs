@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Use {
     pub id: String,
+    /// The folder the reply ran in, as logged.
+    pub cwd: String,
     pub project: String,
     pub at: DateTime<Utc>,
     pub tokens: u64,
@@ -30,10 +32,14 @@ pub struct Tally {
     totals: HashMap<String, u64>,
     seen: HashSet<String>,
     offsets: HashMap<PathBuf, u64>,
+    /// Each folder's project: the nearest folder above it with a `.git`, looked up once.
+    roots: HashMap<String, String>,
 }
 
 /// Within this, Claude's printed reset times are the same session (they drift by minutes).
 const SAME_WINDOW_MINUTES: i64 = 10;
+/// The session window Claude's limit uses.
+const WINDOW_HOURS: i64 = 5;
 /// Projects shown by name; the rest are "Others".
 const TOP: usize = 4;
 
@@ -50,9 +56,14 @@ pub fn parse_line(line: &str) -> Option<Use> {
     let tokens = n("input_tokens") + n("cache_creation_input_tokens") + n("cache_read_input_tokens") + n("output_tokens");
     let id = msg.get("id").or_else(|| v.get("requestId")).or_else(|| v.get("uuid"))?.as_str()?.to_string();
     let at = v.get("timestamp")?.as_str()?.parse::<DateTime<Utc>>().ok()?;
-    let cwd = v.get("cwd").and_then(serde_json::Value::as_str).unwrap_or("");
-    let project = cwd.rsplit(['/', '\\']).find(|s| !s.is_empty()).unwrap_or("Claude").to_string();
-    Some(Use { id, project, at, tokens })
+    let cwd = v.get("cwd").and_then(serde_json::Value::as_str).unwrap_or("").to_string();
+    let project = folder_name(&cwd);
+    Some(Use { id, cwd, project, at, tokens })
+}
+
+/// The last folder of a path, Linux or Windows.
+fn folder_name(cwd: &str) -> String {
+    cwd.rsplit(['/', '\\']).find(|s| !s.is_empty()).unwrap_or("Claude").to_string()
 }
 
 impl Tally {
@@ -68,13 +79,38 @@ impl Tally {
 
     /// Counts a reply once, if it falls in the window.
     pub fn add(&mut self, u: Use) {
-        if self.start.is_some_and(|s| u.at >= s) && self.seen.insert(u.id) {
+        let inside = self.start.is_some_and(|s| u.at >= s && u.at < s + chrono::Duration::hours(WINDOW_HOURS));
+        if inside && self.seen.insert(u.id) {
             *self.totals.entry(u.project).or_default() += u.tokens;
         }
     }
 
-    /// Reads a log from where the last read stopped, up to its last complete line.
+    /// A reply's project: the git project of the folder it ran in (Claude may `cd` into a
+    /// subfolder), else that folder's name. `prefix` makes a WSL path reachable from Windows
+    /// (`\\wsl.localhost\<distro>`); empty for Windows paths.
+    pub fn project_of(&mut self, cwd: &str, prefix: &str) -> String {
+        if let Some(p) = self.roots.get(cwd) {
+            return p.clone();
+        }
+        let local = if prefix.is_empty() { PathBuf::from(cwd) } else { PathBuf::from(format!("{prefix}{}", cwd.replace('/', "\\"))) };
+        let name = local
+            .ancestors()
+            .take(8)
+            .find(|a| a.join(".git").exists())
+            .and_then(|a| a.file_name())
+            .map_or_else(|| folder_name(cwd), |n| n.to_string_lossy().into_owned());
+        self.roots.insert(cwd.to_string(), name.clone());
+        name
+    }
+
+    /// Reads a log from where the last read stopped, up to its last complete line (tests).
+    #[cfg(test)]
     pub fn scan_file(&mut self, path: &Path) -> io::Result<()> {
+        self.scan_file_in(path, "")
+    }
+
+    /// Reads a log from where the last read stopped, up to its last complete line.
+    fn scan_file_in(&mut self, path: &Path, prefix: &str) -> io::Result<()> {
         use std::io::{BufRead, Seek, SeekFrom};
         let mut file = std::fs::File::open(path)?;
         let len = file.metadata()?.len();
@@ -92,7 +128,11 @@ impl Tally {
                 break; // end, or a line still being written: read it next time
             }
             at += n as u64;
-            if let Some(u) = std::str::from_utf8(&buf).ok().and_then(parse_line) {
+            let Ok(text) = std::str::from_utf8(&buf) else { continue };
+            if let Some(mut u) = parse_line(text) {
+                if !u.cwd.is_empty() {
+                    u.project = self.project_of(&u.cwd, prefix);
+                }
                 self.add(u);
             }
         }
@@ -104,16 +144,30 @@ impl Tally {
     pub fn scan_dir(&mut self, dir: &Path) {
         let Some(start) = self.start else { return };
         let since: std::time::SystemTime = start.into();
+        let fresh = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).is_ok_and(|m| m >= since);
+        let logs = |d: &Path| -> Vec<PathBuf> {
+            std::fs::read_dir(d).map_or(Vec::new(), |rd| {
+                rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "jsonl")).collect()
+            })
+        };
+        // A WSL distro's logs hold Linux paths: reach them through the same \\wsl.localhost share.
+        let text = dir.to_string_lossy();
+        let prefix = text
+            .strip_prefix(r"\\wsl.localhost\")
+            .and_then(|rest| rest.split('\\').next())
+            .map_or(String::new(), |distro| format!(r"\\wsl.localhost\{distro}"));
         let Ok(projects) = std::fs::read_dir(dir) else { return };
-        for project in projects.flatten() {
-            let Ok(files) = std::fs::read_dir(project.path()) else { continue };
-            for f in files.flatten() {
-                let path = f.path();
-                let fresh = f.metadata().and_then(|m| m.modified()).is_ok_and(|m| m >= since);
-                if fresh && path.extension().is_some_and(|e| e == "jsonl") {
-                    if let Err(e) = self.scan_file(&path) {
-                        eprintln!("tokens: {}: {e}", path.display());
-                    }
+        for project in projects.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+            let mut files = logs(&project);
+            // Claude's helper agents log under <session>/subagents/.
+            if let Ok(entries) = std::fs::read_dir(&project) {
+                for session in entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+                    files.extend(logs(&session.join("subagents")));
+                }
+            }
+            for path in files.into_iter().filter(|p| fresh(p)) {
+                if let Err(e) = self.scan_file_in(&path, &prefix) {
+                    eprintln!("tokens: {}: {e}", path.display());
                 }
             }
         }
@@ -170,7 +224,7 @@ mod tests {
     #[test]
     fn usage_line_is_parsed() {
         let u = parse_line(&line("m1", "/home/hanif/own/notch-project", t(10, 0), 98)).unwrap();
-        assert_eq!(u, Use { id: "m1".into(), project: "notch-project".into(), at: t(10, 0), tokens: 1200 });
+        assert_eq!(u, Use { id: "m1".into(), cwd: "/home/hanif/own/notch-project".into(), project: "notch-project".into(), at: t(10, 0), tokens: 1200 });
         let w = parse_line(&line("m2", r"C:\\Users\\hanif\\code\\notch", t(10, 0), 0)).unwrap();
         assert_eq!(w.project, "notch");
     }
@@ -217,11 +271,55 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A JSON-escaped path, for a test line's cwd.
+    fn esc(p: &Path) -> String {
+        p.to_string_lossy().replace('\\', "\\\\")
+    }
+
+    #[test]
+    fn subagent_logs_are_read() {
+        let dir = std::env::temp_dir().join(format!("notch-tokens-sub-{}", std::process::id()));
+        let p = dir.join("-home-hanif-own");
+        std::fs::create_dir_all(p.join("s1").join("subagents")).unwrap();
+        // the files are written now, so the window is anchored to now (only fresh files are read)
+        let start = Utc::now() - Duration::hours(1);
+        std::fs::write(p.join("s1.jsonl"), format!("{}\n", line("m1", "/h/notch", start + Duration::minutes(5), 0))).unwrap();
+        std::fs::write(p.join("s1").join("subagents").join("agent-a.jsonl"), format!("{}\n", line("m2", "/h/notch", start + Duration::minutes(6), 0))).unwrap();
+        let mut tl = tally_at(start);
+        tl.scan_dir(&dir);
+        assert_eq!(total(&tl, "notch"), 2204);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_reply_counts_under_its_git_project() {
+        let dir = std::env::temp_dir().join(format!("notch-tokens-git-{}", std::process::id()));
+        let repo = dir.join("work").join("notch-project");
+        std::fs::create_dir_all(repo.join(".git")).unwrap();
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::create_dir_all(dir.join("loose").join("scratch")).unwrap();
+        let mut tl = tally_at(t(10, 0));
+        for (i, cwd) in [repo.clone(), repo.join("src"), dir.join("loose").join("scratch")].iter().enumerate() {
+            let mut u = parse_line(&line(&format!("m{i}"), &esc(cwd), t(10, 5), 0)).unwrap();
+            u.project = tl.project_of(&u.cwd, "");
+            tl.add(u);
+        }
+        assert_eq!((total(&tl, "notch-project"), total(&tl, "src"), total(&tl, "scratch")), (2204, 0, 1102));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn replies_after_the_window_are_not_counted() {
+        let mut tl = tally_at(t(10, 0));
+        tl.add(parse_line(&line("m1", "/p/a", t(15, 0), 0)).unwrap()); // the next session already
+        assert_eq!(total(&tl, "a"), 0);
+    }
+
     #[test]
     fn shares_top_four_and_others() {
         let mut tl = tally_at(t(10, 0));
         for (i, (p, out)) in [("a", 4898), ("b", 2898), ("c", 898), ("d", 398), ("e", 198), ("f", 98)].iter().enumerate() {
-            tl.add(Use { id: format!("m{i}"), project: (*p).into(), at: t(10, 1), tokens: out + 102 });
+            tl.add(Use { id: format!("m{i}"), cwd: String::new(), project: (*p).into(), at: t(10, 1), tokens: out + 102 });
         }
         let s = tl.shares();
         let names: Vec<&str> = s.iter().map(|x| x.name.as_str()).collect();
