@@ -1,0 +1,180 @@
+//! The mic/camera dot (now playing design): which apps use the microphone or camera right now,
+//! from Windows' own privacy list (CapabilityAccessManager ConsentStore). An app is using it while
+//! its `LastUsedTimeStop` is 0. One thread sleeps until Windows says the list changed.
+
+use serde::Serialize;
+
+#[derive(Serialize, Debug, Clone, PartialEq, Default)]
+pub struct CaptureView {
+    pub mic: bool,
+    pub cam: bool,
+    /// "Microphone in use · Teams", "Camera in use · chrome", or both.
+    pub text: String,
+}
+
+/// The app's name from its key: a desktop app's path ("C:#...#Teams.exe" -> "Teams"), or a
+/// Store app's package ("Microsoft.WindowsCamera_8wekyb3d8bbwe" -> "WindowsCamera").
+pub fn name_of(key: &str) -> String {
+    if let Some(file) = key.rsplit('#').next().filter(|_| key.contains('#')) {
+        let stem = file.len().checked_sub(4).filter(|&i| file.is_char_boundary(i) && file[i..].eq_ignore_ascii_case(".exe"));
+        return stem.map_or(file, |i| &file[..i]).to_string();
+    }
+    let package = key.split('_').next().unwrap_or(key);
+    package.rsplit('.').next().unwrap_or(package).to_string()
+}
+
+/// The names of the apps using it now (stop time 0), sorted, each once.
+pub fn in_use(entries: &[(String, u64)]) -> Vec<String> {
+    let mut names: Vec<String> = entries.iter().filter(|(_, stop)| *stop == 0).map(|(k, _)| name_of(k)).collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// What the dot and the PC page show, or None when nothing uses either.
+pub fn view(mic: &[String], cam: &[String]) -> Option<CaptureView> {
+    let what = match (mic.is_empty(), cam.is_empty()) {
+        (true, true) => return None,
+        (false, true) => "Microphone",
+        (true, false) => "Camera",
+        (false, false) => "Microphone and camera",
+    };
+    let mut names: Vec<&str> = Vec::new();
+    for n in mic.iter().chain(cam) {
+        if !names.contains(&n.as_str()) {
+            names.push(n);
+        }
+    }
+    Some(CaptureView { mic: !mic.is_empty(), cam: !cam.is_empty(), text: format!("{what} in use · {}", names.join(", ")) })
+}
+
+/// Starts the thread that tells `on_change` whenever the set of apps using either changes (and
+/// once at the start). It sleeps in Windows' change wait, so it costs nothing while idle.
+pub fn watch(on_change: impl Fn(Option<CaptureView>) + Send + 'static) {
+    #[cfg(windows)]
+    std::thread::spawn(move || win::run(on_change));
+    #[cfg(not(windows))]
+    let _ = on_change;
+}
+
+#[cfg(windows)]
+mod win {
+    use super::*;
+    use windows::core::{HSTRING, PWSTR};
+    use windows::Win32::System::Registry::{
+        RegCloseKey, RegEnumKeyExW, RegGetValueW, RegNotifyChangeKeyValue, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_NOTIFY,
+        KEY_READ, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME, RRF_RT_REG_QWORD,
+    };
+
+    const ROOT: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore";
+
+    fn open(parent: HKEY, path: &str) -> Option<HKEY> {
+        let mut key = HKEY::default();
+        unsafe { RegOpenKeyExW(parent, &HSTRING::from(path), Some(0), KEY_READ | KEY_NOTIFY, &mut key) }.ok().ok()?;
+        Some(key)
+    }
+
+    fn subkeys(key: HKEY) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut buf = [0u16; 512];
+        for i in 0.. {
+            let mut len = buf.len() as u32;
+            let r = unsafe { RegEnumKeyExW(key, i, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None) };
+            if r.is_err() {
+                break; // ERROR_NO_MORE_ITEMS
+            }
+            out.push(String::from_utf16_lossy(&buf[..len as usize]));
+        }
+        out
+    }
+
+    fn stop_time(key: HKEY, sub: &str) -> Option<u64> {
+        let mut v = 0u64;
+        let mut size = 8u32;
+        unsafe {
+            RegGetValueW(key, &HSTRING::from(sub), &HSTRING::from("LastUsedTimeStop"), RRF_RT_REG_QWORD, None, Some(&mut v as *mut u64 as *mut _), Some(&mut size))
+        }
+        .ok()
+        .ok()?;
+        Some(v)
+    }
+
+    /// Every app listed for one capability ("microphone" or "webcam") with its stop time.
+    fn scan(root: HKEY, capability: &str) -> Vec<String> {
+        let Some(cap) = open(root, capability) else { return Vec::new() };
+        let mut entries = Vec::new();
+        for name in subkeys(cap) {
+            if name == "NonPackaged" {
+                if let Some(np) = open(cap, &name) {
+                    entries.extend(subkeys(np).into_iter().filter_map(|n| Some((n.clone(), stop_time(np, &n)?))));
+                    unsafe { let _ = RegCloseKey(np); }
+                }
+            } else if let Some(t) = stop_time(cap, &name) {
+                entries.push((name, t));
+            }
+        }
+        unsafe { let _ = RegCloseKey(cap); }
+        in_use(&entries)
+    }
+
+    pub fn run(on_change: impl Fn(Option<CaptureView>)) {
+        let Some(root) = open(HKEY_CURRENT_USER, ROOT) else {
+            eprintln!("capture: no ConsentStore key; the mic/camera dot stays off");
+            return;
+        };
+        let mut last: Option<Option<CaptureView>> = None;
+        loop {
+            let now = view(&scan(root, "microphone"), &scan(root, "webcam"));
+            if last.as_ref() != Some(&now) {
+                on_change(now.clone());
+                last = Some(now);
+            }
+            // Blocks until something under ConsentStore changes (an app starts or stops using one).
+            let r = unsafe { RegNotifyChangeKeyValue(root, true, REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET, None, false) };
+            if r.is_err() {
+                eprintln!("capture: change wait failed ({r:?}); the dot stops updating");
+                return;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nonpackaged_name() {
+        assert_eq!(name_of("C:#Program Files#Microsoft#Teams#Teams.exe"), "Teams");
+    }
+
+    #[test]
+    fn packaged_name() {
+        assert_eq!(name_of("Microsoft.WindowsCamera_8wekyb3d8bbwe"), "WindowsCamera");
+    }
+
+    #[test]
+    fn only_running_apps() {
+        let e = [("a#Teams.exe".to_string(), 0), ("a#Discord.exe".to_string(), 1345), ("b#Teams.exe".to_string(), 0)];
+        assert_eq!(in_use(&e), vec!["Teams"]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore] // reads the real privacy list: cargo test print_capture -- --ignored --nocapture
+    fn print_capture() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        watch(move |c| { let _ = tx.send(c); });
+        println!("{:?}", rx.recv_timeout(std::time::Duration::from_secs(5)));
+    }
+
+    #[test]
+    fn texts() {
+        assert_eq!(view(&[], &[]), None);
+        assert_eq!(view(&["Teams".into()], &[]).unwrap().text, "Microphone in use · Teams");
+        assert_eq!(view(&[], &["chrome".into()]).unwrap().text, "Camera in use · chrome");
+        let both = view(&["Teams".into()], &["Teams".into(), "chrome".into()]).unwrap();
+        assert!(both.mic && both.cam);
+        assert_eq!(both.text, "Microphone and camera in use · Teams, chrome");
+    }
+}

@@ -2,6 +2,7 @@
 
 mod alerts;
 mod app_state;
+mod capture;
 mod events;
 mod fullscreen;
 mod history;
@@ -1049,6 +1050,12 @@ fn main() {
             track_events(app.handle().clone());
             track_prayer(app.handle().clone());
             track_pc(app.handle().clone());
+            let handle = app.handle().clone();
+            capture::watch(move |c| {
+                if handle.state::<AppState>().set_capture(c) {
+                    emit(&handle, None);
+                }
+            });
             refresh_hooks(app.handle().clone());
             apply_visibility(app.handle()); // show_notch=false must not flash the notch at launch
             #[cfg(debug_assertions)]

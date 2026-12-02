@@ -111,6 +111,9 @@ pub struct Settings {
     pub weather_on: bool,
     #[serde(deserialize_with = "or_on")]
     pub low_battery: bool,
+    /// The mic/camera dot beside the lip and its line on the PC page (now playing design).
+    #[serde(deserialize_with = "or_on")]
+    pub capture_dot: bool,
 }
 
 impl Default for Settings {
@@ -136,6 +139,7 @@ impl Default for Settings {
             prayer_glow: Glow::Green,
             weather_on: true,
             low_battery: true,
+            capture_dot: true,
         }
     }
 }
@@ -240,6 +244,7 @@ mod tests {
             prayer_glow: Glow::Green,
             weather_on: true,
             low_battery: true,
+            capture_dot: false,
         };
         save(&path, &s).unwrap();
         assert_eq!(load(&path), s);
@@ -311,14 +316,14 @@ mod tests {
     #[test]
     fn pc_switches_default_on_and_round_trip() {
         let d = Settings::default();
-        assert!(d.weather_on && d.low_battery);
+        assert!(d.weather_on && d.low_battery && d.capture_dot);
         let dir = test_dir("pc");
         let path = dir.join("settings.json");
-        save(&path, &Settings { weather_on: false, low_battery: false, ..Settings::default() }).unwrap();
+        save(&path, &Settings { weather_on: false, low_battery: false, capture_dot: false, ..Settings::default() }).unwrap();
         let s = load(&path);
-        assert!(!s.weather_on && !s.low_battery);
+        assert!(!s.weather_on && !s.low_battery && !s.capture_dot);
         fs::write(&path, r#"{"session_threshold":75}"#).unwrap(); // a file from before the PC page
-        assert!(load(&path).weather_on);
+        assert!(load(&path).weather_on && load(&path).capture_dot);
         let _ = fs::remove_dir_all(&dir);
     }
 
