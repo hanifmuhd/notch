@@ -1,0 +1,21 @@
+# Music page: design
+
+Status: approved in conversation by the owner, 2026-12-02 (option 1: always shown). Follows `2026-12-02-now-playing-and-mic-dot-design.md`.
+
+## Why
+The owner wants music on its own page, not inside PC.
+
+## Goals, non-goals, anti-goals
+- Goals: a **Music** page named between Sessions and PC (`Usage · Prayer · Sessions · Music · PC`), always present, holding the Now playing section unchanged (picture, song, artist, app, ⏮ ⏯ ⏭, time bar). With no player: "Nothing playing. Music from Spotify, Apple Music or YouTube Music shows here, from the app or from Chrome or Edge." PC keeps battery, CPU/memory/network, weather and the mic/camera line.
+- Non-goals: a Settings switch to hide Music; changing how the panel picks its opening page (still the page used last).
+- Anti-goals: any music check while the Music page is closed.
+
+## Approaches
+1. **Always shown, checked only while open (chosen by the owner).** No background work; the tab row never changes with music.
+2. Shown only while something plays: needs Windows' session-changed events in the background and a tab row that shifts. Rejected by the owner.
+
+## Design
+- `pages.js`: `pagesOf` adds `'music'` before `'pc'`.
+- Rust: new command `media_now() -> Option<MediaView>`; `pc_stats` no longer reads media (`PcView.media` removed), so the PC page is cheaper.
+- Page script: the Music page asks `media_now` every 2 s while open (same one-at-a-time rule), the 1 s bar timer runs only then; buttons and the bar ask again after a press. A focused button whose player goes away hands focus to the Music tab.
+- Empty state shown only after the first answer says nothing plays.
