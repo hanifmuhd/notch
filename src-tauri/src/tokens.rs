@@ -34,6 +34,8 @@ pub struct Tally {
     offsets: HashMap<PathBuf, u64>,
     /// Each folder's project: the nearest folder above it with a `.git`, looked up once.
     roots: HashMap<String, String>,
+    /// Which project folder each shown name belongs to, so two folders called "app" stay apart.
+    named: HashMap<String, PathBuf>,
 }
 
 /// Within this, Claude's printed reset times are the same session (they drift by minutes).
@@ -93,12 +95,17 @@ impl Tally {
             return p.clone();
         }
         let local = if prefix.is_empty() { PathBuf::from(cwd) } else { PathBuf::from(format!("{prefix}{}", cwd.replace('/', "\\"))) };
-        let name = local
-            .ancestors()
-            .take(8)
-            .find(|a| a.join(".git").exists())
-            .and_then(|a| a.file_name())
-            .map_or_else(|| folder_name(cwd), |n| n.to_string_lossy().into_owned());
+        let root = local.ancestors().take(8).find(|a| a.join(".git").exists()).map_or_else(|| local.clone(), Path::to_path_buf);
+        let short = root.file_name().map_or_else(|| folder_name(cwd), |n| n.to_string_lossy().into_owned());
+        // A second folder with a name already shown gets its parent's name in front: "home/app".
+        let name = match self.named.get(&short) {
+            Some(owner) if *owner != root => {
+                let parent = root.parent().and_then(Path::file_name).map(|p| p.to_string_lossy().into_owned());
+                parent.map_or_else(|| short.clone(), |p| format!("{p}/{short}"))
+            }
+            _ => short,
+        };
+        self.named.entry(name.clone()).or_insert(root);
         self.roots.insert(cwd.to_string(), name.clone());
         name
     }
@@ -305,6 +312,21 @@ mod tests {
             tl.add(u);
         }
         assert_eq!((total(&tl, "notch-project"), total(&tl, "src"), total(&tl, "scratch")), (2204, 0, 1102));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn same_named_projects_stay_apart() {
+        let dir = std::env::temp_dir().join(format!("notch-tokens-same-{}", std::process::id()));
+        for owner in ["work", "home"] {
+            std::fs::create_dir_all(dir.join(owner).join("app").join(".git")).unwrap();
+        }
+        let mut tl = tally_at(t(10, 0));
+        let first = tl.project_of(&dir.join("work").join("app").to_string_lossy(), "");
+        let second = tl.project_of(&dir.join("home").join("app").to_string_lossy(), "");
+        assert_eq!((first.as_str(), second.as_str()), ("app", "home/app"));
+        // and each keeps its name
+        assert_eq!(tl.project_of(&dir.join("work").join("app").join("src").to_string_lossy(), ""), "app");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
