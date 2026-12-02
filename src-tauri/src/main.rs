@@ -9,6 +9,7 @@ mod hit;
 mod hooks;
 mod monitors;
 mod pace;
+mod pc;
 mod placement;
 mod prayer;
 mod prayer_zones;
@@ -868,6 +869,17 @@ fn jump_session(state: State<AppState>, id: String) -> bool {
     }
 }
 
+/// The PC page's numbers (PC page design); the page asks every 2 s while it is open, and the
+/// rates come from the difference with the previous ask.
+#[tauri::command]
+fn pc_stats() -> pc::PcView {
+    static PREV: Mutex<Option<pc::Sample>> = Mutex::new(None);
+    let mut prev = PREV.lock().unwrap_or_else(|e| e.into_inner());
+    let (view, now) = pc::read(*prev);
+    *prev = Some(now);
+    view
+}
+
 /// Whether the notch window is on screen now, for the page's start (it may miss the first event).
 #[tauri::command]
 fn notch_shown() -> bool {
@@ -937,6 +949,7 @@ fn main() {
             focus_previous,
             notch_shown,
             jump_session,
+            pc_stats,
             list_distros,
             open_install_page,
             get_task_alerts,
