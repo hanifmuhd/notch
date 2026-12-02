@@ -43,6 +43,8 @@ pub struct AlertState {
 pub enum AlertEvent {
     Crossed(LimitKind, f64, DateTime<Utc>),
     Full(LimitKind, DateTime<Utc>),
+    /// A full limit has reset: Claude can be used again.
+    Back(LimitKind),
 }
 
 impl Default for Armed {
@@ -115,6 +117,27 @@ pub fn evaluate(
     (AlertState { session, week }, s_event.into_iter().chain(w_event).collect())
 }
 
+/// Keeps the reset time of each full limit, to announce when it passes (back alert spec). It arms
+/// from the reading itself, so a restart while full still announces; a limit below 100% (Claude
+/// reset early) or a reset already past (a kept, stale reading) never arms it.
+pub fn track_back(back: &mut Vec<(LimitKind, DateTime<Utc>)>, r: &UsageReading, now: DateTime<Utc>) {
+    for (kind, limit) in [(LimitKind::Session, &r.session), (LimitKind::Week, &r.week)] {
+        back.retain(|(k, _)| *k != kind || limit.used_pct >= 100.0);
+        if let Some(at) = limit.resets_at.filter(|at| limit.used_pct >= 100.0 && *at > now) {
+            if !back.iter().any(|(k, _)| *k == kind) {
+                back.push((kind, at));
+            }
+        }
+    }
+}
+
+/// The limits whose reset time has come, each announced once.
+pub fn back_due(back: &mut Vec<(LimitKind, DateTime<Utc>)>, now: DateTime<Utc>) -> Vec<AlertEvent> {
+    let due: Vec<AlertEvent> = back.iter().filter(|(_, at)| *at <= now).map(|(k, _)| AlertEvent::Back(*k)).collect();
+    back.retain(|(_, at)| *at > now);
+    due
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,6 +156,48 @@ mod tests {
     }
 
     const T: Thresholds = Thresholds { session: 90, week: 90 };
+
+    // ---- back alert (back alert and jump spec) ----
+
+    #[test]
+    fn full_arms_back_at_reset() {
+        let mut back = Vec::new();
+        track_back(&mut back, &reading(100.0, 20.0, at(3)), at(2));
+        assert_eq!(back, vec![(LimitKind::Session, at(3))]);
+        track_back(&mut back, &reading(100.0, 20.0, at(3)), at(2)); // a second reading adds nothing
+        assert_eq!(back.len(), 1);
+    }
+
+    #[test]
+    fn back_fires_once_at_reset_not_before() {
+        let mut back = vec![(LimitKind::Session, at(3))];
+        assert!(back_due(&mut back, at(3) - Duration::minutes(1)).is_empty());
+        assert_eq!(back_due(&mut back, at(3)), vec![AlertEvent::Back(LimitKind::Session)]);
+        assert!(back_due(&mut back, at(3) + Duration::minutes(1)).is_empty());
+    }
+
+    #[test]
+    fn early_drop_below_full_clears_back() {
+        let mut back = vec![(LimitKind::Session, at(3))];
+        track_back(&mut back, &reading(40.0, 20.0, at(3)), at(2));
+        assert!(back.is_empty());
+    }
+
+    #[test]
+    fn stale_full_reading_after_reset_does_not_rearm() {
+        let mut back = Vec::new();
+        track_back(&mut back, &reading(100.0, 20.0, at(3)), at(4)); // the reset is already past
+        assert!(back.is_empty());
+    }
+
+    #[test]
+    fn session_and_week_back_are_separate() {
+        let mut back = Vec::new();
+        track_back(&mut back, &reading(100.0, 100.0, at(3)), at(2));
+        assert_eq!(back.len(), 2);
+        assert_eq!(back_due(&mut back, at(3)), vec![AlertEvent::Back(LimitKind::Session)]);
+        assert_eq!(back_due(&mut back, at(30)), vec![AlertEvent::Back(LimitKind::Week)]);
+    }
 
     #[test]
     fn crossing_fires_once() {

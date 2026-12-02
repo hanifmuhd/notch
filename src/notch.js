@@ -812,6 +812,7 @@ function takeFlash(vm) {
   // It also says when the pointer arrives: a cursor that stops right after input is switched on
   // never sends mouseenter.
   await listen('pointer', (e) => { if (e.payload) hoverIn(); else hoverOut(); });
+  await listen('back', () => playAlert('needs')); // a full limit has reset
   const onShown = (on) => { shown = on !== false; if (lastVm) renderLip(lastVm); };
   await listen('notch-shown', (e) => onShown(e.payload));
   onShown(await call('notch_shown'));

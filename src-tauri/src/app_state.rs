@@ -22,6 +22,8 @@ struct Inner {
     /// One week % per day of the current week (usage history spec 5.1), kept in history.json.
     history: crate::history::History,
     history_path: PathBuf,
+    /// Reset times of full limits, announced when they pass (back alert spec).
+    back: Vec<(crate::alerts::LimitKind, DateTime<Utc>)>,
     settings: Settings,
     settings_path: PathBuf,
     /// None = not looked for yet (never shown as "Claude not installed").
@@ -59,6 +61,7 @@ impl AppState {
             alerts_path,
             history: crate::history::load(&history_path),
             history_path,
+            back: Vec::new(),
             settings,
             settings_path,
             // Auto re-detects on the first refresh; explicit prefs resolve at once.
@@ -96,6 +99,7 @@ impl AppState {
                         eprintln!("history: save failed: {e}");
                     }
                 }
+                crate::alerts::track_back(&mut inner.back, &r, Utc::now());
                 s.reading = Some(r);
                 s.logged_out = false;
             }
@@ -225,6 +229,11 @@ impl AppState {
     /// The panel was opened and closed again.
     pub fn sessions_seen(&self) {
         self.lock().sessions.seen()
+    }
+
+    /// Full limits whose reset time has come, each once.
+    pub fn take_back_due(&self, now: DateTime<Utc>) -> Vec<AlertEvent> {
+        crate::alerts::back_due(&mut self.lock().back, now)
     }
 
     pub fn prev_foreground(&self) -> isize {
