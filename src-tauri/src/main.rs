@@ -798,8 +798,15 @@ fn apply_visibility(app: &AppHandle) {
         let _ = unsafe { ShowWindow(hwnd, if want { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
     }
     SHOWN.store(want, Ordering::Relaxed);
+    let _ = app.emit("notch-shown", want); // a hidden notch stops its animations (WebView2 is not told)
     #[cfg(all(debug_assertions, windows))]
     eprintln!("notch visible={want} show_notch={show_notch} fullscreen={fullscreen} foreground_class={}", fullscreen::foreground_class());
+}
+
+/// Whether the notch window is on screen now, for the page's start (it may miss the first event).
+#[tauri::command]
+fn notch_shown() -> bool {
+    SHOWN.load(Ordering::Relaxed)
 }
 
 /// Every second checks for a full-screen app on the notch's monitor and applies the result.
@@ -848,6 +855,7 @@ fn main() {
             sound_files,
             install_update,
             focus_previous,
+            notch_shown,
             list_distros,
             open_install_page,
             get_task_alerts,

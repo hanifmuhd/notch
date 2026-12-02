@@ -161,7 +161,7 @@ function renderLip(vm) {
   lipFill.style.setProperty('--fill', l.pct / 100);
   lipFill.className = 'lip__fill ' + LEVEL[l.level] + (l.stale ? ' is-stale' : '');
   notch.classList.toggle('is-needs', !!vm.pod && vm.pod.status === 'needs_you');
-  setWorking(isTop() && !l.hidden && !!vm.pod && vm.pod.status === 'working');
+  setWorking(shown && isTop() && !l.hidden && !!vm.pod && vm.pod.status === 'working');
 }
 
 // The lip's light (tiny notch spec, ideas A to C): short one-shot animations on transform and
@@ -171,6 +171,7 @@ const PULL = [{ transform: 'scaleX(1)', opacity: 0 }, { opacity: 1, offset: 0.15
 const CLOSE = [{ transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(0)', opacity: 1, offset: 0.8 }, { transform: 'scaleX(0)', opacity: 0 }];
 const HOP = [{ transform: 'scale(1)' }, { transform: 'scale(1.06, 1.75)', offset: 0.35 }, { transform: 'scale(1)' }];
 let splitTimer = null;
+let shown = true; // false while Rust hides the window (Show notch off, a full-screen app)
 let afterPop = null; // 'needs' or 'finished': played on the lip once the pop has gone back to it
 
 let oneShotUntil = 0; // a pull-in or finished light is playing: Split waits for it
@@ -663,6 +664,9 @@ function takeFlash(vm) {
   // It also says when the pointer arrives: a cursor that stops right after input is switched on
   // never sends mouseenter.
   await listen('pointer', (e) => { if (e.payload) hoverIn(); else hoverOut(); });
+  const onShown = (on) => { shown = on !== false; if (lastVm) renderLip(lastVm); };
+  await listen('notch-shown', (e) => onShown(e.payload));
+  onShown(await call('notch_shown'));
   // Any save (settings window or tray) may move the notch.
   await listen('settings-changed', followSettings);
   await followSettings(); // first, so a banner that fired before we listened has its sound settings
