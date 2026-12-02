@@ -34,6 +34,7 @@
         <button class="tab" role="tab" type="button" id="tab-usage" data-page="usage" aria-controls="page-usage">Usage</button>
         <button class="tab" role="tab" type="button" id="tab-prayer" data-page="prayer" aria-controls="page-prayer">Prayer</button>
         <button class="tab" role="tab" type="button" id="tab-sessions" data-page="sessions" aria-controls="page-sessions">Sessions</button>
+        <button class="tab" role="tab" type="button" id="tab-pc" data-page="pc" aria-controls="page-pc">PC</button>
       </div>
       <p class="notice" id="notice" hidden><button class="link-btn" type="button" id="install">Install Claude Code to see your limits</button></p>
       <p class="notice" id="update" aria-live="polite" hidden><button class="link-btn" type="button" id="update-btn"></button></p>
@@ -75,6 +76,23 @@
         <ul class="sessions__list" id="session-list"></ul>
       </div>
       <p class="sessions__none" id="sessions-none" hidden>No Claude Code sessions right now. They show here while Claude works or waits for you.</p>
+      </div>
+      <div class="page" id="page-pc" data-page="pc" role="tabpanel" aria-labelledby="tab-pc" hidden>
+        <section class="pc__sec" id="pc-battery" aria-label="Battery" hidden>
+          <p class="pc__row"><b id="pc-batt-pct"></b><span id="pc-batt-text"></span></p>
+          <div class="pc__bar" aria-hidden="true"><i id="pc-batt-bar"></i></div>
+        </section>
+        <section class="pc__sec pc__three" aria-label="Computer">
+          <p><b id="pc-cpu">…</b>CPU</p>
+          <p><b id="pc-mem">…</b>Memory</p>
+          <p><b id="pc-down">…</b><span id="pc-up"></span></p>
+        </section>
+        <section class="pc__sec" id="pc-weather" aria-labelledby="pc-wx-town" hidden>
+          <h2 class="pc__k" id="pc-wx-town"></h2>
+          <p class="pc__wx" id="pc-wx-now"><b id="pc-wx-temp"></b><span id="pc-wx-text"></span></p>
+          <p class="pc__row" id="pc-wx-day"><span id="pc-wx-range"></span><span id="pc-wx-rain"></span></p>
+          <p class="pc__note" id="pc-wx-note" hidden></p>
+        </section>
       </div>
       <div class="panel__foot"><span id="updated"></span>
         <span class="panel__actions">

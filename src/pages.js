@@ -1,11 +1,13 @@
 // The open panel's pages (usage history spec 5.4): which exist, and which one opens.
 // Pure functions; tested by tests/pages.test.js.
 
-/** Usage always; Prayer while prayer times are on; Sessions while Task alerts are on or a row shows. */
+/** Usage always; Prayer while prayer times are on; Sessions while Task alerts are on or a row
+ *  shows; PC always (PC page design). */
 function pagesOf(vm, tasksOn) {
   const pages = ['usage'];
   if (vm.prayer) pages.push('prayer');
   if (tasksOn === true || (vm.sessions && vm.sessions.length > 0)) pages.push('sessions');
+  pages.push('pc');
   return pages;
 }
 

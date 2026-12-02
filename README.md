@@ -30,6 +30,7 @@ It downloads the newest installer, installs it quietly and starts the notch.
 - Click the lip or the notch, or press Enter, to open the panel; it grows out of the notch. Esc closes it. In the taskbar, resting the pointer on the capsule opens the panel as before.
 - The panel has pages, named along its top: **Usage**, **Prayer** (with prayer times on) and **Sessions** (with Task alerts on). Click a name or press ← → to switch. A prayer alert opens Prayer and a session that needs you opens Sessions; otherwise the panel opens on the page you used last.
 - **Sessions** lists your Claude Code sessions. A session you typed into while the notch was running is a button: click it to bring that window to the front (restored if minimised), whether Claude runs in a WSL terminal, VS Code or the Claude desktop app. It brings the window, not a tab inside it.
+- **PC** shows your battery (%, charging or time left), CPU, memory and network (measured every 2 seconds only while this page is open), and the weather for your prayer zone's town: now, today's high and low, and the chance of rain. At 20% on battery you get one notification, again after you plug in.
 - When a limit was full, the notch tells you the moment it resets: a Windows notification ("Claude is ready again"), a short pop ("Session limit reset") and your alert sound.
 - **Usage** shows small rings beside one line per limit with its reset time ("Session runs out around" when you use the session faster than the clock), then one sentence on where your week ends ("At this pace the week ends near 82%. You'll last.", or in amber when it runs out before the reset) and one bar per day of the current week: how much of the weekly limit each day used, against a dashed even pace of 14% a day. Today's bar is lighter (the day isn't over), days to come are dashed boxes, and a day with no reading (the PC was off) says "no data": its use lands on the next day's bar. Point at a bar for its numbers. Days before the notch started keeping history stay blank.
 - Under it, **This session by project** shows which projects used the current 5-hour session: up to four, biggest first, each with its share of the session's tokens, then "Others". It counts Claude in WSL and on Windows and starts over when the session resets.
@@ -50,6 +51,7 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 - **Display**: Show in, Show on, Stay behind windows, Animate while Claude works.
 - **Claude**: Get usage from, Start WSL, Show when Claude needs you, Also when a task finishes.
 - **Prayer**: Prayer times, Zone, Remind before, Glow colour.
+- **PC**: Weather, Low battery alert.
 - **Sounds**: the bell, what Claude needs you plays, what the prayer time plays.
 - **Alert levels**: Session alert at, Week alert at.
 - **About**: your version, with **Check for updates** (or **Update to x.y.z** when one is out).
@@ -85,6 +87,8 @@ Never reads your Claude login; only runs `claude /usage`.
 The app runs `claude -p --settings '{"disableAllHooks":true}' --output-format json /usage` (inside WSL when needed), reads the percentages and reset times from the answer, and keeps them on your PC. It does not open your Claude credentials file and does not contact claude.ai or api.anthropic.com itself.
 
 This session by project reads Claude Code's own log files on your PC (`.claude/projects`, in WSL and in your Windows user folder), only the lines added since its last look, and keeps nothing but each project's token count in memory. It does not store or send any of your prompts or replies.
+
+Weather, when on (Settings, PC), sends your prayer zone's first town name (for example "Gombak") to Open-Meteo (`geocoding-api.open-meteo.com`) once to find its coordinates, then those coordinates to `api.open-meteo.com` every 30 minutes, with Windows' own `curl.exe`. Nothing else about you is sent. Battery, CPU, memory and network come from Windows itself and never leave your PC.
 
 Usage history is kept in `history.json` beside the settings file: one week % per day of the current week, nothing else. It starts over when your week resets.
 
@@ -226,3 +230,4 @@ Pages and usage history (v1.8)
 59. Send a prompt in a terminal, switch to another app, open Sessions and click that session's row: the terminal comes to the front (minimise it first: it is restored).
 60. Use up your session limit and wait for its reset time: "Claude is ready again" appears, the notch pops "Session limit reset" and the alert sound plays.
 61. Work in two projects in one session: the Usage page lists both under "This session by project", the busier one first; the shares add up to 100%.
+62. Open the PC page: battery, CPU, memory and network show and change every 2 seconds; the weather shows your zone's town. Close the panel: the notch's CPU drops back. Turn Weather off in Settings: the weather section goes.
