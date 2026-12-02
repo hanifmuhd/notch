@@ -657,6 +657,9 @@ function takeFlash(vm) {
   flashTimer = setTimeout(() => {
     if (next.prayer && !isOpen && !next.seen) moon = true; // like the bell: it stays until the notch is opened
     flash = null;
+    // The pop ends with its notice: go back to the lip first, so the notch does not first spring
+    // to the width of the numbers and then again to the lip.
+    if (peek && !pointerIn && !isOpen && popUntil - Date.now() < 150) { clearTimeout(restTimer); setPeek(false); }
     if (lastVm) render(lastVm);
   }, next.ms);
 }
