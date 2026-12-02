@@ -61,11 +61,11 @@ function renderSettings(screens) {
   const names = [...distros];
   if (settings.source.kind === 'wsl' && !names.includes(settings.source.distro)) names.push(settings.source.distro);
   fillSelect(sourceSel, [['auto', 'Auto'], ['windows', 'Windows'], ...names.map((d) => ['wsl:' + d, 'WSL: ' + d])], sourceValue(settings.source));
-  for (const r of document.querySelectorAll('input[name="position"]')) r.checked = r.value === settings.position;
   for (const r of document.querySelectorAll('input[name="show_in"]')) r.checked = r.value === settings.show_in;
   for (const row of document.querySelectorAll('[data-top-only]')) row.hidden = settings.show_in === 'taskbar';
   $('#s-taskbar-hint').hidden = settings.show_in !== 'taskbar';
   $('#s-stay-behind').checked = settings.stay_behind;
+  $('#s-animate').checked = settings.animate;
   $('#s-start-wsl').checked = settings.start_wsl;
   $('#s-start-wsl-row').hidden = settings.source.kind !== 'wsl';
   $('#s-task-finished').checked = settings.task_finished;
@@ -110,13 +110,13 @@ async function save(patch) {
 }
 
 screenSel.addEventListener('change', () => save({ screen: screenSel.value }));
-for (const r of document.querySelectorAll('input[name="position"]')) r.addEventListener('change', () => save({ position: r.value }));
 for (const r of document.querySelectorAll('input[name="show_in"]')) r.addEventListener('change', () => save({ show_in: r.value }));
 sourceSel.addEventListener('change', () => {
   const v = sourceSel.value;
   save({ source: v.startsWith('wsl:') ? { kind: 'wsl', distro: v.slice(4) } : { kind: v } });
 });
 $('#s-stay-behind').addEventListener('change', (e) => save({ stay_behind: e.target.checked }));
+$('#s-animate').addEventListener('change', (e) => save({ animate: e.target.checked }));
 $('#s-start-wsl').addEventListener('change', (e) => save({ start_wsl: e.target.checked }));
 $('#s-task-finished').addEventListener('change', (e) => save({ task_finished: e.target.checked }));
 $('#s-prayer-on').addEventListener('change', (e) => save({ prayer_on: e.target.checked }));

@@ -1,8 +1,9 @@
 /* Claude Notch, ring redesign (docs/superpowers/specs/2026-11-04-notch-redesign-design.md).
  * One black shape joined to the top edge with soft shoulders; it grows into the panel with a
  * small spring. Rings: session outside (warm white), week inside (soft blue). Amber = alert or
- * needs you; red = full. No glass. The glow breathes only while a session needs you (owner's
- * choice) and is a still outline when motion is reduced. */
+ * needs you; red = full. No glass. At the top it rests as a small lip with a usage line, peeks on
+ * hover and opens on click (docs/superpowers/specs/2026-12-02-tiny-notch-design.md). The amber
+ * glow marks something waiting; it is still when motion is reduced. */
 
 :root {
   /* component */
@@ -14,7 +15,15 @@
   --spring: cubic-bezier(.34, 1.4, .55, 1);
   --out: cubic-bezier(.2, .9, .1, 1);
   --morph: 500ms;
+  /* the resting lip (tiny notch spec) */
+  --lip-w: 112px;
+  --lip-h: 8px;
+  --lip-r: 4px;
+  --lip-track: #ffffff3d;
 }
+
+/* animatable, so the shoulders shrink and grow with the shape instead of jumping */
+@property --shoulder { syntax: "<length>"; inherits: true; initial-value: 14px; }
 
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
 html { -webkit-font-smoothing: antialiased; }
@@ -24,11 +33,8 @@ button { font: inherit; color: inherit; }
 
 /* ---------- the shape ---------- */
 
-/* The fixed window is wider than the notch; the notch sits centred, or at the window's edge for
-   Left/Right (the window itself sits at the screen edge with the old gaps). */
-.notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: max-content; }
-.notch[data-align="left"] { left: var(--shoulder); transform: none; }
-.notch[data-align="right"] { left: auto; right: var(--shoulder); transform: none; }
+/* The fixed window is wider than the notch; the notch sits centred in it. */
+.notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: max-content; transition: --shoulder var(--morph) var(--out); }
 
 /* soft shoulders: the black curves into the screen edge on both sides */
 .pill::before, .pill::after, .panel::before, .panel::after {
@@ -83,8 +89,6 @@ button { font: inherit; color: inherit; }
   transition: width var(--morph) var(--spring), height var(--morph) var(--spring), border-radius var(--morph) var(--out),
     opacity 160ms var(--out) 260ms, visibility 0s linear var(--morph), box-shadow 600ms;
 }
-.notch[data-align="left"] .panel { left: 0; transform: none; }
-.notch[data-align="right"] .panel { left: auto; right: 0; transform: none; }
 .notch.is-open .panel {
   width: var(--open-w); height: var(--panel-h, 280px); border-radius: 0 0 var(--open-r) var(--open-r);
   opacity: 1; visibility: visible;
@@ -172,30 +176,61 @@ button { font: inherit; color: inherit; }
 .link-btn:disabled { cursor: default; text-decoration: none; color: var(--ink-muted); }
 .link-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 
-/* ---------- the pod: a session that is working or needs you (spec 5.4) ---------- */
-
-.pod {
-  position: absolute; top: 3px; left: calc(100% + var(--shoulder) + 10px); height: 26px; padding: 0 11px 0 9px;
-  display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 13px;
-  background: var(--surface); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
-  transform-origin: left center; animation: pod-in 450ms var(--spring);
-  transition: opacity 200ms var(--out), transform 350ms var(--out);
-}
-.notch[data-align="right"] .pod { left: auto; right: calc(100% + var(--shoulder) + 10px); transform-origin: right center; }
-.pod[hidden] { display: none; }
-.pod:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.notch.is-open .pod { opacity: 0; transform: scale(.6); pointer-events: none; }
-@keyframes pod-in { from { opacity: 0; transform: scale(.6); } }
-/* a still dot, not a spinner: a nonstop animation redraws every frame (~9 % of a core measured) */
-.pod__spin { width: 8px; height: 8px; border-radius: 50%; background: var(--week); }
-.pod__state.is-alert { color: var(--alert); }
-.pod__state.is-working { color: var(--week); }
-.pod__age, .pod__more { color: var(--ink-muted); font-weight: 600; }
-
 /* calm glow while a session needs you (owner's choice): it breathes three times to catch the
    eye, then stays as a steady glow, because a glow that animates forever costs CPU every frame */
-.notch.is-needs .pill, .notch.is-needs .panel { box-shadow: 0 2px 14px 1px #f0a54140; animation: breathe 2.4s ease-in-out 3; }
+.notch[data-mode^="taskbar"].is-needs .pill, .notch[data-mode^="taskbar"].is-needs .panel { box-shadow: 0 2px 14px 1px #f0a54140; animation: breathe 2.4s ease-in-out 3; }
 @keyframes breathe { 0%, 100% { box-shadow: 0 2px 14px 1px #f0a54140; } 50% { box-shadow: 0 2px 18px 2px #f0a54166; } }
+
+/* ---------- top of screen: rest as a lip, peek on hover, open on click (tiny notch spec) ---------- */
+
+/* the peek is today's closed notch; its width is measured in JS so the spring can animate it */
+.notch[data-mode="top"] .pill {
+  width: var(--peek-w, 196px); min-width: 0;
+  transition: width var(--morph) var(--spring), height var(--morph) var(--spring), padding var(--morph) var(--out),
+    border-radius var(--morph) var(--out), opacity 180ms var(--out), box-shadow 600ms;
+}
+.notch[data-mode="top"] .ear { transition: opacity 200ms var(--out) 160ms, visibility 0s; }
+/* a long project name in a pop is cut with an ellipsis; the pill's label still reads it in full */
+.notch[data-mode="top"] .pill.is-capped .ear { min-width: 0; }
+.notch[data-mode="top"] .ear__flash { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.notch.is-rest { --shoulder: 4px; }
+.notch.is-rest .pill { width: var(--lip-w); height: var(--lip-h); padding: 0; border-radius: 0 0 var(--lip-r) var(--lip-r); }
+/* going back to the lip is quieter than growing: shorter, no overshoot */
+.notch.is-rest .pill, .notch.is-rest .glow { transition-duration: 320ms; transition-timing-function: var(--out); }
+.notch.is-rest .pill:focus-visible { outline-offset: 2px; }
+.notch.is-rest .ear { opacity: 0; visibility: hidden; transition: opacity 100ms var(--out), visibility 0s linear 100ms; }
+/* opening from the lip grows the panel from the lip's size */
+.notch.is-rest .panel { height: var(--lip-h); border-radius: 0 0 var(--lip-r) var(--lip-r); }
+
+/* The amber glow under the lip: something waits (needs you, a prayer alert, no numbers) until the
+   panel is opened. It sits behind the shape and follows its size; only its opacity blinks, so a
+   blink repaints nothing. The coloured glow is the status itself (owner's choice). */
+.glow { position: absolute; top: 0; left: 50%; width: var(--peek-w, 196px); height: var(--closed-h); transform: translateX(-50%);
+  border-radius: 0 0 var(--closed-r) var(--closed-r); opacity: 0; pointer-events: none; will-change: opacity;
+  /* unslop-anything-ignore glow-shadow */ /* taste-skill-ignore */
+  box-shadow: 0 3px 16px 3px #f0a541a6;
+  transition: width var(--morph) var(--spring), height var(--morph) var(--spring), border-radius var(--morph) var(--out), opacity 300ms var(--out); }
+.notch.is-rest .glow { width: var(--lip-w); height: var(--lip-h); border-radius: 0 0 var(--lip-r) var(--lip-r); }
+.notch.is-glow .glow { opacity: 1; }
+.glow.is-blink { animation: blink 2.4s ease-in-out var(--blinks, 1); }
+@keyframes blink { 50% { opacity: .3; } }
+.notch[data-mode^="taskbar"] .glow { display: none; }
+
+/* the usage line: as long as the session use; amber or red follows whichever limit stops you */
+.lip { position: absolute; left: 50%; bottom: 2px; width: 96px; height: 2px; margin-left: -48px; border-radius: 1px;
+  background: var(--lip-track); opacity: 0; transition: opacity 120ms var(--out); pointer-events: none; }
+.lip[hidden] { display: none; }
+.notch.is-rest .lip { opacity: 1; transition: opacity 200ms var(--out) 220ms; }
+.lip__fill { position: absolute; inset: 0; border-radius: inherit; background: var(--session);
+  transform-origin: 0 50%; transform: scaleX(var(--fill, 0)); transition: transform 600ms var(--out), background-color 300ms; }
+.lip__fill.is-alert { background: var(--alert); }
+.lip__fill.is-full { background: var(--danger); }
+.lip__fill.is-stale { opacity: .5; } /* old numbers look old; the peek says "as of" */
+/* the light that runs over the line: Split while Claude works, amber pull-in, cream close on finish.
+   Driven by short one-shot animations from notch.js, so nothing moves between runs. */
+.lip__run { position: absolute; inset: 0; border-radius: inherit; background: var(--week); opacity: 0; will-change: transform, opacity; }
+.lip.is-still { background: #9fb8ff73; } /* working with motion off: the empty part turns blue, the fill keeps showing your use */
+.notch.is-rest .pill { transform-origin: 50% 0; } /* the finished hop grows down from the edge */
 
 /* ---------- taskbar mode (spec 5.5): a capsule in the taskbar that grows upward ---------- */
 
@@ -210,7 +245,6 @@ button { font: inherit; color: inherit; }
 .notch[data-mode^="taskbar"] .panel::before, .notch[data-mode^="taskbar"] .panel::after { display: none; }
 .notch[data-mode^="taskbar"] .panel { top: auto; bottom: 0; left: auto; right: 0; transform: none; border-radius: 16px; }
 .notch[data-mode^="taskbar"].is-open .panel { border-radius: 24px; }
-.notch[data-mode^="taskbar"] .pod { left: auto; right: calc(100% + 8px); top: 3px; transform-origin: right center; box-shadow: 0 0 0 1px #ffffff14; }
 /* tight taskbar: rings only; hover still opens the full panel */
 .notch[data-mode="taskbar_mini"] .pill { padding: 0 6px; gap: 0; }
 .notch[data-mode="taskbar_mini"] .ear__pct, .notch[data-mode="taskbar_mini"] .ear--right { display: none; }
@@ -222,9 +256,8 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   :root { --spring: linear; --morph: 1ms; }
   .panel__inner, .notch.is-open .panel__inner { filter: none; transition: opacity 120ms linear; }
-  .pod { animation: none; transition: opacity 120ms linear; }
-  .notch.is-open .pod { transform: none; }
-  .notch.is-needs .pill, .notch.is-needs .panel { animation: none; box-shadow: 0 0 0 1.5px var(--alert); }
+  .notch[data-mode^="taskbar"].is-needs .pill, .notch[data-mode^="taskbar"].is-needs .panel { animation: none; box-shadow: 0 0 0 1.5px var(--alert); }
+  .glow.is-blink { animation: none; }
   .ring__arc, .prayer__bar i { transition: none; }
   .icon-btn:active { transform: none; }
   .icon-btn[aria-busy="true"] svg { animation: none; }

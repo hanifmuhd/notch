@@ -7,10 +7,16 @@ const $ = (sel) => document.querySelector(sel);
 const notch = $('#notch');
 const pill = $('#pill');
 const panel = $('#panel');
-const pod = $('#pod');
+const lip = $('#lip');
+const lipFill = $('#lip-fill');
+const glow = $('#glow');
+const run = lip.querySelector('.lip__run');
 const usageView = $('[data-view="usage"]');
 const HOVER_INTENT = 300; // the pointer must rest this long before hover opens (spec 5.2)
-const CLOSE_DELAY = 150; // hover-out grace
+const CLOSE_DELAY = 150; // hover-out grace (taskbar mode, where hover still opens the panel)
+const REST_DELAY = 2000; // top: the peek goes back to the lip this long after the pointer leaves
+const PEEK_MAX = 420; // a long project name in a pop is cut, not allowed to stretch the notch
+const POP_GUARD = 500; // a pop ignores clicks this long, so a click aimed at the app below is not caught
 const MORPH = 500; // matches the size spring in notch.css
 const FLASH_MS = 6000; // a new session notice shows in the notch this long
 
@@ -70,6 +76,11 @@ let lastVm = null;
 let flash = null; // { text, icon, prayer }: a session notice or a prayer banner shown in the closed notch
 let flashTimer;
 let moon = false; // a prayer banner ran out while the notch was closed; a small moon stays until it is opened
+// Top of screen: the amber glow under the lip stays until the panel is opened (tiny notch spec).
+let glowNeeds = false; // a session asked for you
+let glowNoData = false; // logged out, no Claude Code, or no numbers
+let glowWas = false;
+let animateOn = true; // the "Animate while Claude works" switch
 let tasksOn = null; // task alerts switch, read lazily (it may take seconds over WSL)
 
 /** "now" under a minute, then "2m", then "1h". */
@@ -119,7 +130,14 @@ function renderPill(vm) {
     }
     if (moon) right.append(icon('i-moon', 'icon ear__moon'));
   }
-  pill.replaceChildren(left, right);
+  pill.replaceChildren(left, right, lip);
+  // The peek's natural width, so CSS can spring between it and the lip. Measured with the ears
+  // at full size; only past PEEK_MAX may they shrink (the pop text then ends in an ellipsis).
+  pill.classList.remove('is-capped');
+  const ears = left.offsetWidth + (right.childElementCount ? 18 + right.offsetWidth : 0);
+  const natural = Math.max(196, ears + 28);
+  pill.classList.toggle('is-capped', natural > PEEK_MAX);
+  notch.style.setProperty('--peek-w', Math.min(PEEK_MAX, natural) + 'px');
   pill.classList.toggle('is-quiet', !flash && (!hasNumbers(vm) || vm.pill === 'stale'));
   // Screen readers get the whole closed state in one label.
   pill.setAttribute('aria-label', (flash && flash.text) || (hasNumbers(vm)
@@ -127,22 +145,51 @@ function renderPill(vm) {
     : left.textContent));
 }
 
-// ---------- the pod: the session that is working or needs you (spec 5.4) ----------
+// ---------- the resting lip: its usage line (tiny notch spec) ----------
 
-function renderPod(vm) {
-  const p = vm.pod;
-  // No pod in the taskbar: it would grow over app icons (the capsule's bell and glow say it).
-  pod.hidden = !p || flash != null || (vm.mode || 'top') !== 'top';
-  notch.classList.toggle('is-needs', !!p && p.status === 'needs_you');
-  if (!p) return;
-  const needs = p.status === 'needs_you';
-  pod.replaceChildren(
-    needs ? icon('i-bell', 'icon is-alert') : el('span', 'pod__spin'),
-    el('span', 'pod__project', p.project || 'Claude'),
-    el('span', 'pod__state ' + (needs ? 'is-alert' : 'is-working'), needs ? 'needs you' : 'working'),
-    el('span', 'pod__age', ageText(p.since_ms)),
-    ...(p.more > 0 ? [el('span', 'pod__more', `+${p.more}`)] : []),
-  );
+function renderLip(vm) {
+  const l = lineOf(vm);
+  lip.hidden = l.hidden;
+  lipFill.style.setProperty('--fill', l.pct / 100);
+  lipFill.className = 'lip__fill ' + LEVEL[l.level] + (l.stale ? ' is-stale' : '');
+  notch.classList.toggle('is-needs', !!vm.pod && vm.pod.status === 'needs_you');
+  setWorking(isTop() && !l.hidden && !!vm.pod && vm.pod.status === 'working');
+}
+
+// The lip's light (tiny notch spec, ideas A to C): short one-shot animations on transform and
+// opacity only, so between runs nothing redraws.
+const SPLIT = [{ transform: 'scaleX(.02)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1, offset: 0.6 }, { transform: 'scaleX(1)', opacity: 0 }];
+const PULL = [{ transform: 'scaleX(1)', opacity: 0 }, { opacity: 1, offset: 0.15 }, { transform: 'scaleX(.04)', opacity: 1, offset: 0.75 }, { transform: 'scaleX(.04)', opacity: 0 }];
+const CLOSE = [{ transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(0)', opacity: 1, offset: 0.8 }, { transform: 'scaleX(0)', opacity: 0 }];
+const HOP = [{ transform: 'scale(1)' }, { transform: 'scale(1.06, 1.75)', offset: 0.35 }, { transform: 'scale(1)' }];
+let splitTimer = null;
+let afterPop = null; // 'needs' or 'finished': played on the lip once the pop has gone back to it
+
+function light(color, frames, opts) {
+  run.style.background = color;
+  run.animate(frames, opts);
+}
+
+function split() {
+  if (notch.classList.contains('is-rest')) light('var(--week)', SPLIT, { duration: 900, easing: 'cubic-bezier(.3,0,.2,1)' });
+}
+
+/** Split every 3 s while a session works, or a still blue line when motion is off. */
+function setWorking(on) {
+  const move = on && animateOn && !reduced();
+  lip.classList.toggle('is-still', on && !move);
+  if (move && !splitTimer) { split(); splitTimer = setInterval(split, 3000); }
+  if (!move && splitTimer) { clearInterval(splitTimer); splitTimer = null; }
+}
+
+/** Needs you: amber light pulls in three times. Finished: one hop and a cream light closing in. */
+function playLip(kind) {
+  if (reduced() || !notch.classList.contains('is-rest')) return;
+  if (kind === 'needs') light('var(--alert)', PULL, { duration: 1100, iterations: 3, easing: 'cubic-bezier(.4,0,.2,1)' });
+  if (kind === 'finished') {
+    pill.animate(HOP, { duration: 650, easing: 'cubic-bezier(.34,1.4,.55,1)' });
+    light('var(--session)', CLOSE, { duration: 700, easing: 'ease-out' });
+  }
 }
 
 // ---------- open panel ----------
@@ -209,7 +256,9 @@ function render(vm) {
   lastVm = vm;
   notch.dataset.mode = vm.mode || 'top';
   renderPill(vm);
-  renderPod(vm);
+  renderLip(vm);
+  applyState();
+  setGlow();
   renderDial(vm);
   const show = hasNumbers(vm);
   $('#lines').hidden = !show;
@@ -245,8 +294,17 @@ let pinned = false;
 let closeTimer;
 let hoverTimer;
 let settleTimer;
-let morphing = false;
+let morphing = false; // the panel is growing or shrinking
+let peekMorphing = false; // the lip and the peek are trading places
+let peekTimer;
 let ageTimer;
+// Top of screen (tiny notch spec): the lip rests; the pointer brings the peek; a click opens.
+let peek = false;
+let pointerIn = false;
+let restTimer;
+let popStart = 0; // when the current pop began (it ignores clicks for POP_GUARD)
+let popUntil = 0; // a pop keeps the peek out until this time
+const isTop = () => (notch.dataset.mode || 'top') === 'top';
 
 // The panel grows from the pill's size to its content size; both are CSS variables so the
 // spring in notch.css animates width and height together.
@@ -257,7 +315,9 @@ function contentH() {
 }
 
 function fitPanel() {
-  notch.style.setProperty('--pill-w', pill.offsetWidth + 'px');
+  // the panel grows from (and shrinks back to) the size the pill has in its next state
+  const w = isTop() && !peek && !isOpen ? 112 : isTop() ? parseFloat(notch.style.getPropertyValue('--peek-w')) || 196 : pill.offsetWidth;
+  notch.style.setProperty('--pill-w', w + 'px');
   // Never taller than the window: only the session list scrolls; the rest stays in place.
   const room = innerHeight - ((notch.dataset.mode || 'top') === 'top' ? 4 : 12);
   const scroller = $('#session-list');
@@ -273,21 +333,25 @@ function fitPanel() {
 let sentHits = '';
 function reportHits() {
   const box = (r) => ({ x: Math.floor(r.left), y: Math.floor(r.top), w: Math.ceil(r.width) + 1, h: Math.ceil(r.height) + 1 });
-  const rects = [box(pill.getBoundingClientRect())];
+  const mid = innerWidth / 2; // the notch is centred in the window
+  // At the top the lip's area is wider than the black, so the screen edge is easy to hit; while
+  // the shape grows or shrinks, the peek's full box counts.
+  const pillRect = !isTop() ? pill.getBoundingClientRect()
+    // a pop that the pointer has not come to keeps only the lip's strip: clicks below reach the app
+    : (!peek && !morphing && !peekMorphing) || (Date.now() < popUntil && !pointerIn && !isOpen) ? { left: mid - 100, top: 0, width: 200, height: 10 }
+      : { left: mid - (parseFloat(notch.style.getPropertyValue('--peek-w')) || 196) / 2, top: 0, width: parseFloat(notch.style.getPropertyValue('--peek-w')) || 196, height: 32 };
+  const rects = [box(pillRect)];
   if (isOpen || morphing) {
     const r = panel.getBoundingClientRect();
     const w = parseFloat(getComputedStyle(notch).getPropertyValue('--open-w')) || panel.offsetWidth;
     const h = contentH();
-    const align = notch.dataset.align || 'centre';
     if ((notch.dataset.mode || 'top') !== 'top') {
       // taskbar: the panel is anchored bottom-right and grows up
       rects.push(box({ left: r.right - w, top: r.bottom - Math.max(h, r.height), width: w, height: Math.max(h, r.height) }));
     } else {
-      const left = align === 'left' ? r.left : align === 'right' ? r.right - w : r.left + r.width / 2 - w / 2;
-      rects.push(box({ left, top: 0, width: w, height: Math.max(h, r.height) }));
+      rects.push(box({ left: mid - w / 2, top: 0, width: w, height: Math.max(h, r.height) }));
     }
   }
-  if (!pod.hidden && !isOpen) rects.push(box(pod.getBoundingClientRect()));
   const key = JSON.stringify(rects);
   if (key === sentHits) return;
   sentHits = key;
@@ -295,28 +359,79 @@ function reportHits() {
   call('set_hit_rects', { rects });
 }
 
+/** The panel's open box takes clicks until its spring has settled. */
+function settle() {
+  morphing = true;
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => { morphing = false; reportHits(); }, reduced() ? 150 : MORPH + 100);
+}
+
+/** Lip to peek and back: only the peek's box counts meanwhile, never the panel's. */
+function settlePeek() {
+  peekMorphing = true;
+  clearTimeout(peekTimer);
+  peekTimer = setTimeout(() => { peekMorphing = false; reportHits(); }, reduced() ? 150 : MORPH + 100);
+}
+
+/** The lip and the peek are classes; taskbar mode has neither and keeps today's capsule. */
+function applyState() {
+  notch.classList.toggle('is-rest', isTop() && !peek && !isOpen);
+  notch.classList.toggle('is-peek', isTop() && (peek || isOpen));
+}
+
+function setPeek(on) {
+  clearTimeout(restTimer);
+  if (on === peek) return;
+  peek = on;
+  settlePeek();
+  applyState();
+  if (!on && afterPop) { const k = afterPop; afterPop = null; setTimeout(() => playLip(k), reduced() ? 0 : MORPH); }
+  fitPanel();
+  reportHits();
+}
+
+/** Back to the lip after `ms`, unless the pointer is on the notch, it is open, or a pop runs. */
+function restAfter(ms) {
+  clearTimeout(restTimer);
+  restTimer = setTimeout(() => {
+    if (pointerIn || isOpen) return;
+    const left = popUntil - Date.now();
+    if (left > 0) restAfter(left);
+    else setPeek(false);
+  }, ms);
+}
+
+/** A pop: the notch peeks by itself for `ms`, then goes back to the lip. */
+function peekUntil(ms) {
+  popStart = Date.now();
+  popUntil = popStart + ms;
+  setPeek(true);
+  restAfter(ms);
+}
+
 function setOpen(open) {
   clearTimeout(closeTimer);
   clearTimeout(hoverTimer);
   if (open) {
     stopSound(); // opening the notch is "seen": the sound stops and the moon goes
+    if (flash) flash.seen = true;
     if (moon) { moon = false; if (lastVm) renderPill(lastVm); }
+    glowNeeds = glowNoData = false;
+    afterPop = null;
   }
   if (open === isOpen) return;
   isOpen = open;
   pill.setAttribute('aria-expanded', String(open));
   clearInterval(ageTimer);
-  clearTimeout(settleTimer);
-  morphing = true;
+  settle();
+  if (!open) peek = pointerIn; // closing leaves the peek only under the pointer
+  applyState();
   fitPanel();
   notch.classList.toggle('is-open', open);
+  setGlow();
   reportHits();
-  settleTimer = setTimeout(() => {
-    morphing = false;
-    reportHits();
-  }, reduced() ? 150 : MORPH + 100);
   if (open) {
-    ageTimer = setInterval(() => { if (lastVm) { renderSessions(lastVm); renderPod(lastVm); } }, 30000);
+    ageTimer = setInterval(() => { if (lastVm) renderSessions(lastVm); }, 30000);
     if (tasksOn === null) {
       invoke('get_task_alerts').then((t) => { tasksOn = !!t.on; if (lastVm) render(lastVm); }).catch(() => {});
     }
@@ -325,16 +440,21 @@ function setOpen(open) {
   }
 }
 
-/** Hover asks to open; it only happens if the pointer rests (spec 5.2: hover intent). */
+/** Hover asks for more only if the pointer rests (hover intent): the peek at the top, the panel in the taskbar. */
 function hoverIn() {
+  pointerIn = true;
+  reportHits(); // a pop now takes its whole box
   clearTimeout(closeTimer);
-  if (isOpen) return;
+  clearTimeout(restTimer);
+  if (isOpen || (isTop() && peek)) return;
   clearTimeout(hoverTimer);
-  hoverTimer = setTimeout(() => setOpen(true), HOVER_INTENT);
+  hoverTimer = setTimeout(() => (isTop() ? setPeek(true) : setOpen(true)), HOVER_INTENT);
 }
 
 function hoverOut() {
+  pointerIn = false;
   clearTimeout(hoverTimer);
+  if (isTop()) { if (!isOpen) restAfter(REST_DELAY); return; }
   if (!pinned && isOpen) { clearTimeout(closeTimer); closeTimer = setTimeout(() => setOpen(false), CLOSE_DELAY); }
 }
 
@@ -342,15 +462,17 @@ function hoverOut() {
 const fitObserver = new ResizeObserver(() => { fitPanel(); reportHits(); });
 [$('#panel-inner'), usageView].forEach((e) => fitObserver.observe(e));
 new ResizeObserver(() => { fitPanel(); reportHits(); }).observe(pill);
-new ResizeObserver(reportHits).observe(pod);
 window.addEventListener('resize', reportHits);
 
-pill.addEventListener('click', () => { pinned = !pinned; setOpen(pinned); });
+pill.addEventListener('click', () => {
+  if (Date.now() - popStart < POP_GUARD) return; // a click aimed at the app below, not at a notch that just appeared
+  pinned = !pinned;
+  setOpen(pinned);
+});
 // Hover opens the panel over the pill, so a click inside it is the "opened by click" pin.
 panel.addEventListener('pointerdown', () => { pinned = true; });
 notch.addEventListener('mouseenter', hoverIn);
 notch.addEventListener('mouseleave', hoverOut);
-pod.addEventListener('click', () => { pinned = true; setOpen(true); });
 // Clicking another window unpins, but not while a select's own popup takes the focus.
 window.addEventListener('blur', () => {
   if (pinned) { pinned = false; setOpen(false); }
@@ -359,6 +481,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   pinned = false;
   setOpen(false);
+  if (isTop()) restAfter(REST_DELAY);
   pill.focus();
   call('focus_previous');
 });
@@ -396,14 +519,15 @@ updateBtn.addEventListener('click', async () => {
 checkUpdate();
 setInterval(checkUpdate, 6 * 60 * 60 * 1000);
 
-// ---------- settings: the window has them; the notch only follows the position ----------
+// ---------- settings: the window has them; the notch follows the sound and animation choices ----------
 
 async function followSettings() {
   const s = await call('get_settings');
   if (!s) return; // not loaded yet, or the call failed; keep what is shown
   soundSettings = s;
+  animateOn = s.animate !== false;
+  if (lastVm) renderLip(lastVm); // the switch may have turned Split on or off
   tasksOn = null; // the window may have switched Task alerts; read it again when the panel opens
-  notch.dataset.align = s.position; // the window sits at that edge; the shape follows
   reportHits();
 }
 
@@ -465,6 +589,39 @@ function soundFor(vm) {
   seenAttention = a;
 }
 
+// ---------- pops and the glow (tiny notch spec 2 and 6) ----------
+
+/** Restart the glow's blink: three times when it starts, then once every 30 s while it waits. */
+function blink(n) {
+  if (reduced()) return;
+  glow.style.setProperty('--blinks', n);
+  glow.classList.remove('is-blink');
+  void glow.offsetWidth; // restart the animation
+  glow.classList.add('is-blink');
+}
+glow.addEventListener('animationend', () => glow.classList.remove('is-blink'));
+setInterval(() => { if (glowWas && animateOn) blink(1); }, 30000);
+
+function setGlow() {
+  const on = isTop() && !isOpen && (glowNeeds || glowNoData || moon || !!(flash && flash.prayer && !flash.seen));
+  notch.classList.toggle('is-glow', on);
+  if (on && !glowWas) blink(3);
+  glowWas = on;
+}
+
+/** After a new view: pop the notch for what changed, and keep the glow for what waits. */
+function popFor(prev, vm) {
+  if (!vm.attention) glowNeeds = false; // answered in the terminal: nothing waits any more
+  if (!lineOf(vm).hidden) glowNoData = false;
+  const ev = eventOf(prev, vm);
+  if (!isOpen && ev === 'needs') glowNeeds = true;
+  if (!isOpen && ev === 'nodata') glowNoData = true;
+  if (isTop() && !isOpen && (ev === 'needs' || ev === 'finished')) afterPop = ev;
+  if (isTop() && !isOpen && (ev || vm.banner)) peekUntil(vm.banner ? vm.banner.seconds * 1000 : FLASH_MS);
+  setGlow();
+  return ev;
+}
+
 // ---------- start ----------
 
 /** A prayer banner or a session notice to show in the closed notch for a while. */
@@ -473,11 +630,12 @@ function takeFlash(vm) {
   const next = b ? { text: b.text, short: b.short, icon: 'i-moon', prayer: true, ms: b.seconds * 1000 }
     : vm.flash ? { text: vm.flash, icon: 'i-bell', ms: FLASH_MS } : null;
   if (!next) return;
+  next.seen = isOpen; // a banner that arrives while the panel is open is seen already
   flash = next;
   if (next.prayer) moon = false; // the new banner shows in full first
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => {
-    if (next.prayer && !isOpen) moon = true; // like the bell: it stays until the notch is opened
+    if (next.prayer && !isOpen && !next.seen) moon = true; // like the bell: it stays until the notch is opened
     flash = null;
     if (lastVm) render(lastVm);
   }, next.ms);
@@ -488,9 +646,11 @@ function takeFlash(vm) {
   await Promise.all([500, 600, 700].map((w) => document.fonts.load(`${w} 14px "Manrope"`))).catch(() => {});
   // Listen before the first fetch, so a refresh that finishes meanwhile is neither missed nor its announcement lost.
   await listen('usage-updated', (e) => {
+    const prev = lastVm;
     takeFlash(e.payload); // the same text arrives in `announce`, so it is spoken once
     soundFor(e.payload);
     render(e.payload);
+    popFor(prev, e.payload);
     if (e.payload.announce) announce(e.payload.announce);
   });
   // Rust tells us when the pointer leaves the shape (input is then ignored, so no mouseleave).
@@ -505,5 +665,6 @@ function takeFlash(vm) {
     takeFlash(vm); // a prayer banner that fired before we listened
     soundFor(vm);
     render(vm);
+    popFor(null, vm);
   }
 })();
