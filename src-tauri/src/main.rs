@@ -425,7 +425,7 @@ pub fn show_settings(app: &AppHandle) -> Result<(), String> {
         return w.set_focus().map_err(|e| e.to_string());
     }
     tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("settings.html".into()))
-        .title("Claude Notch settings")
+        .title("Notch settings")
         .inner_size(640.0, 460.0)
         .min_inner_size(560.0, 400.0)
         .center()
@@ -450,7 +450,7 @@ fn find_update(app: &AppHandle) -> Result<Option<String>, String> {
         let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
         if told.as_ref() != Some(v) {
             *told = Some(v.clone());
-            toast(app, format!("Claude Notch {v} is ready"), "Open the notch and click Update to install it.".into());
+            toast(app, format!("Notch {v} is ready"), "Open the notch and click Update to install it.".into());
         }
     }
     Ok(found)
@@ -918,7 +918,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building Claude Notch")
+        .expect("error while building Notch")
         .run(|app, event| {
             // The hooks only write while this folder exists, so after Quit nothing of Claude's
             // (prompts, tool output) is left on disk. Start creates it again.

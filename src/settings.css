@@ -1,4 +1,4 @@
-/* Claude Notch settings window: the notch's black and cream, groups on the left, the chosen
+/* Notch settings window: the notch's black and cream, groups on the left, the chosen
    group's settings on the right. Blue marks focus and switched-on controls only. */
 
 :root { --out: cubic-bezier(.2, .9, .1, 1); }

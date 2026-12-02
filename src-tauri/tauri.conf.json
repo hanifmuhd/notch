@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Claude Notch",
+  "productName": "Notch",
   "version": "1.6.2",
   "identifier": "com.hanifmuhd.claudenotch",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "notch",
-        "title": "Claude Notch",
+        "title": "Notch",
         "width": 860,
         "height": 560,
         "decorations": false,

@@ -24,7 +24,7 @@ def sidebar():
     font = ImageFont.truetype(FONT, 17)
     font.set_variation_by_name("SemiBold")
     d = ImageDraw.Draw(img)
-    d.text((82, 214), "Claude Notch", font=font, fill=TEXT, anchor="mm")
+    d.text((82, 214), "Notch", font=font, fill=TEXT, anchor="mm")
     return img
 
 

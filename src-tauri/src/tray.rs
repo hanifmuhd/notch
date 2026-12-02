@@ -24,7 +24,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &autostart, &settings, &refresh, &PredefinedMenuItem::separator(app)?, &quit])?;
 
-    let mut builder = TrayIconBuilder::new().tooltip("Claude Notch").menu(&menu).on_menu_event({
+    let mut builder = TrayIconBuilder::new().tooltip("Notch").menu(&menu).on_menu_event({
         let autostart = autostart.clone();
         move |app, event| match event.id().as_ref() {
             "toggle" => toggle_notch(app),

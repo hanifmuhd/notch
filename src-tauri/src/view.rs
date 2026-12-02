@@ -106,7 +106,7 @@ pub fn toast_text(e: &AlertEvent, now: DateTime<Local>) -> (String, String) {
 /// Tray tooltip: the two numbers, or the app name when there is nothing to show.
 pub fn tray_tooltip(vm: &ViewModel) -> String {
     match vm.pill {
-        PillState::NoClaude | PillState::NoData | PillState::LoggedOut => "Claude Notch".into(),
+        PillState::NoClaude | PillState::NoData | PillState::LoggedOut => "Notch".into(),
         _ => format!("Session {}, week {}", vm.session.value_text, vm.week.value_text),
     }
 }
@@ -478,7 +478,7 @@ mod tests {
         assert_eq!(vm.pill, PillState::LoggedOut);
         assert_eq!(vm.updated_text, "Log in to Claude Code: run claude, then /login");
         assert_eq!(serde_json::to_string(&vm.pill).unwrap(), "\"logged_out\"");
-        assert_eq!(tray_tooltip(&vm), "Claude Notch");
+        assert_eq!(tray_tooltip(&vm), "Notch");
         // Not installed still wins.
         let vm = build(None, true, Some(&Source::NotFound), &Settings::default(), true, now);
         assert_eq!(vm.pill, PillState::NoClaude);
@@ -564,8 +564,8 @@ mod tests {
         let r = reading(42.0, 68.0, now);
         let build_with = |r: Option<&UsageReading>, src: Source| build(r, true, Some(&src), &Settings::default(), false, now);
         assert_eq!(tray_tooltip(&build_with(Some(&r), Source::Local)), "Session 42%, week 68%");
-        assert_eq!(tray_tooltip(&build_with(None, Source::Local)), "Claude Notch");
-        assert_eq!(tray_tooltip(&build_with(None, Source::NotFound)), "Claude Notch");
+        assert_eq!(tray_tooltip(&build_with(None, Source::Local)), "Notch");
+        assert_eq!(tray_tooltip(&build_with(None, Source::NotFound)), "Notch");
     }
 
     #[test]

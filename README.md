@@ -1,6 +1,6 @@
-# Claude Notch
+# Notch
 
-Claude Notch is a small black notch joined to the top edge of your Windows screen (or a capsule in your taskbar). A double ring shows how much of your Claude 5-hour session limit (outside) and weekly limit (inside) you have used, next to the session % and the time until the session resets. At the top of the screen it rests as a small lip so you can see your app behind it; point at it to see the numbers, click it for more. It warns you before you run out, shows when a Claude Code session needs you, and hides itself while a full-screen app is on the same screen.
+Notch is a small black notch joined to the top edge of your Windows screen (or a capsule in your taskbar). A double ring shows how much of your Claude 5-hour session limit (outside) and weekly limit (inside) you have used, next to the session % and the time until the session resets. At the top of the screen it rests as a small lip so you can see your app behind it; point at it to see the numbers, click it for more. It warns you before you run out, shows when a Claude Code session needs you, and hides itself while a full-screen app is on the same screen.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ irm https://raw.githubusercontent.com/hanifmuhd/notch/main/install.ps1 | iex
 
 It downloads the newest installer, installs it quietly and starts the notch.
 
-**With the installer.** Download `ClaudeNotch-setup.exe` from the [latest release](https://github.com/hanifmuhd/notch/releases/latest) and run it. Windows SmartScreen may warn that the app is unrecognised, because the installer is not signed. Choose **More info**, then **Run anyway**. The notch appears at the top of your screen when the install ends.
+**With the installer.** Download `Notch-setup.exe` from the [latest release](https://github.com/hanifmuhd/notch/releases/latest) and run it. Windows SmartScreen may warn that the app is unrecognised, because the installer is not signed. Choose **More info**, then **Run anyway**. The notch appears at the top of your screen when the install ends.
 
 ## Using it
 
@@ -30,7 +30,7 @@ It downloads the newest installer, installs it quietly and starts the notch.
 - Click the lip or the notch, or press Enter, to open the panel; it grows out of the notch. Esc closes it. In the taskbar, resting the pointer on the capsule opens the panel as before.
 - The panel shows the rings large, one line per limit with its reset time, and "Runs out around" when you are using Claude faster than the clock.
 - The gear opens the settings window (also in the tray menu). The refresh button updates now; it also updates by itself every 5 minutes.
-- When a newer version is out, Windows shows one notification ("Claude Notch 1.4.1 is ready"), and the panel shows **Update to 1.4.1** (or whichever version) at the top. Click it and the notch downloads the new version, installs it and starts again by itself, with your settings kept.
+- When a newer version is out, Windows shows one notification ("Notch 1.4.1 is ready"), and the panel shows **Update to 1.4.1** (or whichever version) at the top. Click it and the notch downloads the new version, installs it and starts again by itself, with your settings kept.
 - Old numbers turn grey and show "As of" with the time. This happens when WSL is stopped, you are offline, or Claude returns an error.
 - If Claude Code is logged out, the notch says "Log in to Claude Code" and hides the old numbers until you run `claude`, then `/login`.
 - With **Task alerts** on, the notch tells you when a Claude Code session needs your permission or answer, and when a reply that took a minute or more finishes. The notch shows the line for a few seconds, then a bell with a count; the panel lists the sessions. Each also gives a Windows notification. Closing the panel clears the finished ones.
@@ -99,12 +99,15 @@ powershell.exe -NoProfile -Command '$env:Path = [Environment]::GetEnvironmentVar
 
 The installer lands in `C:\Users\hanif\code\notch-target\release\bundle\nsis\`. Use `cargo test` instead of `cargo tauri build` to run the tests. Always run cargo through PowerShell, not from Linux.
 
-To release, raise `version` in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, build, then attach the installer under the fixed name `ClaudeNotch-setup.exe`, which the install command and the download link expect:
+To release, raise `version` in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, build, then attach the installer under two fixed names: `Notch-setup.exe`, which the install command, the download link and the Update button expect, and `ClaudeNotch-setup.exe`, which copies from before the rename (1.6.x and older) download when they update:
 
 ```
-cp "/mnt/c/Users/hanif/code/notch-target/release/bundle/nsis/Claude Notch_1.6.2_x64-setup.exe" /tmp/ClaudeNotch-setup.exe
-gh release create v1.6.2 /tmp/ClaudeNotch-setup.exe --title "Claude Notch 1.6.2" --notes "What changed"
+cp "/mnt/c/Users/hanif/code/notch-target/release/bundle/nsis/Notch_1.7.0_x64-setup.exe" /tmp/Notch-setup.exe
+cp /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe
+gh release create v1.7.0 /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe --title "Notch 1.7.0" --notes "What changed"
 ```
+
+The app was called Claude Notch until 1.7.0. Its installer removes an old "Claude Notch" copy first and keeps the settings, which live under the unchanged app ID `com.hanifmuhd.claudenotch`.
 
 ## Acceptance checklist
 

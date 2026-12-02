@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::Duration;
 
 const LATEST: &str = "https://api.github.com/repos/hanifmuhd/notch/releases/latest";
-const SETUP: &str = "https://github.com/hanifmuhd/notch/releases/latest/download/ClaudeNotch-setup.exe";
+const SETUP: &str = "https://github.com/hanifmuhd/notch/releases/latest/download/Notch-setup.exe"; // 1.6.x and older fetch ClaudeNotch-setup.exe: attach both
 
 /// The latest release's version ("1.3.1" from tag "v1.3.1") when it is newer than `current`.
 pub fn newer(body: &str, current: &str) -> Option<String> {
@@ -26,7 +26,7 @@ pub fn check(runner: &dyn Runner) -> Result<Option<String>, String> {
 /// Downloads the newest installer into `dir` and runs it in update mode: it closes the notch,
 /// installs over it and starts it again (/R), keeping settings and the events folder (/UPDATE).
 pub fn install(runner: &dyn Runner, dir: &Path) -> Result<(), String> {
-    let setup = dir.join("ClaudeNotch-setup.exe");
+    let setup = dir.join("Notch-setup.exe");
     let out = setup.to_string_lossy();
     runner
         .run(crate::source::CURL, &["-s", "-f", "-L", "-m", "300", "-A", "ClaudeNotch", "-o", &out, SETUP], Duration::from_secs(310))
