@@ -82,6 +82,11 @@ pub fn control(action: &str) -> Result<(), String> {
     win::control(action)
 }
 
+/// The player's position for `ms` into the song: the page counts from the timeline's start.
+pub fn seek_ticks(ms: u64, start_ticks: i64) -> i64 {
+    start_ticks + ms as i64 * 10_000
+}
+
 /// Moves the current player to `ms` from the song's start.
 pub fn seek(ms: u64) -> Result<(), String> {
     win::seek(ms)
@@ -243,7 +248,8 @@ mod win {
 
     pub fn seek(ms: u64) -> Result<(), String> {
         let s = session().map_err(|e| e.to_string())?;
-        match s.TryChangePlaybackPositionAsync(ms as i64 * 10_000).and_then(|o| o.join()) {
+        let start = s.GetTimelineProperties().and_then(|t| t.StartTime()).map(|d| d.Duration).unwrap_or(0);
+        match s.TryChangePlaybackPositionAsync(seek_ticks(ms, start)).and_then(|o| o.join()) {
             Ok(true) => Ok(()),
             Ok(false) => Err("the player refused".into()),
             Err(e) => Err(e.to_string()),
@@ -295,6 +301,12 @@ mod tests {
         assert_eq!(art_url(&[0xFF, 0xD8, 0xFF]).unwrap(), "data:image/jpeg;base64,/9j/");
         // padding: 4 bytes -> 8 chars with ==
         assert_eq!(art_url(&[0xFF, 0xD8, 0xFF, 0xE0]).unwrap(), "data:image/jpeg;base64,/9j/4A==");
+    }
+
+    #[test]
+    fn seek_counts_from_the_timeline_start() {
+        assert_eq!(seek_ticks(60_000, 0), 600_000_000);
+        assert_eq!(seek_ticks(60_000, 50_000_000), 650_000_000);
     }
 
     #[test]

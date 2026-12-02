@@ -432,7 +432,12 @@ function renderPc(v) {
   renderMedia(v.media);
 }
 
-const pcTick = () => invoke('pc_stats').then(renderPc).catch(() => {});
+let pcBusy = false; // one ask at a time: a player that hangs must not pile asks up
+const pcTick = () => {
+  if (pcBusy) return;
+  pcBusy = true;
+  invoke('pc_stats').then(renderPc).catch(() => {}).finally(() => { pcBusy = false; });
+};
 
 /** Asks Windows every 2 s while the PC page is open, and not at all otherwise. */
 function syncPc() {
@@ -445,6 +450,7 @@ function syncPc() {
     pcTimer = null;
     clearInterval(mediaTimer);
     mediaTimer = null;
+    seeking = false; // a drag cut short by the page closing
   }
 }
 
@@ -454,7 +460,9 @@ const seek = $('#pc-media-seek');
 let media = null; // the last answer, with the time it came
 let mediaTimer = null; // moves the bar once a second between answers while playing
 let seeking = false; // the bar is being dragged: answers do not move it
+let holdUntil = 0; // after a jump, players report the old spot for a moment
 let artId = 0;
+const SEEK_KEY_MS = 5000;
 
 /** m:ss, or h:mm:ss from an hour. */
 function clock(ms) {
@@ -472,6 +480,12 @@ function showPos(ms) {
 }
 
 function renderMedia(m) {
+  if (!m) seeking = false; // a drag cut short by the song going away
+  // Right after a jump, an answer far from where the bar was dropped is the old position.
+  if (m && media && m.len_ms != null && Date.now() < holdUntil) {
+    const expected = Math.min(media.pos_ms + (media.playing ? Date.now() - media.at : 0), m.len_ms);
+    if (Math.abs(m.pos_ms - expected) > 3000) m = { ...m, pos_ms: expected };
+  }
   const sec = $('#pc-media');
   const changed = sec.hidden !== !m;
   sec.hidden = !m;
@@ -502,7 +516,7 @@ function renderMedia(m) {
       seek.disabled = !m.can_seek;
       $('#pc-media-len').textContent = clock(m.len_ms);
       if (!seeking) showPos(m.pos_ms);
-      if (m.playing) mediaTimer = setInterval(() => { if (!seeking) showPos(Math.min(media.pos_ms + Date.now() - media.at, media.len_ms)); }, 1000);
+      if (m.playing && pcTimer) mediaTimer = setInterval(() => { if (!seeking) showPos(Math.min(media.pos_ms + Date.now() - media.at, media.len_ms)); }, 1000);
     }
   }
   if (changed) { fitPanel(); reportHits(); }
@@ -511,10 +525,23 @@ function renderMedia(m) {
 for (const [id, action] of [['#pc-prev', 'prev'], ['#pc-toggle', 'toggle'], ['#pc-next', 'next']]) {
   $(id).addEventListener('click', () => invoke('media_control', { action }).finally(pcTick).catch(() => {}));
 }
-seek.addEventListener('input', () => { seeking = true; if (media) showPos(+seek.value); });
-seek.addEventListener('change', () => {
+/** Jumps the song to `ms`; the bar stays where it was dropped while the player catches up. */
+function jumpTo(ms) {
   seeking = false;
-  invoke('media_seek', { ms: Math.round(+seek.value) }).finally(pcTick).catch(() => {});
+  if (media) media = { ...media, pos_ms: ms, at: Date.now() };
+  holdUntil = Date.now() + 2500;
+  invoke('media_seek', { ms: Math.round(ms) }).finally(pcTick).catch(() => {});
+}
+
+seek.addEventListener('input', () => { seeking = true; if (media) showPos(+seek.value); });
+seek.addEventListener('change', () => jumpTo(+seek.value));
+// ← → jump 5 s (the bar's own step is 1 s so the knob moves with the clock)
+seek.addEventListener('keydown', (e) => {
+  if (!media || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  e.preventDefault();
+  const ms = Math.max(0, Math.min(media.len_ms, +seek.value + (e.key === 'ArrowRight' ? SEEK_KEY_MS : -SEEK_KEY_MS)));
+  showPos(ms);
+  jumpTo(ms);
 });
 
 /** The mic/camera dot beside the lip and its line on the PC page (now playing design). */

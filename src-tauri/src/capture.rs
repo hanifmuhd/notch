@@ -118,23 +118,32 @@ mod win {
     }
 
     pub fn run(on_change: impl Fn(Option<CaptureView>)) {
+        use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
         let Some(root) = open(HKEY_CURRENT_USER, ROOT) else {
             eprintln!("capture: no ConsentStore key; the mic/camera dot stays off");
             return;
         };
+        let Ok(changed) = (unsafe { CreateEventW(None, false, false, None) }) else {
+            eprintln!("capture: no event; the mic/camera dot stays off");
+            return;
+        };
         let mut last: Option<Option<CaptureView>> = None;
         loop {
+            // Ask to be told before reading, so a write that lands while we read wakes us again
+            // (an app's start writes several values in a row). The thread never ends, so the
+            // request stays valid.
+            let filter = REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET;
+            let r = unsafe { RegNotifyChangeKeyValue(root, true, filter, Some(changed), true) };
+            if r.is_err() {
+                eprintln!("capture: change wait failed ({r:?}); the dot stops updating");
+                return;
+            }
             let now = view(&scan(root, "microphone"), &scan(root, "webcam"));
             if last.as_ref() != Some(&now) {
                 on_change(now.clone());
                 last = Some(now);
             }
-            // Blocks until something under ConsentStore changes (an app starts or stops using one).
-            let r = unsafe { RegNotifyChangeKeyValue(root, true, REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET, None, false) };
-            if r.is_err() {
-                eprintln!("capture: change wait failed ({r:?}); the dot stops updating");
-                return;
-            }
+            unsafe { WaitForSingleObject(changed, INFINITE) };
         }
     }
 }
