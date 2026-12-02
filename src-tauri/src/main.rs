@@ -828,7 +828,22 @@ fn track_fullscreen(app: AppHandle) {
     });
 }
 
+/// The events folder, for the crash hook below (set once the app knows where it lives).
+static EVENTS_DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
 fn main() {
+    // A crash of the main thread ends the app like Quit does: drop the events folder so Claude's
+    // hooks stop writing prompts and tool output to disk. Other threads' panics are survived, so
+    // they keep it.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if std::thread::current().name() == Some("main") {
+            if let Some(dir) = EVENTS_DIR.get() {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+        }
+        default_hook(info);
+    }));
     tauri::Builder::default()
         // Must be the first plugin. A second launch just exits; the running copy carries on.
         .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}))
@@ -870,6 +885,7 @@ fn main() {
             if let Err(e) = std::fs::create_dir_all(app.state::<AppState>().events_dir()) {
                 eprintln!("hooks: events folder: {e}");
             }
+            let _ = EVENTS_DIR.set(app.state::<AppState>().events_dir());
             tray::build(app.handle())?;
             track_events(app.handle().clone());
             track_prayer(app.handle().clone());
