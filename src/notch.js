@@ -142,7 +142,7 @@ function renderPill(vm) {
   pill.classList.toggle('is-quiet', !flash && (!hasNumbers(vm) || vm.pill === 'stale'));
   // Screen readers get the whole closed state in one label.
   pill.setAttribute('aria-label', (flash && flash.text) || (hasNumbers(vm)
-    ? `Claude usage: session ${vm.session.value_text}, ${vm.session.span_text || vm.session.countdown_text}; week ${vm.week.value_text}${sessionsSaid(vm)}${moon ? '; a prayer alert is waiting' : ''}`
+    ? `Claude usage: session ${vm.session.value_text}, ${vm.session.span_text || vm.session.countdown_text}; week ${vm.week.value_text}${sessionsSaid(vm)}${moon ? '; a prayer alert is waiting' : ''}${vm.capture ? '; ' + vm.capture.text : ''}`
     : left.textContent + sessionsSaid(vm)));
 }
 
@@ -517,6 +517,18 @@ seek.addEventListener('change', () => {
   invoke('media_seek', { ms: Math.round(+seek.value) }).finally(pcTick).catch(() => {});
 });
 
+/** The mic/camera dot beside the lip and its line on the PC page (now playing design). */
+function renderCapture(vm) {
+  const c = vm.capture;
+  const cap = $('#cap');
+  cap.hidden = !c || !isTop();
+  cap.classList.toggle('has-mic', !!c && c.mic);
+  cap.classList.toggle('has-cam', !!c && c.cam);
+  $('#pc-cap').hidden = !c;
+  $('#pc-cap-text').textContent = c ? c.text : '';
+  $('#pc-cap-dot').classList.toggle('is-cam', !!c && !c.mic);
+}
+
 function renderWeather(vm) {
   const w = vm.weather;
   const note = vm.weather_note;
@@ -574,6 +586,7 @@ function render(vm) {
   renderHistory(vm);
   renderProjects(vm);
   renderWeather(vm);
+  renderCapture(vm);
   renderPrayer(vm);
   renderSessions(vm);
   renderPages(vm);

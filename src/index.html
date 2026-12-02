@@ -28,6 +28,7 @@
 <div class="notch is-rest" id="notch" data-mode="top">
   <span class="glow" id="glow" aria-hidden="true"></span>
   <span class="halo" id="halo" aria-hidden="true"></span>
+  <span class="cap" id="cap" aria-hidden="true" hidden><i class="cap__mic"></i><i class="cap__cam"></i></span>
   <button class="pill" type="button" aria-expanded="false" aria-controls="panel" id="pill">
     <span class="ear ear--left"><span class="ear__muted">Claude usage</span></span><span class="ear ear--right"></span>
     <span class="lip" id="lip" aria-hidden="true" hidden><i class="lip__fill" id="lip-fill"></i><i class="lip__run"></i></span>
@@ -117,6 +118,9 @@
           <p class="pc__wx" id="pc-wx-now"><b id="pc-wx-temp"></b><span id="pc-wx-text"></span></p>
           <p class="pc__row" id="pc-wx-day"><span id="pc-wx-range"></span><span id="pc-wx-rain"></span></p>
           <p class="pc__note" id="pc-wx-note" hidden></p>
+        </section>
+        <section class="pc__sec" id="pc-cap" aria-label="Microphone and camera" hidden>
+          <p class="pc__cap"><i id="pc-cap-dot" aria-hidden="true"></i><span id="pc-cap-text"></span></p>
         </section>
       </div>
       <div class="panel__foot"><span id="updated"></span>

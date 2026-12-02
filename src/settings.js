@@ -71,6 +71,7 @@ function renderSettings(screens) {
   $('#s-task-finished').checked = settings.task_finished;
   $('#s-weather').checked = settings.weather_on;
   $('#s-low-battery').checked = settings.low_battery;
+  $('#s-capture-dot').checked = settings.capture_dot;
   $('#s-prayer-on').checked = settings.prayer_on;
   for (const row of document.querySelectorAll('[data-prayer-only]')) row.hidden = !settings.prayer_on;
   for (const r of document.querySelectorAll('input[name="prayer_remind"]')) r.checked = Number(r.value) === settings.prayer_remind;
@@ -123,6 +124,7 @@ $('#s-start-wsl').addEventListener('change', (e) => save({ start_wsl: e.target.c
 $('#s-task-finished').addEventListener('change', (e) => save({ task_finished: e.target.checked }));
 $('#s-weather').addEventListener('change', (e) => save({ weather_on: e.target.checked }));
 $('#s-low-battery').addEventListener('change', (e) => save({ low_battery: e.target.checked }));
+$('#s-capture-dot').addEventListener('change', (e) => save({ capture_dot: e.target.checked }));
 $('#s-prayer-on').addEventListener('change', (e) => save({ prayer_on: e.target.checked }));
 zoneSel.addEventListener('change', () => save({ prayer_zone: zoneSel.value }));
 for (const r of document.querySelectorAll('input[name="prayer_remind"]')) r.addEventListener('change', () => save({ prayer_remind: Number(r.value) }));
