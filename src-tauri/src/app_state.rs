@@ -26,6 +26,12 @@ struct Inner {
     back: crate::alerts::Back,
     /// Recent foreground changes (time, window), to find the window in front when a prompt was sent.
     fg_log: Vec<(DateTime<Utc>, isize)>,
+    /// This session's tokens per project from Claude Code's logs (session by project design).
+    tally: crate::tokens::Tally,
+    /// The shares last shown, kept while a scan runs so the block does not flicker away.
+    shown: Vec<crate::tokens::Share>,
+    /// The WSL distro's Claude `projects` folder, once found, with the distro it belongs to.
+    wsl_projects: Option<(String, PathBuf)>,
     /// The window in front when each session's prompt was sent (jump spec): where it was typed.
     windows: std::collections::HashMap<String, isize>,
     /// Whether a noted window still exists (Win32 IsWindow; replaceable in tests).
@@ -69,6 +75,9 @@ impl AppState {
             history_path,
             back: Vec::new(),
             fg_log: Vec::new(),
+            tally: crate::tokens::Tally::default(),
+            shown: Vec::new(),
+            wsl_projects: None,
             windows: std::collections::HashMap::new(),
             alive: window_alive,
             settings,
@@ -131,6 +140,9 @@ impl AppState {
         vm.attention = s.sessions.attention();
         vm.needs = s.sessions.needs();
         vm.pod = s.sessions.pod();
+        if s.reading.as_ref().is_some_and(|r| r.session.resets_at.is_some()) {
+            vm.projects = (!s.shown.is_empty()).then(|| s.shown.clone());
+        }
         if !s.logged_out {
             vm.history = s.reading.as_ref().and_then(|r| crate::history::view(&s.history, &r.week, now));
         }
@@ -254,6 +266,49 @@ impl AppState {
     /// The panel was opened and closed again.
     pub fn sessions_seen(&self) {
         self.lock().sessions.seen()
+    }
+
+    /// Reads the new lines of Claude Code's logs into this session's tally: Windows' always, the
+    /// WSL distro's when the source is WSL and it is running (or may be started).
+    pub fn scan_projects(&self, runner: &dyn Runner) {
+        let (settings, source) = self.snapshot();
+        let mut dirs = Vec::new();
+        if let Some(home) = std::env::var_os("USERPROFILE") {
+            dirs.push(PathBuf::from(home).join(".claude").join("projects"));
+        }
+        if let Some(Source::Wsl { distro }) = &source {
+            if settings.start_wsl || crate::source::wsl_running(runner, distro) {
+                // Only this distro's folder: reading another's over \\wsl.localhost would start it.
+                let known = self.lock().wsl_projects.clone().filter(|(d, _)| d == distro).map(|(_, p)| p);
+                let found = known.or_else(|| {
+                    let target = crate::hooks::Target::Wsl { distro: distro.clone() };
+                    let dir = crate::hooks::settings_path(&target, runner).ok()?.parent()?.join("projects");
+                    self.lock().wsl_projects = Some((distro.clone(), dir.clone()));
+                    Some(dir)
+                });
+                dirs.extend(found);
+            }
+        }
+        self.scan_projects_in(&dirs);
+    }
+
+    /// The scan itself, over given `projects` folders; the lock is not held while files are read.
+    pub fn scan_projects_in(&self, dirs: &[PathBuf]) {
+        let reset = self.lock().reading.as_ref().and_then(|r| r.session.resets_at);
+        let Some(reset) = reset else {
+            let mut s = self.lock();
+            s.tally = crate::tokens::Tally::default(); // idle: nothing to show
+            s.shown.clear();
+            return;
+        };
+        let mut tally = std::mem::take(&mut self.lock().tally);
+        tally.window(reset - chrono::Duration::hours(5));
+        for d in dirs {
+            tally.scan_dir(d);
+        }
+        let mut s = self.lock();
+        s.shown = tally.shares();
+        s.tally = tally;
     }
 
     /// The window noted for a session, if any.
@@ -464,6 +519,33 @@ mod tests {
         s.apply_events(vec![prompt("a")], Utc::now());
         s.apply_events(vec![(HookEvent { session_id: "a".into(), project: "own".into(), kind: Kind::End }, Utc::now(), false)], Utc::now());
         assert_eq!(s.session_window("a"), None);
+    }
+
+    #[test]
+    fn session_by_project_comes_from_the_logs() {
+        let s = state();
+        let r = reading(40.0); // session resets in 2 h, so it began 3 h ago
+        let at = (Utc::now() - Duration::minutes(30)).to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        let logs = s.1.join("projects");
+        std::fs::create_dir_all(logs.join("-home-hanif-own")).unwrap();
+        let line = |id: &str, cwd: &str, out: u64| format!(r#"{{"cwd":"{cwd}","timestamp":"{at}","message":{{"id":"{id}","usage":{{"input_tokens":0,"output_tokens":{out}}}}}}}"#);
+        // one log per session, as Claude writes them
+        std::fs::write(logs.join("-home-hanif-own").join("a.jsonl"), format!("{}\n", line("m1", "/h/own", 300))).unwrap();
+        std::fs::write(logs.join("-home-hanif-own").join("b.jsonl"), format!("{}\n", line("m2", "/h/sufiahub", 100))).unwrap();
+        s.finish_refresh(Fetched::Reading(r));
+        s.scan_projects_in(&[logs]);
+        let p = s.view(Local::now(), None).projects.expect("shares");
+        assert_eq!(p.iter().map(|x| (x.name.as_str(), x.pct)).collect::<Vec<_>>(), [("own", 75), ("sufiahub", 25)]);
+    }
+
+    #[test]
+    fn idle_session_has_no_projects() {
+        let s = state();
+        let mut r = reading(0.0);
+        r.session.resets_at = None;
+        s.finish_refresh(Fetched::Reading(r));
+        s.scan_projects_in(&[]);
+        assert!(s.view(Local::now(), None).projects.is_none());
     }
 
     #[test]

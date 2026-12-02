@@ -16,6 +16,7 @@ mod settings;
 mod sounds;
 mod source;
 mod taskbar;
+mod tokens;
 mod tray;
 mod update;
 mod usage;
@@ -176,6 +177,10 @@ fn refresh(app: &AppHandle) {
         let events = state.finish_refresh(result);
         emit(app, announce(&events));
         on_alert(app, events);
+        // This session by project, from Claude's own logs: after the numbers and alerts are out,
+        // since the first read of a session's logs can take seconds over WSL.
+        state.scan_projects(&SystemRunner);
+        emit(app, None);
         if !state.take_refresh_again() || !state.try_start_refresh() {
             break;
         }

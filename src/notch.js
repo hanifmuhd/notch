@@ -264,12 +264,14 @@ function historyChart(h) {
   svg.append(svgEl('line', { x1: 0, y1: HIST.base + 0.5, x2: HIST.w, y2: HIST.base + 0.5, class: 'hist__base' }));
   const paceY = Math.round(y(EVEN_PACE)) + 0.5;
   svg.append(svgEl('line', { x1: 0, y1: paceY, x2: HIST.w, y2: paceY, class: 'hist__pace' }));
+  // Days before the history's first reading were never recorded: blank, not "no data".
+  const firstSeen = h.bars.findIndex((b) => b.pct != null);
   h.bars.forEach((b, i) => {
     const mid = col * (i + 0.5);
     const x = mid - barW / 2;
     if (b.kind === 'future') {
       svg.append(svgEl('rect', { x: x + 0.5, y: HIST.base - 18.5, width: barW - 1, height: 18, rx: 4, class: 'hist__future' }));
-    } else if (b.kind === 'missing') {
+    } else if (b.kind === 'missing' && i > firstSeen) {
       // no reading that day: say so in its own column; the next bar holds its use
       const o = svgEl('text', { x: mid, y: HIST.base - 6, 'text-anchor': 'middle', class: 'hist__axis is-off' });
       o.textContent = 'no data';
@@ -294,7 +296,7 @@ function historyChart(h) {
     const hit = svgEl('rect', { x: col * i, y: 0, width: col, height: HIST.base, class: 'hist__hit' });
     const tip = svgEl('title', {});
     tip.textContent = b.kind === 'future' ? `${b.name}: still to come`
-      : b.pct == null ? `${b.name}: no reading that day`
+      : b.pct == null ? `${b.name}: ${i < firstSeen ? 'before the notch kept history' : 'no reading that day'}`
       : `${b.kind === 'today' ? 'Today' : b.name}: ${pctText(b.pct)} of the week${b.kind === 'today' ? ' so far' : ''}${b.with_off ? ' (includes days with no reading)' : ''}`;
     hit.append(tip);
     svg.append(hit);
@@ -304,6 +306,23 @@ function historyChart(h) {
   pace.textContent = 'even pace 14%/day';
   svg.append(pace);
   return svg;
+}
+
+/** This session's share of tokens by project (session by project design): up to four plus Others. */
+function renderProjects(vm) {
+  const rows = hasNumbers(vm) ? vm.projects : null;
+  $('#byproj').hidden = !rows;
+  if (!rows) return;
+  $('#byproj-list').replaceChildren(...rows.map((p) => {
+    const li = el('li', 'byproj__row' + (p.name === 'Others' ? ' is-others' : ''));
+    const bar = el('span', 'byproj__bar');
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = el('i');
+    fill.style.width = p.pct + '%';
+    bar.append(fill);
+    li.append(el('span', 'byproj__name', p.name), bar, el('span', 'byproj__pct', `${p.pct}%`));
+    return li;
+  }));
 }
 
 function renderLine(key, lv) {
@@ -428,6 +447,7 @@ function render(vm) {
   $('#runs').hidden = !show || !vm.session.runs_out_text;
   $('#notice').hidden = vm.pill !== 'no_claude';
   renderHistory(vm);
+  renderProjects(vm);
   renderPrayer(vm);
   renderSessions(vm);
   renderPages(vm);
