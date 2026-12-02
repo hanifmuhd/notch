@@ -111,9 +111,9 @@ The installer lands in `C:\Users\hanif\code\notch-target\release\bundle\nsis\`. 
 To release, raise `version` in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, build, then attach the installer under two fixed names: `Notch-setup.exe`, which the install command, the download link and the Update button expect, and `ClaudeNotch-setup.exe`, which copies from before the rename (1.6.x and older) download when they update:
 
 ```
-cp "/mnt/c/Users/hanif/code/notch-target/release/bundle/nsis/Notch_1.10.1_x64-setup.exe" /tmp/Notch-setup.exe
+cp "/mnt/c/Users/hanif/code/notch-target/release/bundle/nsis/Notch_1.10.2_x64-setup.exe" /tmp/Notch-setup.exe
 cp /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe
-gh release create v1.10.1 /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe --title "Notch 1.10.1" --notes "What changed"
+gh release create v1.10.2 /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe --title "Notch 1.10.2" --notes "What changed"
 ```
 
 The app was called Claude Notch until 1.7.0. Its installer removes an old "Claude Notch" copy first and keeps the settings, which live under the unchanged app ID `com.hanifmuhd.claudenotch`.
