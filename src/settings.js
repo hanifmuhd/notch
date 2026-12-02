@@ -157,7 +157,15 @@ async function play(kind) {
   previewUrl = null;
   const choice = kind === 'bell' ? 'bell' : settings[SOUND_KEY[kind]];
   let src = `sounds/${settings.bell}.ogg`;
-  if (choice === 'file' && files[kind]) src = previewUrl = URL.createObjectURL(new Blob([await invoke('read_sound', { kind })]));
+  if (choice === 'file' && files[kind]) {
+    try {
+      src = previewUrl = URL.createObjectURL(new Blob([await invoke('read_sound', { kind })]));
+    } catch (e) {
+      soundError(kind, 'Your file could not be read. Choose it again.');
+      console.error(e);
+      return;
+    }
+  }
   preview = new Audio(src);
   preview.play().catch((e) => { if (kind !== 'bell') soundError(kind, 'This file cannot be played. Choose another one.'); console.error(e); });
 }
