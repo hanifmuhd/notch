@@ -71,3 +71,4 @@ Anti-goals
 - The peek goes back to the lip as soon as the pointer leaves (was 2 s).
 - Split runs every 1.2 s while Claude works, a pause of about 0.3 s (was one 900 ms run every 3 s). Owner chose this over no pause: CPU while working, debug build, was ~2% at 3 s, ~6% at 1.2 s, ~11% with no pause.
 - Then (owner): each Split run lasts 1.4 s (was 0.9 s, too fast) and a new one starts every 1.5 s.
+- Then (owner): at rest only the lip's own box (112 × 8 px) takes the pointer; the wider 200 × 10 strip caught clicks meant for browser tabs beside it.

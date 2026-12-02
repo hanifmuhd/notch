@@ -350,15 +350,20 @@ function fitPanel() {
 // While the shape is open or morphing, its full open box counts, so the spring never runs
 // past the area that takes clicks.
 let sentHits = '';
+// The lip's own box takes the pointer at rest, nothing wider: a strip wider than the black caught
+// clicks aimed at browser tabs beside it (owner). The screen edge still makes it easy to reach.
+const lipSize = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+const lipW = lipSize('--lip-w') || 112;
+const lipH = lipSize('--lip-h') || 8;
+
 function reportHits() {
   const box = (r) => ({ x: Math.floor(r.left), y: Math.floor(r.top), w: Math.ceil(r.width) + 1, h: Math.ceil(r.height) + 1 });
   const mid = innerWidth / 2; // the notch is centred in the window
-  // At the top the lip's area is wider than the black, so the screen edge is easy to hit; while
-  // the peek grows, its full box counts.
+  // At the top, at rest only the lip itself counts; while the peek grows, its full box counts.
   const pillRect = !isTop() ? pill.getBoundingClientRect()
     // a pop that the pointer has not come to keeps only the lip's strip: clicks below reach the app
     // the lip's strip also counts as soon as the peek starts shrinking: the pointer has left it
-    : (!peek && !morphing) || (Date.now() < popUntil && !pointerIn && !isOpen) ? { left: mid - 100, top: 0, width: 200, height: 10 }
+    : (!peek && !morphing) || (Date.now() < popUntil && !pointerIn && !isOpen) ? { left: mid - lipW / 2, top: 0, width: lipW, height: lipH }
       : { left: mid - (parseFloat(notch.style.getPropertyValue('--peek-w')) || 196) / 2, top: 0, width: parseFloat(notch.style.getPropertyValue('--peek-w')) || 196, height: 32 };
   const rects = [box(pillRect)];
   if (isOpen || morphing) {
