@@ -54,6 +54,8 @@ pub struct ViewModel {
     pub attention: usize,
     /// Sessions that need you (not finished ones); filled by `AppState::view`.
     pub needs: usize,
+    /// The Usage page's week bars and sentence; filled by `AppState::view`.
+    pub history: Option<crate::history::HistoryView>,
     /// The session shown in the pod beside the notch (working or needs you).
     pub pod: Option<Pod>,
     /// "top", "taskbar" or "taskbar_mini"; set by main.rs from the taskbar measurement.
@@ -305,7 +307,7 @@ pub fn build(
             }
         }
     };
-    ViewModel { pill, pill_text, session, week, updated_text, announce: None, refreshing: false, flash: None, sessions: Vec::new(), attention: 0, needs: 0, pod: None, mode: "top", prayer: None, banner: None }
+    ViewModel { pill, pill_text, session, week, updated_text, announce: None, refreshing: false, flash: None, sessions: Vec::new(), attention: 0, needs: 0, history: None, pod: None, mode: "top", prayer: None, banner: None }
 }
 
 #[cfg(test)]
