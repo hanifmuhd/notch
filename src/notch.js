@@ -610,7 +610,7 @@ function soundFor(vm) {
 
 /** Restart the glow's blink: three times when it starts, then once every 30 s while it waits. */
 function blink(n) {
-  if (reduced()) return;
+  if (reduced() || !animateOn) return; // the Animate switch keeps the glow steady, its first blinks too
   glow.style.setProperty('--blinks', n);
   glow.classList.remove('is-blink');
   void glow.offsetWidth; // restart the animation
