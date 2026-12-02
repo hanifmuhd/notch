@@ -16,6 +16,7 @@ mod settings;
 mod sounds;
 mod source;
 mod taskbar;
+mod tokens;
 mod tray;
 mod update;
 mod usage;
