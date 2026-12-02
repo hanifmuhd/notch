@@ -41,9 +41,13 @@ pub fn save(dir: &Path, kind: Kind, name: &str, bytes: &[u8]) -> Result<(), Stri
     if bytes.len() > MAX_BYTES {
         return Err("Choose a file under 10 MB.".into());
     }
-    remove(dir, kind);
     let path = dir.join("sounds").join(format!("{}.{ext}", kind.stem()));
-    crate::settings::write_bytes_atomic(&path, bytes).map_err(|e| e.to_string())
+    crate::settings::write_bytes_atomic(&path, bytes).map_err(|e| e.to_string())?;
+    // Only once the new file is safe: drop this kind's files in the other formats.
+    for e in EXTS.iter().filter(|e| **e != ext) {
+        let _ = std::fs::remove_file(dir.join("sounds").join(format!("{}.{e}", kind.stem())));
+    }
+    Ok(())
 }
 
 pub fn find(dir: &Path, kind: Kind) -> Option<PathBuf> {
@@ -91,6 +95,16 @@ mod tests {
         assert_eq!(found.file_name().unwrap(), "azan.ogg");
         assert_eq!(std::fs::read(&found).unwrap(), b"two");
         assert!(!d.join("sounds").join("azan.wav").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn failed_save_keeps_the_old_file() {
+        let d = dir("failed");
+        save(&d, Kind::Needs, "a.wav", b"old").unwrap();
+        std::fs::create_dir_all(d.join("sounds").join("needs.mp3")).unwrap(); // the new file cannot be written
+        assert!(save(&d, Kind::Needs, "b.mp3", b"new").is_err());
+        assert_eq!(std::fs::read(d.join("sounds").join("needs.wav")).unwrap(), b"old");
         let _ = std::fs::remove_dir_all(&d);
     }
 
