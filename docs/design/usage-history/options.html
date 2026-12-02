@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Usage page mockups</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+body{margin:0;background:#2b2d31;font-family:var(--font);color:var(--ink);font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.row{display:flex;gap:36px;padding:28px 36px 36px;align-items:flex-start}
+.cap{color:#e8e6e3;font-size:15px;font-weight:700;margin:0 0 10px}
+.cap small{display:block;font-weight:500;font-size:12.5px;color:#c9c6c1;margin-top:2px}
+.panel{width:340px;background:#000;border-radius:0 0 30px 30px;padding:14px 22px 12px;box-sizing:border-box}
+/* page names */
+.tabs{display:flex;gap:18px;margin:0 0 14px;font-size:12.5px;font-weight:600}
+.tabs span{color:var(--ink-faint);padding-bottom:5px}
+.tabs .on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
+.pager{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px;font-size:13px;font-weight:700}
+.pager i{font-style:normal;color:var(--ink-muted);font-size:18px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:#ffffff14}
+.pager .dots{display:flex;gap:5px;justify-content:center;margin-top:4px}
+.pager .dots b{width:5px;height:5px;border-radius:50%;background:#ffffff40}.pager .dots b.on{background:var(--ink)}
+/* today */
+.lines{display:grid;gap:6px}
+.line{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.dot{width:8px;height:8px;border-radius:50%}.dot.s{background:var(--session)}.dot.w{background:var(--week)}
+.pct{font-weight:700}.when{margin-left:auto;color:var(--ink-muted)}
+.mini{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.mini svg{flex:none}
+/* history */
+.hist{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.say{margin:0 0 10px;font-size:13px;font-weight:600}
+.say.ok b{color:var(--week)}.say.warn{color:var(--alert)}
+.foot{display:flex;justify-content:space-between;margin-top:12px;color:var(--ink-muted);font-size:12px}
+.axis{fill:#f3f1eebf;font:600 10.5px var(--font)}
+.lbl{fill:var(--ink);font:700 10.5px var(--font)}
+</style></head><body>
+<div class="row">
+
+<!-- A: page names + daily bars -->
+<div><p class="cap">A · Page names, daily bars<small>Recommended. Which days used most, and a line saying where the week ends.</small></p>
+<div class="panel">
+  <div class="tabs"><span class="on">Usage</span><span>Prayer</span><span>Sessions</span></div>
+  <div class="mini">
+    <svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="#ffffff24" stroke-width="5"/><circle cx="32" cy="32" r="28" fill="none" stroke="#f3f1ee" stroke-width="5" stroke-linecap="round" stroke-dasharray="120 176" transform="rotate(-90 32 32)"/><circle cx="32" cy="32" r="19" fill="none" stroke="#ffffff24" stroke-width="5"/><circle cx="32" cy="32" r="19" fill="none" stroke="#9fb8ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="58 119" transform="rotate(-90 32 32)"/></svg>
+    <div class="lines" style="flex:1">
+      <div class="line"><i class="dot s"></i><span>Session</span><span class="pct">68%</span><span class="when">in 2h 35m</span></div>
+      <div class="line"><i class="dot w"></i><span>Week</span><span class="pct">49%</span><span class="when">Mon 09:00</span></div>
+    </div>
+  </div>
+  <div class="hist">
+    <p class="say ok">At this pace the week ends near <b>82%</b>. You'll last.</p>
+    <svg width="296" height="118" viewBox="0 0 296 118" role="img" aria-label="Week used per day: Tue 6%, Wed 9%, Thu 18%, Fri 11%, Sat 3%, Sun 2% so far">
+      <line x1="0" y1="96" x2="296" y2="96" stroke="#ffffff24"/>
+      <line x1="0" y1="56" x2="296" y2="56" stroke="#f3f1ee66" stroke-dasharray="3 4"/>
+      <text class="axis" x="296" y="51" text-anchor="end">even pace 14%/day</text>
+      <g fill="#9fb8ff">
+        <path d="M8 96V82a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v14z"/>
+        <path d="M50 96V75a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v21z"/>
+        <path d="M92 96V48a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v48z"/>
+        <path d="M134 96V69a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v27z"/>
+        <path d="M176 96V89a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v7z"/>
+        <path d="M218 96V91a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v5z" fill-opacity=".55"/>
+      </g>
+      <rect x="260" y="78" width="28" height="18" rx="4" fill="none" stroke="#ffffff33" stroke-dasharray="3 3"/>
+      <text class="lbl" x="106" y="38" text-anchor="middle">18%</text>
+      <g class="axis" text-anchor="middle"><text x="22" y="112">Tue</text><text x="64" y="112">Wed</text><text x="106" y="112">Thu</text><text x="148" y="112">Fri</text><text x="190" y="112">Sat</text><text x="232" y="112" style="fill:var(--ink)">Today</text><text x="274" y="112">Mon</text></g>
+    </svg>
+  </div>
+  <div class="foot"><span>Updated 00:14</span><span>⚙ &nbsp; ⟳</span></div>
+</div></div>
+
+<!-- B: page names + cumulative line -->
+<div><p class="cap">B · Page names, week line<small>Where the week stands against 100%, with a dashed guess to the reset.</small></p>
+<div class="panel">
+  <div class="tabs"><span class="on">Usage</span><span>Prayer</span><span>Sessions</span></div>
+  <div class="lines" style="margin-bottom:4px">
+    <div class="line"><i class="dot s"></i><span>Session</span><span class="pct">68%</span><span class="when">in 2h 35m</span></div>
+    <div class="line"><i class="dot w"></i><span>Week</span><span class="pct">49%</span><span class="when">Mon 09:00</span></div>
+  </div>
+  <div class="hist">
+    <p class="say ok">At this pace the week ends near <b>82%</b>. You'll last.</p>
+    <svg width="296" height="130" viewBox="0 0 296 130" role="img" aria-label="Week used so far 49%, heading for about 82% at Monday 09:00">
+      <line x1="0" y1="10" x2="296" y2="10" stroke="#ff6b6b99" stroke-dasharray="2 4"/>
+      <text class="axis" x="0" y="22">100%</text>
+      <line x1="0" y1="106" x2="296" y2="106" stroke="#ffffff24"/>
+      <path d="M0 106 L42 100 L84 92 L126 75 L168 64 L210 61 L230 59 L230 106 L0 106Z" fill="#9fb8ff" fill-opacity=".14"/>
+      <path d="M0 106 L42 100 L84 92 L126 75 L168 64 L210 61 L230 59" fill="none" stroke="#9fb8ff" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M230 59 L292 27" fill="none" stroke="#9fb8ff" stroke-width="2" stroke-dasharray="4 4"/>
+      <circle cx="230" cy="59" r="4.5" fill="#9fb8ff" stroke="#000" stroke-width="2"/>
+      <text class="lbl" x="222" y="50" text-anchor="end">49% now</text>
+      <text class="lbl" x="292" y="20" text-anchor="end">~82%</text>
+      <g class="axis" text-anchor="middle"><text x="21" y="122">Tue</text><text x="63" y="122">Wed</text><text x="105" y="122">Thu</text><text x="147" y="122">Fri</text><text x="189" y="122">Sat</text><text x="230" y="122" style="fill:var(--ink)">Today</text><text x="276" y="122">Mon</text></g>
+    </svg>
+  </div>
+  <div class="foot"><span>Updated 00:14</span><span>⚙ &nbsp; ⟳</span></div>
+</div></div>
+
+<!-- C: arrows instead of names -->
+<div><p class="cap">C · Arrows, your first idea<small>Next / previous, with dots for how many pages.</small></p>
+<div class="panel">
+  <div class="pager"><i>‹</i><div style="text-align:center">Usage<div class="dots"><b class="on"></b><b></b><b></b></div></div><i>›</i></div>
+  <div class="lines">
+    <div class="line"><i class="dot s"></i><span>Session</span><span class="pct">68%</span><span class="when">in 2h 35m</span></div>
+    <div class="line"><i class="dot w"></i><span>Week</span><span class="pct">49%</span><span class="when">Mon 09:00</span></div>
+  </div>
+  <div class="hist">
+    <p class="say warn">At this pace the week runs out Sun around 20:00.</p>
+    <svg width="296" height="118" viewBox="0 0 296 118" role="img" aria-label="Week used per day">
+      <line x1="0" y1="96" x2="296" y2="96" stroke="#ffffff24"/>
+      <line x1="0" y1="56" x2="296" y2="56" stroke="#f3f1ee66" stroke-dasharray="3 4"/>
+      <text class="axis" x="296" y="51" text-anchor="end">even pace 14%/day</text>
+      <g fill="#9fb8ff">
+        <path d="M8 96V60a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v36z"/>
+        <path d="M50 96V44a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v52z"/>
+        <path d="M92 96V36a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v60z"/>
+        <path d="M134 96V52a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v44z"/>
+        <path d="M176 96V66a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v30z"/>
+        <path d="M218 96V80a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v16z" fill-opacity=".55"/>
+      </g>
+      <rect x="260" y="78" width="28" height="18" rx="4" fill="none" stroke="#ffffff33" stroke-dasharray="3 3"/>
+      <text class="lbl" x="106" y="26" text-anchor="middle">22%</text>
+      <g class="axis" text-anchor="middle"><text x="22" y="112">Tue</text><text x="64" y="112">Wed</text><text x="106" y="112">Thu</text><text x="148" y="112">Fri</text><text x="190" y="112">Sat</text><text x="232" y="112" style="fill:var(--ink)">Today</text><text x="274" y="112">Mon</text></g>
+    </svg>
+  </div>
+  <div class="foot"><span>Updated 00:14</span><span>⚙ &nbsp; ⟳</span></div>
+</div></div>
+
+</div></body></html>
