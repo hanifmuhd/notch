@@ -405,7 +405,7 @@ function restAfter(ms) {
 
 /** A pop: the notch peeks by itself for `ms`, then goes back to the lip. */
 function peekUntil(ms) {
-  popStart = Date.now();
+  if (!pointerIn && !peek) popStart = Date.now(); // the guard is for a notch that appears under a pointer aimed elsewhere
   popUntil = popStart + ms;
   setPeek(true);
   restAfter(ms);
