@@ -901,7 +901,12 @@ fn track_pc(app: AppHandle) {
             let town = weather::town_of(places);
             if s.weather_on && (town != last_town || std::time::Instant::now() >= next_weather) {
                 last_town = town.clone();
-                let run = |url: &str| SystemRunner.run(source::CURL, &["-s", "-f", "-m", "20", "-A", "Notch", url], Duration::from_secs(25)).ok();
+                // Best-effort revocation: the certificate is still checked, but Windows often cannot
+                // reach Open-Meteo's revocation server (CRYPT_E_REVOCATION_OFFLINE), which failed every try.
+                let run = |url: &str| {
+                    let args = ["-s", "-f", "-m", "20", "-A", "Notch", "--ssl-revoke-best-effort", url];
+                    SystemRunner.run(source::CURL, &args, Duration::from_secs(25)).ok()
+                };
                 let at = coords.as_ref().filter(|(t, _)| *t == town).map(|(_, c)| *c).or_else(|| {
                     let c = weather::parse_geocode(&run(&weather::geocode_url(&town))?)?;
                     coords = Some((town.clone(), c));
