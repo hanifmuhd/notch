@@ -222,7 +222,7 @@ Pages and usage history (v1.8)
 
 56. Open the panel: Usage, Prayer and Sessions are named at the top (only Usage with prayer times and Task alerts off, and then no names). Click each, then use ← →: the page changes and the panel resizes.
 57. The Usage page shows the week sentence and today's bar. After a day or two, each day has its own bar; turn the PC off for a day and that day says "no data" while the next bar holds its use.
-61. Work in two projects in one session: the Usage page lists both under "This session by project", the busier one first; the shares add up to 100%.
 58. Get a prayer alert, then open the notch: it opens on Prayer. Make Claude ask permission, then open it: it opens on Sessions.
 59. Send a prompt in a terminal, switch to another app, open Sessions and click that session's row: the terminal comes to the front (minimise it first: it is restored).
 60. Use up your session limit and wait for its reset time: "Claude is ready again" appears, the notch pops "Session limit reset" and the alert sound plays.
+61. Work in two projects in one session: the Usage page lists both under "This session by project", the busier one first; the shares add up to 100%.
