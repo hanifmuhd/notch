@@ -179,7 +179,9 @@ fn refresh(app: &AppHandle) {
         on_alert(app, events);
         // This session by project, from Claude's own logs: after the numbers and alerts are out,
         // since the first read of a session's logs can take seconds over WSL.
-        state.scan_projects(&SystemRunner);
+        if catch_unwind(AssertUnwindSafe(|| state.scan_projects(&SystemRunner))).is_err() {
+            eprintln!("tokens: the log read failed; the next refresh tries again");
+        }
         emit(app, None);
         if !state.take_refresh_again() || !state.try_start_refresh() {
             break;
@@ -966,11 +968,15 @@ fn main() {
             std::thread::spawn(move || loop {
                 let last = *LAST_REFRESH_START.lock().unwrap_or_else(|e| e.into_inner());
                 let back = handle.state::<AppState>().take_back_due(Utc::now());
-                if !back.is_empty() {
+                let came_back = !back.is_empty();
+                if came_back {
                     announce_back(&handle, back);
-                    refresh(&handle); // the numbers have changed too
-                } else if due(Utc::now(), last) {
-                    refresh(&handle);
+                }
+                // Refresh on its own thread, so a slow fetch over WSL never delays the next
+                // check for a reset (refresh() runs one at a time by itself).
+                if came_back || due(Utc::now(), last) {
+                    let h = handle.clone();
+                    std::thread::spawn(move || refresh(&h));
                 }
                 std::thread::sleep(REFRESH_CHECK);
             });

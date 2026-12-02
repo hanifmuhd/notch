@@ -254,7 +254,8 @@ function historyChart(h) {
   const barW = Math.min(HIST.barW, col - 9);
   const height = HIST.base + 22;
   const y = (pct) => HIST.base - (HIST.plot * pct) / h.top;
-  const spoken = h.bars.filter((b) => b.kind !== 'future').map((b) => {
+  const before = h.bars.findIndex((b) => b.pct != null); // days before the history began are not read out
+  const spoken = h.bars.filter((b, i) => b.kind !== 'future' && (before < 0 || i >= before)).map((b) => {
     const who = b.kind === 'today' ? 'today' : b.name;
     if (b.pct == null) return `${who} no reading`;
     return `${who} ${pctText(b.pct)}${b.kind === 'today' ? ' so far' : ''}${b.with_off ? ' including days with no reading' : ''}`;
@@ -338,7 +339,6 @@ function renderSessions(vm) {
   const rows = vm.sessions || [];
   const off = tasksOn === false;
   $('#sessions').hidden = rows.length === 0 && !off;
-  $('#sessions-off').hidden = !off || rows.length > 0;
   $('#sessions-none').hidden = rows.length > 0 || off;
   // Claude's tool events arrive every few seconds without changing the rows: rebuilding them each
   // time would drop keyboard focus and swallow a click that straddles the rebuild.
@@ -353,7 +353,8 @@ function renderSessions(vm) {
     const row = r.can_jump ? el('button', 'session__jump') : li;
     if (r.can_jump) {
       row.type = 'button';
-      row.setAttribute('aria-label', `Bring ${project}'s window to the front (${label})`);
+      // starts with what is shown (WCAG 2.5.3), then says what a click does
+      row.setAttribute('aria-label', `${project}, ${label}, ${ageText(r.since_ms)}. Bring its window to the front`);
       row.addEventListener('click', () => {
         call('jump_session', { id: r.id }).then((ok) => {
           if (ok === false && lastVm) { r.can_jump = false; renderSessions(lastVm); } // the window is gone
@@ -590,7 +591,7 @@ function setOpen(open) {
   clearTimeout(hoverTimer);
   if (open && !isOpen && lastVm) {
     // A prayer alert opens Prayer, a session that waits or finished opens Sessions.
-    const reason = (flash && flash.prayer) || moon ? 'prayer' : lastVm.attention > 0 ? 'needs' : null;
+    const reason = reasonFor({ flash, moon, attention: lastVm.attention });
     page = pageFor({ pages: pagesOf(lastVm, tasksOn), reason, last: page });
     renderPages(lastVm);
   }

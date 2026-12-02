@@ -32,6 +32,8 @@ struct Inner {
     shown: Vec<crate::tokens::Share>,
     /// The WSL distro's Claude `projects` folder, once found, with the distro it belongs to.
     wsl_projects: Option<(String, PathBuf)>,
+    /// When finding the WSL home last failed: it is tried again after half an hour, not every refresh.
+    wsl_lookup_failed: Option<std::time::Instant>,
     /// The window in front when each session's prompt was sent (jump spec): where it was typed.
     windows: std::collections::HashMap<String, isize>,
     /// Whether a noted window still exists (Win32 IsWindow; replaceable in tests).
@@ -78,6 +80,7 @@ impl AppState {
             tally: crate::tokens::Tally::default(),
             shown: Vec::new(),
             wsl_projects: None,
+            wsl_lookup_failed: None,
             windows: std::collections::HashMap::new(),
             alive: window_alive,
             settings,
@@ -280,11 +283,19 @@ impl AppState {
             if settings.start_wsl || crate::source::wsl_running(runner, distro) {
                 // Only this distro's folder: reading another's over \\wsl.localhost would start it.
                 let known = self.lock().wsl_projects.clone().filter(|(d, _)| d == distro).map(|(_, p)| p);
+                let resting = self.lock().wsl_lookup_failed.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(30 * 60));
                 let found = known.or_else(|| {
+                    if resting {
+                        return None;
+                    }
                     let target = crate::hooks::Target::Wsl { distro: distro.clone() };
-                    let dir = crate::hooks::settings_path(&target, runner).ok()?.parent()?.join("projects");
-                    self.lock().wsl_projects = Some((distro.clone(), dir.clone()));
-                    Some(dir)
+                    let dir = crate::hooks::settings_path(&target, runner).ok().and_then(|p| Some(p.parent()?.join("projects")));
+                    let mut s = self.lock();
+                    match &dir {
+                        Some(d) => s.wsl_projects = Some((distro.clone(), d.clone())),
+                        None => s.wsl_lookup_failed = Some(std::time::Instant::now()),
+                    }
+                    dir
                 });
                 dirs.extend(found);
             }

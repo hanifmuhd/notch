@@ -15,4 +15,12 @@ function pageFor({ pages, reason, last }) {
   return pages.includes(want) ? want : 'usage';
 }
 
-if (typeof module !== 'undefined') module.exports = { pagesOf, pageFor };
+/** Why the panel opens: an unseen prayer banner or the moon → 'prayer'; a session that waits or
+ *  finished → 'needs'; else null (the page used last). A banner already seen once does not pull
+ *  the next open back to Prayer. */
+function reasonFor({ flash, moon, attention }) {
+  if ((flash && flash.prayer && !flash.seen) || moon) return 'prayer';
+  return attention > 0 ? 'needs' : null;
+}
+
+if (typeof module !== 'undefined') module.exports = { pagesOf, pageFor, reasonFor };
