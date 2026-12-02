@@ -538,6 +538,9 @@ setInterval(checkUpdate, 6 * 60 * 60 * 1000);
 
 // ---------- settings: the window has them; the notch follows the sound and animation choices ----------
 
+// Windows' animation setting can change mid-task: apply it at once, not at the next update.
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => { if (lastVm) { renderPill(lastVm); renderLip(lastVm); } });
+
 async function followSettings() {
   const s = await call('get_settings');
   if (!s) return; // not loaded yet, or the call failed; keep what is shown
