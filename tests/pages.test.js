@@ -7,13 +7,13 @@ const { pagesOf, pageFor } = require('../src/pages.js');
 const vm = (o = {}) => ({ prayer: null, sessions: [], ...o });
 
 test('pages_usage_and_pc', () => {
-  assert.deepEqual(pagesOf(vm(), false), ['usage', 'pc']);
-  assert.deepEqual(pagesOf(vm(), null), ['usage', 'pc']); // task alerts not read yet
+  assert.deepEqual(pagesOf(vm(), false), ['usage', 'music', 'pc']);
+  assert.deepEqual(pagesOf(vm(), null), ['usage', 'music', 'pc']); // task alerts not read yet
 });
 
 test('pages_all', () => {
-  assert.deepEqual(pagesOf(vm({ prayer: {} }), true), ['usage', 'prayer', 'sessions', 'pc']);
-  assert.deepEqual(pagesOf(vm({ sessions: [{}] }), false), ['usage', 'sessions', 'pc']); // a row still shows
+  assert.deepEqual(pagesOf(vm({ prayer: {} }), true), ['usage', 'prayer', 'sessions', 'music', 'pc']);
+  assert.deepEqual(pagesOf(vm({ sessions: [{}] }), false), ['usage', 'sessions', 'music', 'pc']); // a row still shows
 });
 
 test('open_on_prayer_for_banner', () => {
@@ -23,6 +23,10 @@ test('open_on_prayer_for_banner', () => {
 test('open_on_sessions_when_needed', () => {
   assert.equal(pageFor({ pages: ['usage', 'prayer', 'sessions'], reason: 'needs', last: 'usage' }), 'sessions');
   assert.equal(pageFor({ pages: ['usage'], reason: 'needs', last: 'usage' }), 'usage');
+});
+
+test('open_on_music_when_used_last', () => {
+  assert.equal(pageFor({ pages: ['usage', 'music', 'pc'], reason: null, last: 'music' }), 'music');
 });
 
 test('open_last_page', () => {

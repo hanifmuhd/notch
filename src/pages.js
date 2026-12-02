@@ -2,12 +2,12 @@
 // Pure functions; tested by tests/pages.test.js.
 
 /** Usage always; Prayer while prayer times are on; Sessions while Task alerts are on or a row
- *  shows; PC always (PC page design). */
+ *  shows; Music and PC always (music page design, PC page design). */
 function pagesOf(vm, tasksOn) {
   const pages = ['usage'];
   if (vm.prayer) pages.push('prayer');
   if (tasksOn === true || (vm.sessions && vm.sessions.length > 0)) pages.push('sessions');
-  pages.push('pc');
+  pages.push('music', 'pc');
   return pages;
 }
 

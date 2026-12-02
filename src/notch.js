@@ -407,7 +407,7 @@ function renderPages(vm) {
     t.tabIndex = on ? 0 : -1;
   }
   for (const p of document.querySelectorAll('.page')) p.hidden = p.dataset.page !== page;
-  syncPc();
+  syncAsks();
 }
 
 // ---------- PC page (PC page design): sampled only while it is open ----------
@@ -429,29 +429,43 @@ function renderPc(v) {
   $('#pc-down').textContent = v.down == null ? '…' : `↓ ${perSec(v.down)}`;
   $('#pc-up').textContent = v.up == null ? 'Network' : `↑ ${perSec(v.up)}`;
   $('#pc-down').parentElement.setAttribute('aria-label', v.down == null ? 'Network: measuring' : `Network: down ${perSec(v.down)}, up ${perSec(v.up)}`);
-  renderMedia(v.media);
 }
 
-let pcBusy = false; // one ask at a time: a player that hangs must not pile asks up
-let pcAgain = false; // asked while busy (after a button press): ask once more when it returns
-const pcTick = () => {
-  if (pcBusy) { pcAgain = true; return; }
-  pcBusy = true;
-  invoke('pc_stats').then(renderPc).catch(() => {}).finally(() => {
-    pcBusy = false;
-    if (pcAgain) { pcAgain = false; pcTick(); }
-  });
-};
+/** One ask at a time (a player that hangs must not pile asks up); an ask made while one runs
+ *  (after a button press) runs once more when it returns. */
+function asker(cmd, render) {
+  let busy = false, again = false;
+  const tick = () => {
+    if (busy) { again = true; return; }
+    busy = true;
+    invoke(cmd).then(render).catch(() => {}).finally(() => {
+      busy = false;
+      if (again) { again = false; tick(); }
+    });
+  };
+  return tick;
+}
+const pcTick = asker('pc_stats', renderPc);
+const musicTick = asker('media_now', (m) => renderMedia(m));
+let musicTimer = null;
 
-/** Asks Windows every 2 s while the PC page is open, and not at all otherwise. */
-function syncPc() {
-  const want = isOpen && page === 'pc';
-  if (want && !pcTimer) {
+/** Asks Windows every 2 s while the PC or Music page is open, and not at all otherwise. */
+function syncAsks() {
+  const pc = isOpen && page === 'pc';
+  if (pc && !pcTimer) {
     pcTick();
     pcTimer = setInterval(pcTick, 2000);
-  } else if (!want && pcTimer) {
+  } else if (!pc && pcTimer) {
     clearInterval(pcTimer);
     pcTimer = null;
+  }
+  const music = isOpen && page === 'music';
+  if (music && !musicTimer) {
+    musicTick();
+    musicTimer = setInterval(musicTick, 2000);
+  } else if (!music && musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = null;
     clearInterval(mediaTimer);
     mediaTimer = null;
     seeking = false; // a drag cut short by the page closing
@@ -494,8 +508,10 @@ function renderMedia(m) {
   // Right after play/pause, the button shows what was pressed until the player agrees.
   if (m && playHold && Date.now() < playHold.until && m.playing !== playHold.playing) m = { ...m, playing: playHold.playing };
   const sec = $('#pc-media');
-  const changed = sec.hidden !== !m;
+  const none = $('#music-none');
+  const changed = sec.hidden !== !m || none.hidden !== !!m;
   sec.hidden = !m;
+  none.hidden = !!m; // shown once an answer says nothing plays
   clearInterval(mediaTimer);
   mediaTimer = null;
   media = m && { ...m, at: Date.now() };
@@ -523,7 +539,7 @@ function renderMedia(m) {
       seek.disabled = !m.can_seek;
       $('#pc-media-len').textContent = clock(m.len_ms);
       if (!seeking) showPos(m.pos_ms);
-      if (m.playing && pcTimer) mediaTimer = setInterval(() => { if (!seeking) showPos(Math.min(media.pos_ms + Date.now() - media.at, media.len_ms)); }, 1000);
+      if (m.playing && musicTimer) mediaTimer = setInterval(() => { if (!seeking) showPos(Math.min(media.pos_ms + Date.now() - media.at, media.len_ms)); }, 1000);
     }
   }
   keepFocus(sec);
@@ -535,7 +551,7 @@ function renderMedia(m) {
 function keepFocus(sec) {
   const a = document.activeElement;
   if (!sec.contains(a) || (!a.disabled && !sec.hidden)) return;
-  const next = sec.hidden ? $('#tab-pc') : ['#pc-toggle', '#pc-prev', '#pc-next', '#pc-media-seek'].map($).find((b) => !b.disabled && b.offsetParent);
+  const next = sec.hidden ? $('#tab-music') : ['#pc-toggle', '#pc-prev', '#pc-next', '#pc-media-seek'].map($).find((b) => !b.disabled && b.offsetParent);
   if (next) next.focus({ preventScroll: true });
 }
 
@@ -546,7 +562,7 @@ for (const [id, action] of [['#pc-prev', 'prev'], ['#pc-toggle', 'toggle'], ['#p
       const pos = media.len_ms == null ? media.pos_ms : Math.min(media.pos_ms + (media.playing ? Date.now() - media.at : 0), media.len_ms);
       renderMedia({ ...media, pos_ms: pos }); // the icon changes at once
     }
-    invoke('media_control', { action }).catch(() => { playHold = null; }).finally(pcTick);
+    invoke('media_control', { action }).catch(() => { playHold = null; }).finally(musicTick);
   });
 }
 /** Jumps the song to `ms`; the bar stays where it was dropped while the player catches up. */
@@ -554,7 +570,7 @@ function jumpTo(ms) {
   seeking = false;
   if (media) media = { ...media, pos_ms: ms, at: Date.now() };
   holdUntil = Date.now() + 2500;
-  invoke('media_seek', { ms: Math.round(ms) }).finally(pcTick).catch(() => {});
+  invoke('media_seek', { ms: Math.round(ms) }).finally(musicTick).catch(() => {});
 }
 
 seek.addEventListener('input', () => { seeking = true; if (media) showPos(+seek.value); });
@@ -794,7 +810,7 @@ function setOpen(open) {
   }
   if (open === isOpen) return;
   isOpen = open;
-  syncPc(); // the PC page stops measuring once the panel closes
+  syncAsks(); // the PC and Music pages stop asking once the panel closes
   pill.setAttribute('aria-expanded', String(open));
   clearInterval(ageTimer);
   settle();

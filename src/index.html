@@ -40,6 +40,7 @@
         <button class="tab" role="tab" type="button" id="tab-usage" data-page="usage" aria-controls="page-usage">Usage</button>
         <button class="tab" role="tab" type="button" id="tab-prayer" data-page="prayer" aria-controls="page-prayer">Prayer</button>
         <button class="tab" role="tab" type="button" id="tab-sessions" data-page="sessions" aria-controls="page-sessions">Sessions</button>
+        <button class="tab" role="tab" type="button" id="tab-music" data-page="music" aria-controls="page-music">Music</button>
         <button class="tab" role="tab" type="button" id="tab-pc" data-page="pc" aria-controls="page-pc">PC</button>
       </div>
       <p class="notice" id="notice" hidden><button class="link-btn" type="button" id="install">Install Claude Code to see your limits</button></p>
@@ -83,7 +84,7 @@
       </div>
       <p class="sessions__none" id="sessions-none" hidden>No Claude Code sessions right now. They show here while Claude works or waits for you.</p>
       </div>
-      <div class="page" id="page-pc" data-page="pc" role="tabpanel" aria-labelledby="tab-pc" hidden>
+      <div class="page" id="page-music" data-page="music" role="tabpanel" aria-labelledby="tab-music" hidden>
         <section class="pc__sec" id="pc-media" aria-labelledby="pc-media-k" hidden>
           <h2 class="pc__k" id="pc-media-k">Now playing</h2>
           <div class="np">
@@ -104,6 +105,9 @@
             <span id="pc-media-len">0:00</span>
           </div>
         </section>
+        <p class="music__none" id="music-none" hidden>Nothing playing. Music from Spotify, Apple Music or YouTube Music shows here, from the app or from Chrome or Edge.</p>
+      </div>
+      <div class="page" id="page-pc" data-page="pc" role="tabpanel" aria-labelledby="tab-pc" hidden>
         <section class="pc__sec" id="pc-battery" aria-label="Battery" hidden>
           <p class="pc__row"><b id="pc-batt-pct"></b><span id="pc-batt-text"></span></p>
           <div class="pc__bar" aria-hidden="true"><i id="pc-batt-bar"></i></div>

@@ -881,11 +881,15 @@ fn jump_session(state: State<AppState>, id: String) -> bool {
 fn pc_stats() -> pc::PcView {
     static PREV: Mutex<Option<pc::Sample>> = Mutex::new(None);
     let mut prev = PREV.lock().unwrap_or_else(|e| e.into_inner());
-    let (mut view, now) = pc::read(prev.as_ref());
+    let (view, now) = pc::read(prev.as_ref());
     *prev = Some(now);
-    drop(prev);
-    view.media = media::now();
     view
+}
+
+/// The Music page's player, asked every 2 s while that page is open (music page design).
+#[tauri::command(async)]
+fn media_now() -> Option<media::MediaView> {
+    media::now()
 }
 
 /// The PC page's player buttons: "prev", "toggle" or "next" (now playing design).
@@ -1029,6 +1033,7 @@ fn main() {
             notch_shown,
             jump_session,
             pc_stats,
+            media_now,
             media_control,
             media_seek,
             media_art,
