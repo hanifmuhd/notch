@@ -916,8 +916,17 @@ fn main() {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Claude Notch");
+        .build(tauri::generate_context!())
+        .expect("error while building Claude Notch")
+        .run(|app, event| {
+            // The hooks only write while this folder exists, so after Quit nothing of Claude's
+            // (prompts, tool output) is left on disk. Start creates it again.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(state) = app.try_state::<AppState>() {
+                    let _ = std::fs::remove_dir_all(state.events_dir());
+                }
+            }
+        });
 }
 
 #[cfg(test)]
