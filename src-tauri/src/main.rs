@@ -424,16 +424,31 @@ pub fn show_settings(app: &AppHandle) -> Result<(), String> {
         let _ = w.show();
         return w.set_focus().map_err(|e| e.to_string());
     }
-    tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("settings.html".into()))
+    let w = tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("settings.html".into()))
         .title("Notch settings")
         .inner_size(640.0, 460.0)
         .min_inner_size(560.0, 400.0)
-        .center()
+        .visible(false) // placed first, then shown
         .background_color(tauri::window::Color(0, 0, 0, 255))
         .theme(Some(tauri::Theme::Dark)) // a dark title bar, like the page
         .build()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    // In the middle of the screen the notch is on, where the owner is looking; `center()` picks
+    // whichever screen Windows places a new window on.
+    let screen = app.get_webview_window("notch").and_then(|n| n.current_monitor().ok().flatten());
+    match (screen, w.outer_size()) {
+        (Some(m), Ok(size)) => {
+            let (at, room) = (m.position(), m.size());
+            let x = at.x + (room.width as i32 - size.width as i32) / 2;
+            let y = at.y + (room.height as i32 - size.height as i32) / 2;
+            let _ = w.set_position(PhysicalPosition::new(x, y));
+        }
+        _ => {
+            let _ = w.center();
+        }
+    }
+    w.show().map_err(|e| e.to_string())?;
+    w.set_focus().map_err(|e| e.to_string())
 }
 
 /// The newer version on GitHub, if any; the page asks on start and every 6 hours.
