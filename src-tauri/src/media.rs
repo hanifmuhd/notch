@@ -16,10 +16,6 @@ pub struct MediaView {
     pub can_prev: bool,
     pub can_toggle: bool,
     pub can_next: bool,
-    /// Shuffle on or off; None when the player cannot shuffle (the page hides the button).
-    pub shuffle: Option<bool>,
-    /// Repeat "off", "all" or "one"; None when the player cannot repeat.
-    pub repeat: Option<&'static str>,
 }
 
 /// The view for a session, or None when it has no title (a page playing with no song details).
@@ -68,18 +64,9 @@ pub fn app_name(aumid: &str, display: Option<String>) -> String {
     }
 }
 
-/// The repeat button's order: off, the whole list, this song, off again.
-pub fn next_repeat(now: &str) -> &'static str {
-    match now {
-        "off" => "all",
-        "all" => "one",
-        _ => "off",
-    }
-}
-
-/// Presses a button of the current player: "prev", "toggle", "next", "shuffle" or "repeat".
+/// Presses a button of the current player: "prev", "toggle" or "next".
 pub fn control(action: &str) -> Result<(), String> {
-    if !matches!(action, "prev" | "toggle" | "next" | "shuffle" | "repeat") {
+    if !matches!(action, "prev" | "toggle" | "next") {
         return Err("unknown action".into());
     }
     win::control(action)
@@ -105,9 +92,7 @@ mod win {
         GlobalSystemMediaTransportControlsSession as Session,
         GlobalSystemMediaTransportControlsSessionManager as Manager,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
-        GlobalSystemMediaTransportControlsSessionPlaybackInfo as Info,
     };
-    use windows::Media::MediaPlaybackAutoRepeatMode as Repeat;
     use windows::Storage::Streams::DataReader;
 
     fn session() -> windows::core::Result<Session> {
@@ -132,8 +117,6 @@ mod win {
             can_prev: c.IsPreviousEnabled().unwrap_or(false),
             can_toggle: c.IsPlayPauseToggleEnabled().unwrap_or(false),
             can_next: c.IsNextEnabled().unwrap_or(false),
-            shuffle: c.IsShuffleEnabled().unwrap_or(false).then(|| shuffle_on(&info)),
-            repeat: c.IsRepeatEnabled().unwrap_or(false).then(|| repeat_of(&info)),
             ..MediaView::default()
         };
         view(&title, base)
@@ -205,31 +188,11 @@ mod win {
         name
     }
 
-    /// A player that says it can shuffle but gives no state counts as off.
-    fn shuffle_on(info: &Info) -> bool {
-        info.IsShuffleActive().and_then(|r| r.Value()).unwrap_or(false)
-    }
-
-    fn repeat_of(info: &Info) -> &'static str {
-        match info.AutoRepeatMode().and_then(|r| r.Value()) {
-            Ok(Repeat::List) => "all",
-            Ok(Repeat::Track) => "one",
-            _ => "off",
-        }
-    }
-
     pub fn control(action: &str) -> Result<(), String> {
         let s = session().map_err(|e| e.to_string())?;
-        let info = || s.GetPlaybackInfo();
         let op = match action {
             "prev" => s.TrySkipPreviousAsync(),
             "next" => s.TrySkipNextAsync(),
-            // both read the player's state now, so a stale page cannot set the wrong one
-            "shuffle" => info().and_then(|i| s.TryChangeShuffleActiveAsync(!shuffle_on(&i))),
-            "repeat" => info().and_then(|i| {
-                let mode = match next_repeat(repeat_of(&i)) { "all" => Repeat::List, "one" => Repeat::Track, _ => Repeat::None };
-                s.TryChangeAutoRepeatModeAsync(mode)
-            }),
             _ => s.TryTogglePlayPauseAsync(),
         };
         match op.and_then(|o| o.join()) {
@@ -252,21 +215,6 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn repeat_goes_off_all_one_and_round() {
-        assert_eq!(next_repeat("off"), "all");
-        assert_eq!(next_repeat("all"), "one");
-        assert_eq!(next_repeat("one"), "off");
-    }
-
-    #[test]
-    fn control_knows_shuffle_and_repeat_only_besides_the_three() {
-        assert_eq!(control("eject"), Err("unknown action".into()));
-        // shuffle and repeat pass the check (off Windows they then fail as "Windows only")
-        #[cfg(not(windows))]
-        assert_eq!(control("shuffle"), Err("Windows only".into()));
-    }
 
     #[test]
     fn blank_title_hides() {
