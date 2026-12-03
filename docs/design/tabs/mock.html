@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page names: three options</title>
+<link rel="stylesheet" href="../../../src/tokens.css">
+<style>
+ /* Reading this as: the page names of a quiet dark utility panel, ENERGY 1 / RHYTHM 1 / MOTION 2 (one sliding marker). */
+ body{margin:0;padding:36px;background:#2b2d31;color:var(--ink);font:13px/1.4 var(--font)}
+ h1{font-size:20px;margin:0 0 4px} .lede{margin:0 0 22px;color:var(--ink-muted);font-size:14px;max-width:780px}
+ .row{display:flex;gap:28px;flex-wrap:wrap} .opt{width:340px}
+ .opt h2{font-size:14px;margin:0 0 4px} .opt p{margin:0 0 10px;color:var(--ink-muted);font-size:12.5px;line-height:1.45}
+ .panel{width:340px;box-sizing:border-box;padding:16px 22px 18px;background:#000;border-radius:0 0 30px 30px;margin-bottom:14px}
+ .k{margin:12px 0 0;font-size:12px;font-weight:600;color:var(--ink-muted)}
+ .tabs{position:relative;display:flex;justify-content:center;gap:20px}
+ .tab{padding:4px 0 7px;font-weight:600;font-size:12.5px;color:var(--ink-faint)} .tab.on{color:var(--ink)}
+ /* A: full-width underline under the word, on a hairline */
+ .a{border-bottom:1px solid var(--line)} .a .bar{position:absolute;bottom:-1px;height:2px;background:var(--ink);border-radius:1px}
+ /* B: a small lip under the word, the notch's own shape */
+ .b .bar{position:absolute;bottom:0;width:18px;height:4px;background:var(--ink);border-radius:0 0 2px 2px}
+ /* C: a segmented track, the active word on a lighter capsule */
+ .c{gap:2px;width:max-content;margin:0 auto;padding:3px;border-radius:14px;background:#ffffff12}
+ .c .tab{position:relative;z-index:1;padding:4px 10px;border-radius:11px} .c .on{background:#ffffff26}
+ .pick{display:inline-block;margin-left:6px;font-size:11.5px;color:var(--blue)}
+</style></head><body>
+<h1>Centred page names: pick one</h1>
+<p class="lede">All three are centred. In each, the marker slides to the page you pick, with a short spring (about 0.3 s, off with reduced motion). Top panel: Music open. Bottom: PC open.</p>
+<div class="row">
+ <section class="opt"><h2>A. Underline</h2><p>A thin line the width of the word, on a hairline. Closest to today.</p>
+  <div class="panel"><div class="tabs a" id="a1"><span class="tab">Usage</span><span class="tab">Prayer</span><span class="tab on">Music</span><span class="tab">PC</span><i class="bar"></i></div><p class="k">Now playing · Apple Music</p></div>
+  <div class="panel"><div class="tabs a" id="a2"><span class="tab">Usage</span><span class="tab">Prayer</span><span class="tab">Music</span><span class="tab on">PC</span><i class="bar"></i></div><p class="k">Battery 84%</p></div></section>
+ <section class="opt"><h2>B. Little lip <span class="pick">my pick</span></h2><p>A short bar shaped like the notch's resting lip sits under the page you are on. The notch's own mark, quieter than a line.</p>
+  <div class="panel"><div class="tabs b" id="b1"><span class="tab">Usage</span><span class="tab">Prayer</span><span class="tab on">Music</span><span class="tab">PC</span><i class="bar"></i></div><p class="k">Now playing · Apple Music</p></div>
+  <div class="panel"><div class="tabs b" id="b2"><span class="tab">Usage</span><span class="tab">Prayer</span><span class="tab">Music</span><span class="tab on">PC</span><i class="bar"></i></div><p class="k">Battery 84%</p></div></section>
+ <section class="opt"><h2>C. Segments</h2><p>The names sit in a dark track; the page you are on gets a lighter capsule that slides. Most like a switch.</p>
+  <div class="panel"><div class="tabs c"><span class="tab">Usage</span><span class="tab">Prayer</span><span class="tab on">Music</span><span class="tab">PC</span></div><p class="k">Now playing · Apple Music</p></div>
+  <div class="panel"><div class="tabs c"><span class="tab">Usage</span><span class="tab">Prayer</span><span class="tab">Music</span><span class="tab on">PC</span></div><p class="k">Battery 84%</p></div></section>
+</div>
+<script>
+ for (const t of document.querySelectorAll('.tabs.a,.tabs.b')) { const on=t.querySelector('.on'), bar=t.querySelector('.bar');
+  if (t.classList.contains('a')) { bar.style.left=on.offsetLeft+'px'; bar.style.width=on.offsetWidth+'px'; }
+  else bar.style.left=(on.offsetLeft+on.offsetWidth/2-9)+'px'; }
+</script>
+</body></html>
