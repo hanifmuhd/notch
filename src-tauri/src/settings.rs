@@ -85,8 +85,6 @@ pub struct Settings {
     /// Task alerts also show finished tasks (the Stop hook stays installed either way).
     pub task_finished: bool,
     pub show_in: ShowIn,
-    /// Keep the notch below other windows so a maximised window covers it (spec 5.6).
-    pub stay_behind: bool,
     /// "Let me move the notch": drag it sideways. Off puts it back in its usual place.
     pub movable: bool,
     /// How far it was moved, in logical px: from the screen's middle at the top, from the tray
@@ -138,7 +136,6 @@ impl Default for Settings {
             show_notch: true,
             task_finished: true,
             show_in: ShowIn::Top,
-            stay_behind: false,
             movable: false,
             shift_top: 0,
             shift_taskbar: 0,
@@ -248,7 +245,6 @@ mod tests {
             show_notch: false,
             task_finished: false,
             show_in: ShowIn::Taskbar,
-            stay_behind: true,
             movable: true,
             shift_top: -40,
             shift_taskbar: -10,
@@ -320,8 +316,7 @@ mod tests {
         fs::write(&path, r#"{"session_threshold":80,"position":"left","stay_behind":true}"#).unwrap();
         let s = load(&path);
         assert_eq!(s.session_threshold, 80);
-        assert!(s.stay_behind);
-        assert!(s.animate);
+        assert!(s.animate); // "stay_behind" from before 1.12.12 is ignored
         assert!(!s.keep_peek); // a file from before the switch rests as a line, as it did
         let _ = fs::remove_dir_all(&dir);
     }
@@ -423,7 +418,6 @@ mod tests {
         let s = load(&path);
         assert_eq!(s.session_threshold, 80);
         assert_eq!(s.show_in, ShowIn::Top);
-        assert!(!s.stay_behind);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -431,7 +425,7 @@ mod tests {
     fn settings_round_trip_new_fields() {
         let dir = test_dir("new_fields");
         let path = dir.join("settings.json");
-        let s = Settings { show_in: ShowIn::Taskbar, stay_behind: true, ..Settings::default() };
+        let s = Settings { show_in: ShowIn::Taskbar, ..Settings::default() };
         save(&path, &s).unwrap();
         assert_eq!(load(&path), s);
         assert!(fs::read_to_string(&path).unwrap().contains("\"show_in\": \"taskbar\""));

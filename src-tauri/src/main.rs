@@ -835,38 +835,12 @@ fn track_foreground(app: AppHandle) {
         let fg = unsafe { GetForegroundWindow() }.0 as isize;
         if fg != 0 && fg != notch.0 as isize {
             app.state::<AppState>().set_prev_foreground(fg);
-            // Stay behind windows: once another window is in front, sink the notch again (which
-            // also drops always-on-top). But while the desktop itself is in front (Show desktop,
-            // Win+D) Explorer keeps it above every normal window, so the notch goes always-on-top
-            // until another window comes forward.
-            if stays_behind(&app) {
-                if fullscreen::is_desktop(&fullscreen::foreground_class()) {
-                    lift(notch);
-                } else {
-                    sink(notch);
-                }
-            }
             // In the taskbar, clicking the taskbar raises it over the capsule: lift ours again.
             if mode().0 != Mode::Top {
                 lift(notch);
             }
         }
     });
-}
-
-/// "Stay behind windows" is on and applies (Top mode only; the taskbar is always on top).
-fn stays_behind(app: &AppHandle) -> bool {
-    app.try_state::<AppState>().is_some_and(|s| {
-        let s = s.settings();
-        s.stay_behind && s.show_in == settings::ShowIn::Top
-    })
-}
-
-/// Puts the notch at the bottom of the window stack without activating or moving it.
-#[cfg(windows)]
-fn sink(hwnd: windows::Win32::Foundation::HWND) {
-    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
-    let _ = unsafe { SetWindowPos(hwnd, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) };
 }
 
 /// Puts the notch back on top of other topmost windows (the taskbar) without activating it.
@@ -910,16 +884,10 @@ fn keep_above_taskbar(app: AppHandle) {
     });
 }
 
-/// Always on top, or at the bottom when "Stay behind windows" applies (spec 5.6).
+/// Always on top ("Stay behind windows" was removed in 1.12.12; an old setting is ignored).
 fn apply_z_order(app: &AppHandle) {
-    let Some(win) = app.get_webview_window("notch") else { return };
-    let behind = stays_behind(app);
-    let _ = win.set_always_on_top(!behind);
-    #[cfg(windows)]
-    if behind {
-        if let Ok(h) = win.hwnd() {
-            sink(h);
-        }
+    if let Some(win) = app.get_webview_window("notch") {
+        let _ = win.set_always_on_top(true);
     }
 }
 

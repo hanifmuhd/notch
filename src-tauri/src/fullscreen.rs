@@ -24,11 +24,6 @@ pub fn should_show(show_notch: bool, fullscreen: bool) -> bool {
     show_notch && !fullscreen
 }
 
-/// The desktop itself is the foreground window (after Show desktop or Win+D).
-pub fn is_desktop(class: &str) -> bool {
-    class == "Progman" || class == "WorkerW"
-}
-
 #[cfg(windows)]
 pub use win::{foreground_class, foreground_fullscreen_on, quns_d3d_fullscreen};
 
@@ -137,14 +132,5 @@ mod tests {
         assert!(!should_show(true, true));
         assert!(!should_show(false, false));
         assert!(!should_show(false, true));
-    }
-
-    #[test]
-    fn desktop_classes() {
-        assert!(is_desktop("Progman"));
-        assert!(is_desktop("WorkerW"));
-        assert!(!is_desktop("Shell_TrayWnd"));
-        assert!(!is_desktop("Notepad"));
-        assert!(!is_desktop(""));
     }
 }
