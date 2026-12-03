@@ -65,6 +65,7 @@ function renderSettings(screens) {
   for (const row of document.querySelectorAll('[data-top-only]')) row.hidden = settings.show_in === 'taskbar';
   $('#s-taskbar-hint').hidden = settings.show_in !== 'taskbar';
   $('#s-stay-behind').checked = settings.stay_behind;
+  $('#s-keep-peek').checked = settings.keep_peek;
   $('#s-animate').checked = settings.animate;
   $('#s-start-wsl').checked = settings.start_wsl;
   $('#s-start-wsl-row').hidden = settings.source.kind !== 'wsl';
@@ -119,6 +120,7 @@ sourceSel.addEventListener('change', () => {
   save({ source: v.startsWith('wsl:') ? { kind: 'wsl', distro: v.slice(4) } : { kind: v } });
 });
 $('#s-stay-behind').addEventListener('change', (e) => save({ stay_behind: e.target.checked }));
+$('#s-keep-peek').addEventListener('change', (e) => save({ keep_peek: e.target.checked }));
 $('#s-animate').addEventListener('change', (e) => save({ animate: e.target.checked }));
 $('#s-start-wsl').addEventListener('change', (e) => save({ start_wsl: e.target.checked }));
 $('#s-task-finished').addEventListener('change', (e) => save({ task_finished: e.target.checked }));

@@ -17,6 +17,8 @@ struct Inner {
     last_ok: bool,
     /// Claude Code asked for /login on the latest check; cleared by the next good reading.
     logged_out: bool,
+    /// Claude Code was found and asked but gave no reading: what it said (cleared by any other answer).
+    problem: Option<String>,
     alerts: AlertState,
     alerts_path: PathBuf,
     /// One week % per day of the current week (usage history spec 5.1), kept in history.json.
@@ -77,6 +79,7 @@ impl AppState {
             reading: None,
             last_ok: true,
             logged_out: false,
+            problem: None,
             alerts: alerts::load(&alerts_path),
             alerts_path,
             history: crate::history::load(&history_path),
@@ -122,6 +125,7 @@ impl AppState {
     pub fn finish_refresh(&self, result: Fetched) -> Vec<AlertEvent> {
         let mut s = self.lock();
         s.last_ok = matches!(result, Fetched::Reading(_));
+        s.problem = None;
         match result {
             Fetched::Reading(r) => {
                 let inner = &mut *s;
@@ -135,6 +139,7 @@ impl AppState {
                 s.logged_out = false;
             }
             Fetched::LoggedOut => s.logged_out = true,
+            Fetched::Broken(why) => s.problem = Some(why),
             Fetched::Failed => {}
         }
         s.in_flight = false;
@@ -146,6 +151,9 @@ impl AppState {
         let mut vm = view::build(s.reading.as_ref(), s.last_ok, s.source.as_ref(), &s.settings, s.logged_out, now);
         vm.announce = announce;
         vm.refreshing = s.in_flight;
+        if vm.pill == view::PillState::NoData {
+            vm.problem = s.problem.clone(); // with older numbers on screen they just go stale
+        }
         vm.sessions = s.sessions.rows();
         for row in &mut vm.sessions {
             row.can_jump = s.windows.get(&row.id).is_some_and(|h| (s.alive)(*h));
@@ -440,8 +448,10 @@ fn source_for(pref: &SourcePref) -> Option<Source> {
 pub enum Fetched {
     Reading(UsageReading),
     LoggedOut,
-    /// No reading: the call failed, WSL is stopped and Start WSL is off, or Claude is not found yet.
+    /// No reading: WSL is stopped and Start WSL is off, or Claude is not found yet.
     Failed,
+    /// Claude Code was asked but gave no reading (an error, a timeout, no limits): why, in its words.
+    Broken(String),
 }
 
 /// Runs the CLI (blocking, 6-9 s on WSL).
@@ -502,15 +512,38 @@ fn run_usage(runner: &dyn Runner, source: &Source) -> (Fetched, bool) {
             // A logged-out Claude Code answers with a cost summary and no limits, not "/login":
             // ask it (claude auth status) so the panel offers Log in instead of "No reading yet".
             Err(_) if logged_out_by_status(runner, source) => (Fetched::LoggedOut, false),
-            Err(_) => (Fetched::Failed, true),
+            Err(UsageError::MissingField(_)) => (Fetched::Broken(NO_LIMITS.into()), true),
+            // not the answer we know (garbled, a changed format): show what it said
+            Err(_) => (Fetched::Broken(reason(&RunError::Exit(0, String::new(), raw))), true),
         },
         Err(RunError::Exit(_, stderr, stdout))
             if looks_logged_out(&stderr) || parse_usage(&stdout, Utc::now()) == Err(UsageError::LoggedOut) =>
         {
             (Fetched::LoggedOut, false)
         }
-        Err(_) => (Fetched::Failed, false),
+        Err(e) => (Fetched::Broken(reason(&e)), false),
     }
+}
+
+const NO_LIMITS: &str = "Claude Code answered without your plan limits. They show for Pro and Max plans; updating Claude Code can also help.";
+
+/// What a failed call said, short enough for the panel: the first line of its error, or of its
+/// JSON answer's "result".
+fn reason(e: &RunError) -> String {
+    let said = match e {
+        // 124: WSL's own `timeout 55` stopped a hung claude
+        RunError::Timeout | RunError::Exit(124, _, _) => return "Claude Code did not answer within a minute.".into(),
+        RunError::Spawn(e) => format!("Could not start Claude Code: {e}"),
+        RunError::Exit(code, stderr, stdout) => {
+            let json = serde_json::from_str::<serde_json::Value>(stdout).ok();
+            let result = json.as_ref().and_then(|v| v["result"].as_str()).unwrap_or(stdout);
+            match [stderr.as_str(), result].iter().flat_map(|t| t.lines()).map(str::trim).find(|l| !l.is_empty()) {
+                Some(line) => line.to_string(),
+                None => format!("Claude Code stopped with code {code}."),
+            }
+        }
+    };
+    if said.chars().count() > 160 { said.chars().take(160).collect::<String>() + "…" } else { said }
 }
 
 #[cfg(test)]
@@ -800,7 +833,7 @@ mod tests {
         assert!(matches!(fetch(&state(), &r), Fetched::LoggedOut));
         let other = RunError::Exit(1, "boom".into(), r#"{"is_error":true,"result":"rate limited"}"#.into());
         let r = FakeRunner { map: vec![(r.map[0].0, Err(other))], calls: RefCell::new(vec![]) };
-        assert!(matches!(fetch(&state(), &r), Fetched::Failed));
+        assert!(matches!(fetch(&state(), &r), Fetched::Broken(m) if m == "boom"));
     }
 
     #[test]
@@ -865,7 +898,7 @@ mod tests {
         // logged in but still no limits stays a plain failure
         let mut r = both_installs();
         r.map.push(("cmd.exe /d /c claude auth status", Ok(r#"{"loggedIn": true}"#.into())));
-        assert!(matches!(fetch(&s, &r), Fetched::Failed));
+        assert!(matches!(fetch(&s, &r), Fetched::Broken(m) if m.contains("without your plan limits")));
     }
 
     #[test]
@@ -874,15 +907,50 @@ mod tests {
         r.map.retain(|(k, _)| *k != WIN_USAGE);
         r.map.push((WIN_USAGE, Err(RunError::Timeout)));
         let s = test_state(Settings::default());
-        assert!(matches!(fetch(&s, &r), Fetched::Failed));
+        assert!(matches!(fetch(&s, &r), Fetched::Broken(m) if m.contains("did not answer")));
         assert_eq!(s.snapshot().1, Some(Source::Local), "a timeout is not a reason to switch");
     }
 
     #[test]
     fn chosen_windows_never_moves() {
         let s = test_state(Settings { source: SourcePref::Windows, ..Settings::default() });
-        assert!(matches!(fetch(&s, &both_installs()), Fetched::Failed));
+        assert!(matches!(fetch(&s, &both_installs()), Fetched::Broken(_)));
         assert_eq!(s.snapshot().1, Some(Source::Local));
+    }
+
+    #[test]
+    fn a_broken_install_tells_why_until_a_reading_comes() {
+        let s = state();
+        s.try_start_refresh();
+        s.finish_refresh(Fetched::Broken("Claude Code on Windows requires git-bash".into()));
+        let vm = s.view(Local::now(), None);
+        assert_eq!(vm.pill, crate::view::PillState::NoData);
+        assert_eq!(vm.problem.as_deref(), Some("Claude Code on Windows requires git-bash"));
+        s.try_start_refresh();
+        s.finish_refresh(Fetched::Reading(reading(40.0)));
+        assert_eq!(s.view(Local::now(), None).problem, None);
+        // with an older reading on screen the numbers just go stale; no problem notice
+        s.try_start_refresh();
+        s.finish_refresh(Fetched::Broken("boom".into()));
+        assert_eq!(s.view(Local::now(), None).problem, None);
+    }
+
+    #[test]
+    fn reason_takes_the_first_line_claude_gave() {
+        assert_eq!(reason(&RunError::Exit(1, "\n  Error: needs git-bash\nmore".into(), String::new())), "Error: needs git-bash");
+        assert_eq!(reason(&RunError::Exit(1, String::new(), r#"{"is_error":true,"result":"rate limited"}"#.into())), "rate limited");
+        assert_eq!(reason(&RunError::Exit(3, String::new(), String::new())), "Claude Code stopped with code 3.");
+        assert!(reason(&RunError::Exit(1, "x".repeat(400), String::new())).chars().count() <= 161);
+        assert!(reason(&RunError::Timeout).contains("did not answer"));
+        // WSL's own `timeout 55` kills a hung claude with code 124 and no output
+        assert!(reason(&RunError::Exit(124, String::new(), String::new())).contains("did not answer"));
+    }
+
+    #[test]
+    fn an_unreadable_answer_shows_what_it_said_not_no_limits() {
+        let r = FakeRunner { map: vec![(WIN_USAGE, Ok("Error: something broke\nat line 2".into()))], calls: RefCell::new(vec![]) };
+        let s = test_state(Settings { source: SourcePref::Windows, ..Settings::default() });
+        assert!(matches!(fetch(&s, &r), Fetched::Broken(m) if m == "Error: something broke"));
     }
 
     #[test]

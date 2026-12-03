@@ -7,7 +7,7 @@ Notch is a small black notch joined to the top edge of your Windows screen (or a
 - Windows 10 or 11 with WebView2 (already part of Windows 11).
 - Claude Code installed and logged in, either on Windows or inside WSL.
 
-If Claude Code is not found, the panel offers **Install Claude Code**, which opens Anthropic's official installer in a PowerShell window; if it is installed but not logged in, **Log in to Claude Code** opens a terminal running `claude auth login`. The Claude desktop app alone is not enough: the notch reads your limits only through Claude Code. Git for Windows is not needed.
+If Claude Code is not found, the panel offers **Install Claude Code**, which opens Anthropic's official installer in a PowerShell window; if it is installed but not logged in, **Log in to Claude Code** opens a terminal running `claude auth login`. If Claude Code is found but gives no numbers, the notch says "Claude Code gave no reading" and the panel shows what Claude Code said, with **Log in to Claude Code** and **Install it again**. The Claude desktop app alone is not enough: the notch reads your limits only through Claude Code. Git for Windows is not needed.
 
 ## Install
 
@@ -31,7 +31,7 @@ It downloads the newest installer, installs it quietly and starts the notch.
 - The panel has pages, named along its top: **Usage**, **Prayer** (with prayer times on), **Sessions** (with Task alerts on), **Music** and **PC**. Click a name or press ← → to switch. A prayer alert opens Prayer and a session that needs you opens Sessions; otherwise the panel opens on the page you used last.
 - **Sessions** lists your Claude Code sessions. A session you typed into while the notch was running is a button: click it to bring that window to the front (restored if minimised), whether Claude runs in a WSL terminal, VS Code or the Claude desktop app. It brings the window, not a tab inside it.
 - **PC** shows your battery (%, charging or time left), CPU, memory and network (measured every 2 seconds only while this page is open), and the weather for your prayer zone's town: now, today's high and low, and the chance of rain. At 20% on battery you get one notification, again after you plug in.
-- **Music** shows the song Windows' own media controls show: from the Spotify or Apple Music app, or from YouTube Music, Spotify or Apple Music in Chrome or Edge, in a tab or installed as an app. You see the album picture, song, artist and app, with previous, play/pause and next.
+- **Music** shows the song Windows' own media controls show: from the Spotify or Apple Music app, or from YouTube Music, Spotify or Apple Music in Chrome or Edge, in a tab or installed as an app. You see the album picture, song, artist and app, with previous, play/pause and next. Small bars before "Now playing" bounce in the colour of the album picture while a song plays, and stop in grey with "Paused".
 - **Mic and camera dot**: while an app uses your microphone (amber dot) or camera (green dot), a dot sits just right of the lip, and the PC page names the app ("Microphone in use · Teams").
 - When a limit was full, the notch tells you the moment it resets: a Windows notification ("Claude is ready again"), a short pop ("Session limit reset") and your alert sound.
 - **Usage** shows small rings beside one line per limit with its reset time ("Session runs out around" when you use the session faster than the clock), then one sentence on where your week ends ("At this pace the week ends near 82%. You'll last.", or in amber when it runs out before the reset) and one bar per day of the current week: how much of the weekly limit each day used, against a dashed even pace of 14% a day. Today's bar is lighter (the day isn't over), days to come are dashed boxes, and a day with no reading (the PC was off) says "no data": its use lands on the next day's bar. Point at a bar for its numbers. Days before the notch started keeping history stay blank.
@@ -50,7 +50,7 @@ It downloads the newest installer, installs it quietly and starts the notch.
 
 The gear in the panel, or **Settings…** in the tray menu, opens the settings window. Changes are saved as you make them, and Esc closes the window. Groups:
 
-- **Display**: Show in, Show on, Stay behind windows, Animate while Claude works.
+- **Display**: Show in, Show on, Stay behind windows, Always show usage, Animate while Claude works.
 - **Claude**: Get usage from, Start WSL, Show when Claude needs you, Also when a task finishes.
 - **Prayer**: Prayer times, Zone, Remind before, Glow colour.
 - **PC**: Weather, Low battery alert, Mic and camera dot.
@@ -61,7 +61,8 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 - **Show in**: Top of screen (default) or Taskbar. In the taskbar the notch is a capsule just left of the tray that opens upward. When the taskbar gets crowded it shrinks to the rings, and when there is no room at all it moves to the top until room returns. An auto-hiding or vertical taskbar uses the top.
 - **Show on**: which screen the notch sits on, by the monitor's own name. If that screen is unplugged, it moves to your main screen.
 - **Stay behind windows**: off by default. On, the notch stays under other windows, so a maximised window covers it instead of the notch covering its title bar.
-- **Animate while Claude works**: on by default. Off, the empty part of the usage line turns blue while a session works (nothing moves) and the amber glow stays steady instead of blinking. In the taskbar, off shows a still blue dot on the ring instead of the light. Windows' "Animation effects" off does the same. Show on and Stay behind windows apply to Top only. The notch always sits in the middle of the screen.
+- **Always show usage**: off by default, so the notch rests as a thin line until you point at it. On, the ring, the % and the countdown stay showing, and the light while Claude works runs along the bottom of the notch.
+- **Animate while Claude works**: on by default. The light needs Task alerts on (Claude tab), since that is how the notch learns a session is working. Off, the empty part of the usage line turns blue while a session works (nothing moves) and the amber glow stays steady instead of blinking. In the taskbar, off shows a still blue dot on the ring instead of the light. Windows' "Animation effects" off does the same. Show on and Stay behind windows apply to Top only. The notch always sits in the middle of the screen.
 - **Get usage from**: Auto looks on Windows first, then in each WSL distro. Or pick Windows, or one WSL distro.
 - **Start WSL if it's stopped**: only for a WSL source. When off, the notch will not start WSL and shows old numbers instead.
 - **Show when Claude needs you** (Task alerts): adds the notch's own hooks to Claude Code's `settings.json` for the install it reads usage from, and removes them when you turn it off. Your other hooks stay as they are, and the first change keeps a copy as `settings.json.notch-backup`. It is greyed out until Claude Code is found, or while WSL is stopped and "Start WSL" is off.
@@ -96,7 +97,7 @@ The Music page and the mic and camera dot come from Windows itself (its media co
 
 Usage history is kept in `history.json` beside the settings file: one week % per day of the current week, nothing else. It starts over when your week resets.
 
-Task alerts use Claude Code's own hooks. Each hook copies the whole event Claude Code hands it into a file in the app's folder on your PC. That copy can include your prompt, Claude's last reply, or the command or file it asked permission for. The app reads each file and deletes it within about a second. When you quit the app it deletes that folder, and the hooks then write nothing until it starts again (only if the app crashes can files wait for its next start). Nothing is sent anywhere.
+Task alerts use Claude Code's own hooks. Each hook writes a small file in the app's folder on your PC with only what the notch needs: the session, its folder, the kind of event, the tool name and Claude Code's short notification text. Your prompts and Claude's replies are left out. The app reads each file and deletes it within about a second. When you quit the app it deletes that folder, and the hooks then write nothing until it starts again (only if the app crashes can files wait for its next start). Nothing is sent anywhere.
 
 Prayer times, when on, download your zone's times for this month from JAKIM's e-solat (`www.e-solat.gov.my`) with Windows' own `curl.exe`, and next month's on the last day of the month, so they are in before Maghrib. It also downloads when you change zone. Only the zone code and the month's first and last dates are sent. The times are kept beside the settings file. Last month's times are deleted after Subuh on the 1st, and another zone's times as soon as you change zone.
 

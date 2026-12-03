@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="notch.css">
 <script src="lip.js" defer></script>
 <script src="pages.js" defer></script>
+<script src="tint.js" defer></script>
 <script src="notch.js" defer></script>
 </head>
 <body>
@@ -52,6 +53,11 @@
         <button class="link-btn" type="button" id="login">Log in to Claude Code</button>
         <p class="notice__hint">Opens a terminal, then your browser to sign in to your Claude account.</p>
       </div>
+      <div class="notice" id="problem-notice" hidden>
+        <p class="notice__title">Claude Code is installed but gave no reading.</p>
+        <p class="notice__hint" id="problem-why"></p>
+        <p class="notice__acts"><button class="link-btn" type="button" id="problem-login">Log in to Claude Code</button><button class="link-btn" type="button" id="problem-install">Install it again</button></p>
+      </div>
       <p class="notice" id="update" aria-live="polite" hidden><button class="link-btn" type="button" id="update-btn"></button></p>
       <div class="page" id="page-usage" data-page="usage" role="tabpanel" aria-labelledby="tab-usage">
       <div class="usage-top">
@@ -94,7 +100,7 @@
       </div>
       <div class="page" id="page-music" data-page="music" role="tabpanel" aria-labelledby="tab-music" hidden>
         <section class="pc__sec" id="pc-media" aria-labelledby="pc-media-k" hidden>
-          <h2 class="pc__k" id="pc-media-k">Now playing</h2>
+          <h2 class="pc__k np__k" id="pc-media-k"><span class="np__wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="np__state" id="pc-media-state">Now playing</span></h2>
           <div class="np">
             <span class="np__art"><svg class="np__note" aria-hidden="true"><use href="#i-note"/></svg><img id="pc-media-art" alt="" width="72" height="72" hidden></span>
             <div class="np__text">

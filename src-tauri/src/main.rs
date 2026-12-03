@@ -540,7 +540,13 @@ fn run_in_window(app: AppHandle, program: &str, args: &[&str]) -> Result<(), Str
 
 /// No Claude Code: Anthropic's official installer in a PowerShell window (owner's choice, setup design).
 #[tauri::command]
-fn install_claude(app: AppHandle) -> Result<(), String> {
+fn install_claude(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    // Usage comes from WSL: install there, with the official Linux installer.
+    if let Some(source::Source::Wsl { distro }) = state.snapshot().1 {
+        let script = "curl -fsSL https://claude.ai/install.sh | bash; echo; \
+            echo 'Close this window, then press Log in to Claude Code in Notch.'; read -rp 'Press Enter to close this window.'";
+        return run_in_window(app, "wsl.exe", &["-d", &distro, "--", "bash", "-lc", script]);
+    }
     let script = "Write-Host 'Installing Claude Code with the official installer from claude.ai...'; \
         irm https://claude.ai/install.ps1 | iex; \
         Write-Host ''; Write-Host 'Close this window, then press Log in to Claude Code in Notch.'";

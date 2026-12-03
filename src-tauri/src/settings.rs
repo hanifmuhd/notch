@@ -87,6 +87,8 @@ pub struct Settings {
     pub show_in: ShowIn,
     /// Keep the notch below other windows so a maximised window covers it (spec 5.6).
     pub stay_behind: bool,
+    /// At the top, keep the numbers showing instead of resting as a thin line (off by default).
+    pub keep_peek: bool,
     /// Prayer times (prayer spec 5.4): off by default; JAKIM zone; reminder minutes 0/5/10/15.
     pub prayer_on: bool,
     pub prayer_zone: String,
@@ -131,6 +133,7 @@ impl Default for Settings {
             task_finished: true,
             show_in: ShowIn::Top,
             stay_behind: false,
+            keep_peek: false,
             prayer_on: false,
             prayer_zone: "WLY01".into(),
             prayer_remind: 10,
@@ -237,6 +240,7 @@ mod tests {
             task_finished: false,
             show_in: ShowIn::Taskbar,
             stay_behind: true,
+            keep_peek: true,
             prayer_on: true,
             prayer_zone: "SGR01".into(),
             prayer_remind: 5,
@@ -306,6 +310,7 @@ mod tests {
         assert_eq!(s.session_threshold, 80);
         assert!(s.stay_behind);
         assert!(s.animate);
+        assert!(!s.keep_peek); // a file from before the switch rests as a line, as it did
         let _ = fs::remove_dir_all(&dir);
     }
 
