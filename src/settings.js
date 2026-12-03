@@ -89,7 +89,7 @@ function renderSettings(screens) {
     zoneSel.replaceChildren(...groups.values());
   }
   zoneSel.value = settings.prayer_zone;
-  for (const name of ['bell', 'needs_sound', 'prayer_sound', 'claude_glow', 'prayer_glow']) {
+  for (const name of ['bell', 'needs_sound', 'prayer_sound', 'finished_sound', 'claude_glow', 'prayer_glow']) {
     for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.checked = r.value === settings[name];
   }
   renderSounds();
@@ -182,6 +182,10 @@ async function play(kind) {
 async function loadFiles() {
   files = (await call('sound_files')) || files;
   if (settings) renderSounds();
+}
+
+for (const r of document.querySelectorAll('input[name="finished_sound"]')) {
+  r.addEventListener('change', () => save({ finished_sound: r.value }));
 }
 
 for (const name of ['bell', 'needs_sound', 'prayer_sound']) {

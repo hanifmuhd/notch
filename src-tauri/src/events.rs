@@ -29,6 +29,8 @@ pub struct Notice {
     pub title: String,
     pub body: String,
     pub flash: String,
+    /// A finished reply (the page plays the finished bell), not a needs-you.
+    pub finished: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -151,12 +153,12 @@ impl Sessions {
         let (status, notice) = match e.kind {
             Kind::NeedsYou(msg) => {
                 let body = if msg.is_empty() { p.clone() } else { format!("{p}: {msg}") };
-                let n = Notice { title: "Claude needs you".into(), body, flash: format!("{p} needs you") };
+                let n = Notice { title: "Claude needs you".into(), body, flash: format!("{p} needs you"), finished: false };
                 (Status::NeedsYou, Some(n))
             }
             Kind::Finished if finished_on => {
                 let long = self.prompts.get(&id).is_none_or(|t| at - *t >= LONG_REPLY);
-                let n = Notice { title: "Claude finished".into(), body: p.clone(), flash: format!("{p} finished") };
+                let n = Notice { title: "Claude finished".into(), body: p.clone(), flash: format!("{p} finished"), finished: true };
                 (Status::Finished, long.then_some(n))
             }
             Kind::Finished => return None, // "Also when a task finishes" is off
@@ -322,7 +324,7 @@ mod tests {
         let n = s.apply(ev("a", Kind::Finished), t + Duration::seconds(60), t + Duration::seconds(60), false, true);
         assert_eq!(
             n,
-            Some(Notice { title: "Claude finished".into(), body: "own".into(), flash: "own finished".into() })
+            Some(Notice { title: "Claude finished".into(), body: "own".into(), flash: "own finished".into(), finished: true })
         );
         // No prompt seen (app started mid-task) counts as long.
         let mut s = Sessions::default();

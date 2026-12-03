@@ -19,3 +19,6 @@ The owner wants music on its own page, not inside PC.
 - Rust: new command `media_now() -> Option<MediaView>`; `pc_stats` no longer reads media (`PcView.media` removed), so the PC page is cheaper.
 - Page script: the Music page asks `media_now` every 2 s while open (same one-at-a-time rule), the 1 s bar timer runs only then; buttons and the bar ask again after a press. A focused button whose player goes away hands focus to the Music tab.
 - Empty state shown only after the first answer says nothing plays.
+
+## Apple Music web app (2026-12-03, owner's choice)
+Tested on the owner's PC: the Apple Music web app (installed from Chrome or Edge) reports the time of its whole queue as one stream (position never resets at a song change, length grows as it loads), some songs send no times, and a jump lands right but pauses the song and freezes the times. Working out real times (song-change offsets plus Apple's search for the length) was possible but dragging stays unreliable, so the owner chose to hide the time bar for this player only (`media::timeline_trusted`). Other players keep the bar and dragging.

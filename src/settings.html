@@ -115,6 +115,15 @@
         <p class="setting__hint is-error" role="alert" hidden></p>
         <input class="sr-only" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" tabindex="-1" aria-hidden="true">
       </div>
+      <div class="setting__row">
+        <span id="s-finished-label">Claude finishes</span>
+        <span class="row-end">
+          <span class="segmented" role="radiogroup" aria-labelledby="s-finished-label">
+            <label><input type="radio" name="finished_sound" value="bell"><span>Bell</span></label>
+            <label><input type="radio" name="finished_sound" value="off"><span>Off</span></label>
+          </span>
+        </span>
+      </div>
       <div class="sound" data-kind="azan">
         <div class="setting__row">
           <span id="s-prayer-sound-label">Prayer time</span>
