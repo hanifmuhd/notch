@@ -52,6 +52,11 @@
         <button class="link-btn" type="button" id="login">Log in to Claude Code</button>
         <p class="notice__hint">Opens a terminal, then your browser to sign in to your Claude account.</p>
       </div>
+      <div class="notice" id="problem-notice" hidden>
+        <p class="notice__title">Claude Code is installed but gave no reading.</p>
+        <p class="notice__hint" id="problem-why"></p>
+        <p class="notice__acts"><button class="link-btn" type="button" id="problem-login">Log in to Claude Code</button><button class="link-btn" type="button" id="problem-install">Install it again</button></p>
+      </div>
       <p class="notice" id="update" aria-live="polite" hidden><button class="link-btn" type="button" id="update-btn"></button></p>
       <div class="page" id="page-usage" data-page="usage" role="tabpanel" aria-labelledby="tab-usage">
       <div class="usage-top">

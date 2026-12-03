@@ -116,7 +116,8 @@ function renderPill(vm) {
     left.append(icon(flash.icon, flash.prayer ? 'icon is-prayer' : 'icon is-alert'), el('span', 'ear__flash' + (flash.prayer ? ' is-prayer' : ''), text));
   } else if (!hasNumbers(vm)) {
     const msg = vm.pill === 'no_claude' ? 'Install Claude Code to see your limits'
-      : vm.pill === 'logged_out' ? 'Log in to Claude Code' : vm.refreshing ? 'Updating…' : 'Claude usage';
+      : vm.pill === 'logged_out' ? 'Log in to Claude Code' : vm.refreshing ? 'Updating…'
+      : vm.problem ? 'Claude Code gave no reading' : 'Claude usage';
     left.append(el('span', 'ear__muted', msg));
   } else {
     const s = vm.session;
@@ -610,6 +611,8 @@ function render(vm) {
   $('#runs').hidden = !show || !vm.session.runs_out_text;
   $('#notice').hidden = vm.pill !== 'no_claude';
   $('#login-notice').hidden = vm.pill !== 'logged_out';
+  $('#problem-notice').hidden = !vm.problem;
+  $('#problem-why').textContent = vm.problem || '';
   renderHistory(vm);
   renderProjects(vm);
   renderWeather(vm);
@@ -617,7 +620,7 @@ function render(vm) {
   renderPrayer(vm);
   renderSessions(vm);
   renderPages(vm);
-  $('#updated').textContent = vm.refreshing ? 'Updating…' : vm.pill === 'no_claude' ? '' : vm.updated_text;
+  $('#updated').textContent = vm.refreshing ? 'Updating…' : vm.pill === 'no_claude' || vm.problem ? '' : vm.updated_text; // the notice says it
   const refresh = $('#refresh');
   refresh.setAttribute('aria-label', vm.refreshing ? 'Refreshing' : 'Refresh now');
   if (vm.refreshing) refresh.setAttribute('aria-busy', 'true');
@@ -858,6 +861,8 @@ $('#open-settings').addEventListener('click', () => call('open_settings'));
 $('#refresh').addEventListener('click', () => call('refresh_now'));
 $('#install').addEventListener('click', () => call('install_claude'));
 $('#login').addEventListener('click', () => call('login_claude'));
+$('#problem-login').addEventListener('click', () => call('login_claude'));
+$('#problem-install').addEventListener('click', () => call('install_claude'));
 
 // ---------- update ----------
 
