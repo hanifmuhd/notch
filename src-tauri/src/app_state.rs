@@ -224,8 +224,9 @@ impl AppState {
     pub fn save_settings(&self, new: Settings) -> io::Result<(bool, Vec<AlertEvent>)> {
         let mut new = settings::clamp(new);
         let mut s = self.lock();
-        if s.settings.movable && !new.movable {
-            (new.shift_top, new.shift_taskbar) = (0, 0); // off: back to the usual place, for good
+        if (s.settings.movable && !new.movable) || s.settings.screen != new.screen {
+            // off: back to the usual place for good; another screen: its own usual place
+            (new.shift_top, new.shift_taskbar) = (0, 0);
         } else {
             // only a drag moves the notch: the settings window's copy may be older than the last drag
             (new.shift_top, new.shift_taskbar) = (s.settings.shift_top, s.settings.shift_taskbar);
@@ -937,6 +938,14 @@ mod tests {
         s.set_shift(true, -300);
         s.save_settings(Settings { animate: false, ..stale }).unwrap();
         assert_eq!(s.settings().shift_top, -300);
+    }
+
+    #[test]
+    fn another_screen_starts_from_the_usual_spot() {
+        let s = test_state(Settings { movable: true, screen: Some("A".into()), ..Settings::default() });
+        s.set_shift(true, -300);
+        s.save_settings(Settings { screen: Some("B".into()), ..s.settings() }).unwrap();
+        assert_eq!(s.settings().shift_top, 0);
     }
 
     #[test]

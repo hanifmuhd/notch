@@ -625,7 +625,8 @@ fn place_window(app: &AppHandle) -> Result<(), String> {
     let ((x, y), used) = match (current, bar) {
         // The capsule sits CAPSULE_MARGIN in from the window's bottom-right, so it ends that far left
         // of the tray and its working glow has room on every side; the panel grows up.
-        (Mode::Taskbar | Mode::TaskbarMini, Some(t)) => {
+        // a bar measured on another screen (Show on just changed) waits for the next measure
+        (Mode::Taskbar | Mode::TaskbarMini, Some(t)) if taskbar::on_screen((t.left, t.top, t.right, t.bottom), picked.1) => {
             let capsule = if current == Mode::Taskbar { CAPSULE_FULL } else { CAPSULE_MINI };
             let shift = moved.as_ref().map_or(0, |s| phys(f64::from(s.shift_taskbar)));
             let (x, used) = taskbar_x(t.tray_left, t.apps_right, pw, shift, phys(capsule + CAPSULE_MARGIN));
