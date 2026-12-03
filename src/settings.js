@@ -306,6 +306,11 @@ window.__TAURI__.app.getVersion().then((v) => { $('#s-version').textContent = `V
     settings = s;
     renderSettings(screens || []);
   }
+  // A screen plugged in or taken out while this window is open: read the list again on focus.
+  window.addEventListener('focus', async () => {
+    const list = await call('list_screens');
+    if (list && settings) renderSettings(list);
+  });
   // `wsl -l` can take seconds, so the distro list fills in afterwards.
   distros = (await call('list_distros')) || [];
   if (settings) renderSettings();
