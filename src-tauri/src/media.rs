@@ -16,22 +16,12 @@ pub struct MediaView {
     pub can_prev: bool,
     pub can_toggle: bool,
     pub can_next: bool,
-    /// Where the song is and how long it is; both None when the app gives no length.
-    pub pos_ms: Option<u64>,
-    pub len_ms: Option<u64>,
-    pub can_seek: bool,
 }
 
 /// The view for a session, or None when it has no title (a page playing with no song details).
 pub fn view(title: &str, base: MediaView) -> Option<MediaView> {
     let title = title.trim();
     (!title.is_empty()).then(|| MediaView { title: title.to_string(), ..base })
-}
-
-/// Where the song is now: Windows' last reported position plus the time since, while playing.
-pub fn position_ms(pos_ms: u64, since_update_ms: u64, playing: bool, len_ms: u64) -> u64 {
-    let pos = if playing { pos_ms.saturating_add(since_update_ms) } else { pos_ms };
-    pos.min(len_ms)
 }
 
 /// Pictures over this are skipped: the page gets a plain square instead.
@@ -74,29 +64,12 @@ pub fn app_name(aumid: &str, display: Option<String>) -> String {
     }
 }
 
-/// Whether a player's times can be shown. The Apple Music web app (installed from Chrome or Edge)
-/// sends the time of its whole queue as one stream, not of the song, and a jump pauses it, so its
-/// bar is hidden (owner's choice, 2026-12-03).
-pub fn timeline_trusted(aumid: &str, app: &str) -> bool {
-    !(aumid.contains("_crx_") && app == "Apple Music")
-}
-
 /// Presses a button of the current player: "prev", "toggle" or "next".
 pub fn control(action: &str) -> Result<(), String> {
     if !matches!(action, "prev" | "toggle" | "next") {
         return Err("unknown action".into());
     }
     win::control(action)
-}
-
-/// The player's position for `ms` into the song: the page counts from the timeline's start.
-pub fn seek_ticks(ms: u64, start_ticks: i64) -> i64 {
-    start_ticks + ms as i64 * 10_000
-}
-
-/// Moves the current player to `ms` from the song's start.
-pub fn seek(ms: u64) -> Result<(), String> {
-    win::seek(ms)
 }
 
 /// The current player, or None (nothing playing, or Windows could not say).
@@ -126,17 +99,6 @@ mod win {
         Manager::RequestAsync()?.join()?.GetCurrentSession()
     }
 
-    /// 100 ns ticks to ms, never negative.
-    fn ms(ticks: i64) -> u64 {
-        (ticks.max(0) / 10_000) as u64
-    }
-
-    /// Windows' clock (100 ns ticks since 1601), for "how long since the position was reported".
-    fn now_ticks() -> i64 {
-        let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
-        (unix.as_millis() as i64 + 11_644_473_600_000) * 10_000
-    }
-
     pub fn now() -> Option<MediaView> {
         let s = session().ok()?;
         let props = s.TryGetMediaPropertiesAsync().ok()?.join().ok()?;
@@ -146,17 +108,6 @@ mod win {
         let aumid = s.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
         let (title, artist) = (props.Title().ok()?.to_string(), props.Artist().map(|a| a.to_string()).unwrap_or_default());
         let app = app_name(&aumid, display_name(&aumid));
-        let (mut pos_ms, mut len_ms) = (None, None);
-        if let Some(t) = s.GetTimelineProperties().ok().filter(|_| timeline_trusted(&aumid, &app)) {
-            let start = t.StartTime().map(|d| d.Duration).unwrap_or(0);
-            let len = ms(t.EndTime().map(|d| d.Duration).unwrap_or(0) - start);
-            if len > 0 {
-                let pos = ms(t.Position().map(|d| d.Duration).unwrap_or(0) - start);
-                let since = ms(now_ticks() - t.LastUpdatedTime().map(|d| d.UniversalTime).unwrap_or_else(|_| now_ticks()));
-                pos_ms = Some(position_ms(pos, since, playing, len));
-                len_ms = Some(len);
-            }
-        }
         let art_id = art_for(&aumid, &title, &artist, &props);
         let base = MediaView {
             artist,
@@ -166,9 +117,6 @@ mod win {
             can_prev: c.IsPreviousEnabled().unwrap_or(false),
             can_toggle: c.IsPlayPauseToggleEnabled().unwrap_or(false),
             can_next: c.IsNextEnabled().unwrap_or(false),
-            can_seek: len_ms.is_some() && c.IsPlaybackPositionEnabled().unwrap_or(false),
-            pos_ms,
-            len_ms,
             ..MediaView::default()
         };
         view(&title, base)
@@ -209,19 +157,6 @@ mod win {
             }
             None => 0,
         }
-    }
-
-    #[cfg(test)]
-    pub fn raw_timeline() -> String {
-        let Ok(s) = session() else { return "no session".into() };
-        let id = s.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
-        let Ok(t) = s.GetTimelineProperties() else { return format!("{id}: no timeline") };
-        let d = |r: windows::core::Result<windows::Foundation::TimeSpan>| r.map(|x| x.Duration).unwrap_or(-1);
-        format!(
-            "{id}: start={} end={} min_seek={} max_seek={} pos={} updated_ago_ms={}",
-            d(t.StartTime()), d(t.EndTime()), d(t.MinSeekTime()), d(t.MaxSeekTime()), d(t.Position()),
-            (now_ticks() - t.LastUpdatedTime().map(|x| x.UniversalTime).unwrap_or(0)) / 10_000
-        )
     }
 
     pub fn art() -> Option<String> {
@@ -267,15 +202,6 @@ mod win {
         }
     }
 
-    pub fn seek(ms: u64) -> Result<(), String> {
-        let s = session().map_err(|e| e.to_string())?;
-        let start = s.GetTimelineProperties().and_then(|t| t.StartTime()).map(|d| d.Duration).unwrap_or(0);
-        match s.TryChangePlaybackPositionAsync(seek_ticks(ms, start)).and_then(|o| o.join()) {
-            Ok(true) => Ok(()),
-            Ok(false) => Err("the player refused".into()),
-            Err(e) => Err(e.to_string()),
-        }
-    }
 }
 
 #[cfg(not(windows))]
@@ -283,7 +209,6 @@ mod win {
     use super::MediaView;
     pub fn now() -> Option<MediaView> { None }
     pub fn control(_: &str) -> Result<(), String> { Err("Windows only".into()) }
-    pub fn seek(_: u64) -> Result<(), String> { Err("Windows only".into()) }
     pub fn art() -> Option<String> { None }
 }
 
@@ -299,13 +224,6 @@ mod tests {
     #[test]
     fn title_is_trimmed() {
         assert_eq!(view(" Lagu Rindu ", MediaView::default()).unwrap().title, "Lagu Rindu");
-    }
-
-    #[test]
-    fn position_moves_only_while_playing() {
-        assert_eq!(position_ms(60_000, 1_500, true, 225_000), 61_500);
-        assert_eq!(position_ms(60_000, 1_500, false, 225_000), 60_000);
-        assert_eq!(position_ms(224_000, 5_000, true, 225_000), 225_000);
     }
 
     #[test]
@@ -325,21 +243,6 @@ mod tests {
     }
 
     #[test]
-    fn seek_counts_from_the_timeline_start() {
-        assert_eq!(seek_ticks(60_000, 0), 600_000_000);
-        assert_eq!(seek_ticks(60_000, 50_000_000), 650_000_000);
-    }
-
-    #[test]
-    fn apple_music_web_times_are_not_trusted() {
-        assert!(!timeline_trusted("Chrome._crx_blgdilankhlgpdndahbehalgkh", "Apple Music"));
-        assert!(!timeline_trusted("MSEdge._crx_abc", "Apple Music"));
-        assert!(timeline_trusted("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "Apple Music")); // the Store app
-        assert!(timeline_trusted("Chrome._crx_cinhimbnkkaeohfgghhklpknlkffjgod", "YouTube Music"));
-        assert!(timeline_trusted("Chrome", "Google Chrome"));
-    }
-
-    #[test]
     fn display_name_wins() {
         assert_eq!(app_name("Chrome._crx_cinhimbnkkaeohfgghhklpknlkffjgod", Some("YouTube Music".into())), "YouTube Music");
     }
@@ -356,7 +259,6 @@ mod tests {
     fn print_now_playing() {
         let v = now();
         println!("{v:?} art {:?} chars", art().map(|a| a.len()));
-        println!("RAW {}", win::raw_timeline());
     }
 
     #[test]

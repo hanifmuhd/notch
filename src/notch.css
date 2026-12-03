@@ -223,18 +223,6 @@ button { font: inherit; color: inherit; }
 .np__btn--play:hover { background: #fff; }
 .np__btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
 .np__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.np__time { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; margin-top: 10px; font-size: 11.5px; color: var(--ink-muted); }
-.np__time[hidden] { display: none; }
-/* --p is the played share; the knob shows only where the player accepts jumps */
-.np__seek { --p: 0%; appearance: none; -webkit-appearance: none; width: 100%; height: 14px; margin: 0; background: transparent; cursor: pointer; }
-.np__seek::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--ink) var(--p), var(--track) var(--p)); }
-.np__seek::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border: 0; border-radius: 50%; background: var(--ink); }
-.np__seek:hover::-webkit-slider-thumb { transform: scale(1.15); }
-.np__seek:focus-visible { outline: none; }
-.np__seek:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--focus); outline-offset: 2px; }
-.np__seek:disabled { cursor: default; }
-.np__seek:disabled::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--ink-muted) var(--p), var(--track) var(--p)); }
-.np__seek:disabled::-webkit-slider-thumb { opacity: 0; }
 .sessions__none, .music__none { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
 .sessions__none[hidden], .music__none[hidden] { display: none; }
 .prayer { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
@@ -392,7 +380,7 @@ button { font: inherit; color: inherit; }
   .glow.is-blink { animation: none; }
   .ring__arc, .prayer__bar i { transition: none; }
   .icon-btn:active, .np__btn:active { transform: none; }
-  .np__btn, .np__seek:hover::-webkit-slider-thumb { transition: none; transform: none; }
+  .np__btn { transition: none; transform: none; }
   .cap { transition: none; }
   .tabs__lip, .tab { transition: none; }
   .icon-btn[aria-busy="true"] svg { animation: none; }
