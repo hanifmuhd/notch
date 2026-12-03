@@ -175,9 +175,14 @@ fn refresh(app: &AppHandle) {
     *LAST_REFRESH_START.lock().unwrap_or_else(|e| e.into_inner()) = Utc::now();
     loop {
         emit(app, None);
+        let before = state.snapshot().1;
         // A panic must still release the in-flight slot.
         let result = catch_unwind(AssertUnwindSafe(|| app_state::fetch(&state, &SystemRunner)))
             .unwrap_or(app_state::Fetched::Failed);
+        // Auto moved from the Windows install to WSL: the task alerts hooks go with it.
+        if matches!(before, Some(source::Source::Local)) && matches!(state.snapshot().1, Some(source::Source::Wsl { .. })) {
+            move_hooks(app.clone(), before);
+        }
         let events = state.finish_refresh(result);
         emit(app, announce(&events));
         on_alert(app, events);
@@ -310,7 +315,11 @@ fn refresh_hooks(app: AppHandle) {
         for _ in 0..120 {
             let (s, source) = app.state::<AppState>().snapshot();
             if let Some(src) = source.filter(|s| *s != source::Source::NotFound) {
-                if hooks::status(Some(&src), s.start_wsl, &SystemRunner).on {
+                // A manual upgrade's uninstall took the Windows hooks out and left this note.
+                let marker = app.state::<AppState>().data_dir().join(hooks::REHOOK_MARKER);
+                let rehook = src == source::Source::Local && marker.exists();
+                let _ = std::fs::remove_file(&marker);
+                if rehook || hooks::status(Some(&src), s.start_wsl, &SystemRunner).on {
                     let dir = app.state::<AppState>().events_dir();
                     if let Err(e) = hooks::set(Some(&src), s.start_wsl, true, &dir, &SystemRunner) {
                         eprintln!("hooks: refresh: {e}");
@@ -547,11 +556,8 @@ fn login_claude(app: AppHandle, state: State<AppState>) -> Result<(), String> {
             "wsl.exe",
             &["-d", &distro, "--", "bash", "-lc", "claude auth login; echo; read -rp 'Press Enter to close this window.'"],
         ),
-        Some(source::Source::Local) => run_in_window(
-            app,
-            "powershell.exe",
-            &["-NoExit", "-NoProfile", "-Command", "claude auth login; Write-Host ''; Write-Host 'You can close this window.'"],
-        ),
+        // cmd finds claude.exe and an npm claude.cmd alike (PowerShell would block claude.ps1).
+        Some(source::Source::Local) => run_in_window(app, "cmd.exe", &["/d", "/k", "claude auth login && echo. && echo You can close this window."]),
         _ => Err("Claude Code is not installed yet".into()),
     }
 }
@@ -1045,8 +1051,9 @@ static EVENTS_DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock
 
 fn main() {
     // Run by Claude Code's hooks and by the uninstaller: do the job and leave, no window, no notch.
-    let args: Vec<String> = std::env::args().collect();
-    match args.get(1).map(String::as_str) {
+    // args_os: a path that is not valid Unicode must not panic inside a hook.
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    match args.get(1).and_then(|a| a.to_str()) {
         Some("--hook") => {
             if let Some(dir) = args.get(2) {
                 let _ = hooks::run_hook(std::path::Path::new(dir), &mut std::io::stdin());
@@ -1054,7 +1061,11 @@ fn main() {
             return; // always exit 0: a hook must never get in Claude's way
         }
         Some("--unhook") => {
-            if let Err(e) = hooks::unhook_windows(&SystemRunner) {
+            // The app's own folder (tauri.conf.json identifier); no Tauri runs in this mode.
+            let marker = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default())
+                .join("com.hanifmuhd.claudenotch")
+                .join(hooks::REHOOK_MARKER);
+            if let Err(e) = hooks::unhook_windows(&SystemRunner, &marker) {
                 eprintln!("unhook: {}", e.message());
             }
             return;

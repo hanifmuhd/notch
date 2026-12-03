@@ -38,6 +38,12 @@ pub struct SystemRunner;
 impl Runner for SystemRunner {
     fn run(&self, program: &str, args: &[&str], timeout: Duration) -> Result<String, RunError> {
         let mut cmd = Command::new(program);
+        // Start in Windows' own folder, and keep cmd and where from trying the working folder
+        // before PATH, so a claude.exe planted in whatever folder Notch started from is not run.
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            cmd.current_dir(std::path::Path::new(&root).join("System32"));
+        }
+        cmd.env("NoDefaultCurrentDirectoryInExePath", "1");
         cmd.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -259,25 +265,6 @@ pub fn wsl_running(runner: &dyn Runner, distro: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(windows)]
-    #[test]
-    #[ignore] // runs the real Windows claude: cargo test print_windows_usage -- --ignored --nocapture
-    fn print_windows_usage() {
-        // as the app runs: the installer's folder first on PATH (main), started outside WSL
-        let home = std::env::var_os("USERPROFILE").unwrap();
-        let bin = std::path::Path::new(&home).join(".local").join("bin");
-        let old = std::env::var_os("PATH").unwrap_or_default();
-        std::env::set_var("PATH", std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&old))).unwrap());
-        std::env::set_current_dir(r"C:\").unwrap();
-        let (program, args) = usage_command(&Source::Local);
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        let t = std::time::Instant::now();
-        let out = SystemRunner.run(&program, &args, CLI_TIMEOUT);
-        let raw = out.unwrap_or_default();
-        let v: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
-        println!("WINRESULT {:?} after {:?}", v["result"], t.elapsed());
-        println!("WINPARSE {:?}", crate::usage::parse_usage(&raw, chrono::Utc::now()).map(|r| (r.session.used_pct, r.week.used_pct)));
-    }
 
     use super::*;
 

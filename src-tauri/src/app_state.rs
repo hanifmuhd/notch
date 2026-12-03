@@ -461,12 +461,14 @@ pub fn fetch(state: &AppState, runner: &dyn Runner) -> Fetched {
             return Fetched::Failed;
         }
     }
-    let got = run_usage(runner, &source);
-    // Auto with both installs: a Windows Claude Code that is not logged in (or gives no limits)
-    // loses to a WSL one that gives numbers; the WSL one is then kept.
-    if matches!(got, Fetched::Failed | Fetched::LoggedOut) && settings.source == SourcePref::Auto && source == Source::Local {
-        if let Some(wsl) = crate::source::detect_wsl(runner, settings.start_wsl).filter(|w| *w != Source::NotFound) {
-            let again = run_usage(runner, &wsl);
+    let (got, no_limits) = run_usage(runner, &source);
+    // Auto with both installs: a Windows Claude Code that is not logged in, or answers without
+    // limits, loses to a WSL one that gives numbers, which is then kept. A failed call (timeout,
+    // network) is not a reason to switch. Only running distros are asked: no boot every refresh.
+    let wrong_install = matches!(got, Fetched::LoggedOut) || no_limits;
+    if wrong_install && settings.source == SourcePref::Auto && source == Source::Local {
+        if let Some(wsl) = crate::source::detect_wsl(runner, false).filter(|w| *w != Source::NotFound) {
+            let (again, _) = run_usage(runner, &wsl);
             if matches!(again, Fetched::Reading(_)) && state.set_detected(&settings.source, Some(wsl)) {
                 return again;
             }
@@ -479,32 +481,35 @@ pub fn fetch(state: &AppState, runner: &dyn Runner) -> Fetched {
 fn logged_out_by_status(runner: &dyn Runner, source: &Source) -> bool {
     let (program, args) = crate::source::auth_status_command(source);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    runner
-        .run(&program, &args, CLI_TIMEOUT)
+    // It exits 1 when logged out, with the JSON still on stdout.
+    let out = match runner.run(&program, &args, CLI_TIMEOUT) {
+        Ok(out) | Err(RunError::Exit(_, _, out)) => out,
+        Err(_) => return false,
+    };
+    serde_json::from_str::<serde_json::Value>(&out)
         .ok()
-        .and_then(|out| serde_json::from_str::<serde_json::Value>(&out).ok())
         .is_some_and(|v| v["loggedIn"] == false)
 }
 
-/// Asks one install for the usage.
-fn run_usage(runner: &dyn Runner, source: &Source) -> Fetched {
+/// Asks one install for the usage. The flag: it answered, but without limits.
+fn run_usage(runner: &dyn Runner, source: &Source) -> (Fetched, bool) {
     let (program, args) = usage_command(source);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match runner.run(&program, &args, CLI_TIMEOUT) {
         Ok(raw) => match parse_usage(&raw, Utc::now()) {
-            Ok(r) => Fetched::Reading(r),
-            Err(UsageError::LoggedOut) => Fetched::LoggedOut,
+            Ok(r) => (Fetched::Reading(r), false),
+            Err(UsageError::LoggedOut) => (Fetched::LoggedOut, false),
             // A logged-out Claude Code answers with a cost summary and no limits, not "/login":
             // ask it (claude auth status) so the panel offers Log in instead of "No reading yet".
-            Err(_) if logged_out_by_status(runner, source) => Fetched::LoggedOut,
-            Err(_) => Fetched::Failed,
+            Err(_) if logged_out_by_status(runner, source) => (Fetched::LoggedOut, false),
+            Err(_) => (Fetched::Failed, true),
         },
         Err(RunError::Exit(_, stderr, stdout))
             if looks_logged_out(&stderr) || parse_usage(&stdout, Utc::now()) == Err(UsageError::LoggedOut) =>
         {
-            Fetched::LoggedOut
+            (Fetched::LoggedOut, false)
         }
-        Err(_) => Fetched::Failed,
+        Err(_) => (Fetched::Failed, false),
     }
 }
 
@@ -829,7 +834,7 @@ mod tests {
             map: vec![
                 ("where.exe claude", Ok("C:\\x\\claude.exe\r\n".into())),
                 (WIN_USAGE, Ok(win.into())),
-                ("wsl.exe -l -q", Ok("Ubuntu\r\n".into())),
+                ("wsl.exe -l --running -q", Ok("Ubuntu\r\n".into())),
                 ("wsl.exe -d Ubuntu -- bash -lc command -v claude", Ok("/home/u/.local/bin/claude\n".into())),
                 (WSL_USAGE, Ok(wsl)),
             ],
@@ -853,13 +858,24 @@ mod tests {
     fn a_logged_out_install_shows_log_in_not_no_reading() {
         // A logged-out Claude Code answers /usage with a cost summary, not "please /login".
         let mut r = both_installs();
-        r.map.push(("cmd.exe /d /c claude auth status", Ok(r#"{"loggedIn": false, "authMethod": "none"}"#.into())));
+        // claude auth status exits 1 when logged out, with the JSON on stdout
+        r.map.push(("cmd.exe /d /c claude auth status", Err(RunError::Exit(1, String::new(), r#"{"loggedIn": false, "authMethod": "none"}"#.into()))));
         let s = test_state(Settings { source: SourcePref::Windows, ..Settings::default() });
         assert!(matches!(fetch(&s, &r), Fetched::LoggedOut));
         // logged in but still no limits stays a plain failure
         let mut r = both_installs();
         r.map.push(("cmd.exe /d /c claude auth status", Ok(r#"{"loggedIn": true}"#.into())));
         assert!(matches!(fetch(&s, &r), Fetched::Failed));
+    }
+
+    #[test]
+    fn a_failed_windows_call_does_not_move_auto_to_wsl() {
+        let mut r = both_installs();
+        r.map.retain(|(k, _)| *k != WIN_USAGE);
+        r.map.push((WIN_USAGE, Err(RunError::Timeout)));
+        let s = test_state(Settings::default());
+        assert!(matches!(fetch(&s, &r), Fetched::Failed));
+        assert_eq!(s.snapshot().1, Some(Source::Local), "a timeout is not a reason to switch");
     }
 
     #[test]
