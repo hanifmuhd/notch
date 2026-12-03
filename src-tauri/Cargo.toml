@@ -2,6 +2,8 @@
 name = "claude-notch"
 version = "1.12.6"
 edition = "2021"
+license = "MIT"
+authors = ["hanifmuhd"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

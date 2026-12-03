@@ -17,3 +17,5 @@ The notch appears when the install ends, and it updates itself from then on.
 Needs Windows 10 or 11 and [Claude Code](https://docs.claude.com/en/docs/claude-code/setup) installed and logged in, on Windows or in WSL. Notch never reads your Claude login: it only asks the `claude` command for your usage.
 
 More: [full guide](docs/GUIDE.md) (settings, privacy, uninstall) · [maintainer notes](docs/MAINTAINING.md).
+
+Copyright © 2026 hanifmuhd. Released under the [MIT License](LICENSE): you may use, change and share it, keeping this copyright notice.
