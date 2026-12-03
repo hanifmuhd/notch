@@ -261,7 +261,9 @@ button { font: inherit; color: inherit; }
 
 /* footer */
 .panel__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: var(--ink-muted); }
-.panel__actions { display: flex; gap: 2px; margin-right: -10px; }
+.panel__actions { display: flex; gap: 2px; margin: 0 -10px 0 auto; } /* auto: the gear keeps its corner when the time is hidden */
+/* The time of the last usage reading and its refresh belong to Usage; other pages keep only the gear. */
+.panel__foot [hidden] { display: none; }
 .icon-btn {
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
   background: transparent; color: var(--ink-muted); border: 0; border-radius: 999px; cursor: pointer;

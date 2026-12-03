@@ -407,6 +407,7 @@ function renderPages(vm) {
     t.tabIndex = on ? 0 : -1;
   }
   for (const p of document.querySelectorAll('.page')) p.hidden = p.dataset.page !== page;
+  $('#updated').hidden = $('#refresh').hidden = page !== 'usage'; // usage's own time and refresh
   placeTabLip();
   syncAsks();
 }
