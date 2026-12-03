@@ -825,6 +825,28 @@ fn apply_z_order(app: &AppHandle) {
     }
 }
 
+/// Windows minimises the windows of a screen that goes away (Win+P "Second screen only",
+/// unplugging, a login that switches screens). The notch has no taskbar button to come back from,
+/// so while it should show it is restored, without taking the focus. True when it was minimised.
+fn restore_if_minimized(app: &AppHandle) -> bool {
+    #[cfg(windows)]
+    {
+        if !SHOWN.load(Ordering::Relaxed) {
+            return false;
+        }
+        let Some(hwnd) = app.get_webview_window("notch").and_then(|w| w.hwnd().ok()) else {
+            return false;
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{IsIconic, ShowWindowAsync, SW_SHOWNOACTIVATE};
+        if unsafe { IsIconic(hwnd) }.as_bool() {
+            let _ = unsafe { ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE) };
+            return true;
+        }
+    }
+    let _ = app;
+    false
+}
+
 /// Shows or hides the notch to match `show_notch` and the full-screen state, only on a change.
 /// ShowWindow(SW_SHOWNOACTIVATE) so showing never steals focus (spec 5.7); no lock is held here.
 fn apply_visibility(app: &AppHandle) {
@@ -1087,13 +1109,14 @@ fn main() {
                 }
                 std::thread::sleep(REFRESH_CHECK);
             });
-            // Places at start, then again whenever a monitor is plugged, unplugged or changed.
+            // Places at start, then again whenever a monitor is plugged, unplugged or changed, or
+            // when Windows minimised the notch.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 let mut seen = None;
                 loop {
                     let now = screens(&handle);
-                    if seen.as_ref() != Some(&now) {
+                    if restore_if_minimized(&handle) || seen.as_ref() != Some(&now) {
                         replace(&handle);
                         seen = Some(now);
                     }
