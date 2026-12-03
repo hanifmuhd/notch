@@ -64,6 +64,9 @@ pub fn exe_hook(exe: &str, win_events_dir: &str) -> Value {
     json!({ "type": "command", "command": exe, "args": ["--hook", win_events_dir] })
 }
 
+/// The hook fields `events::parse_event` reads; everything else is dropped by `run_hook`.
+const KEPT_KEYS: [&str; 6] = ["session_id", "cwd", "hook_event_name", "notification_type", "message", "tool_name"];
+
 /// `claude-notch.exe --hook <dir>`: copies the hook's stdin into the events folder, like the bash
 /// line: only when the folder exists (the app is running), through a `.tmp` so a half-written
 /// file is never read.
@@ -71,8 +74,13 @@ pub fn run_hook(dir: &Path, input: &mut dyn std::io::Read) -> io::Result<()> {
     if !dir.is_dir() {
         return Ok(());
     }
-    let mut text = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(input, 16 << 20), &mut text)?;
+    let mut raw = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(input, 16 << 20), &mut raw)?;
+    // Only what the app reads goes on disk: never the prompt or tool input and output, which can
+    // hold file contents and keys. A payload that is not JSON writes nothing.
+    let Ok(Value::Object(all)) = serde_json::from_slice::<Value>(&raw) else { return Ok(()) };
+    let kept: Map<String, Value> = all.into_iter().filter(|(k, _)| KEPT_KEYS.contains(&k.as_str())).collect();
+    let text = serde_json::to_vec(&Value::Object(kept)).map_err(io::Error::other)?;
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
     let base = dir.join(format!("{nanos}-{}", std::process::id()));
     std::fs::write(base.with_extension("tmp"), &text)?;
@@ -86,14 +94,34 @@ pub fn hook_for(target: &Target, win_events_dir: &Path, runner: &dyn Runner) -> 
             let exe = std::env::current_exe().map_err(|e| HookError::Io(format!("Couldn't find Notch's program: {e}")))?;
             Ok(exe_hook(&exe.to_string_lossy(), &win_events_dir.to_string_lossy()))
         }
-        Target::Wsl { .. } => Ok(bash_hook(&events_dir_in_shell(target, win_events_dir, runner)?)),
+        Target::Wsl { distro } => Ok(bash_hook(&wsl_events_dir(distro, win_events_dir, runner)?)),
     }
 }
 
 /// `claude-notch.exe --unhook` (the uninstaller): takes Notch's hooks out of Windows Claude's
 /// settings, so none is left pointing at a deleted program.
-pub fn unhook_windows(runner: &dyn Runner) -> Result<(), HookError> {
-    apply_at(&settings_path(&Target::Windows, runner)?, false, &Value::Null)
+pub fn unhook_windows(runner: &dyn Runner, marker: &Path) -> Result<(), HookError> {
+    unhook_at(&settings_path(&Target::Windows, runner)?, marker)
+}
+
+/// The note `--unhook` leaves in the app's folder when it took hooks out. A manual upgrade runs
+/// the old uninstaller first; the new version reads the note at start and turns them back on.
+pub const REHOOK_MARKER: &str = "hooks-were-on";
+
+pub fn unhook_at(settings: &Path, marker: &Path) -> Result<(), HookError> {
+    let was_on = std::fs::read_to_string(settings).is_ok_and(|t| is_installed(&t));
+    apply_at(settings, false, &Value::Null)?;
+    if was_on {
+        if let Some(dir) = marker.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(marker, b"");
+    }
+    // The copy kept before Notch's first edit can hold old settings (even keys): it goes too.
+    let mut backup = settings.as_os_str().to_owned();
+    backup.push(".notch-backup");
+    let _ = std::fs::remove_file(backup);
+    Ok(())
 }
 
 /// Only a JSON object is edited; anything else is refused as it is.
@@ -108,8 +136,13 @@ fn pretty(root: Map<String, Value>) -> Result<String, HookError> {
     serde_json::to_string_pretty(&Value::Object(root)).map_err(|e| HookError::Io(e.to_string()))
 }
 
+/// Notch's own hook: the WSL bash line (marked, no args) or Notch's exe run with `--hook`.
 fn ours(hook: &Value) -> bool {
-    hook.get("command").and_then(Value::as_str).is_some_and(|c| c.contains(MARKER))
+    let marked = hook.get("command").and_then(Value::as_str).is_some_and(|c| c.contains(MARKER));
+    match hook.get("args").and_then(Value::as_array) {
+        None => marked,
+        Some(args) => marked && args.first().and_then(Value::as_str) == Some("--hook"),
+    }
 }
 
 /// Drops our hook objects and the groups this left empty. Returns the events whose arrays
@@ -185,17 +218,6 @@ pub fn is_installed(json: &str) -> bool {
     })
 }
 
-/// `C:\Users\a b` → `/c/Users/a b`, the form Git Bash (Windows Claude Code's hook shell) reads.
-pub fn git_bash_path(win: &str) -> String {
-    let unix = win.replace('\\', "/");
-    match unix.as_bytes() {
-        [drive, b':', ..] if drive.is_ascii_alphabetic() => {
-            format!("/{}{}", drive.to_ascii_lowercase() as char, &unix[2..])
-        }
-        _ => unix,
-    }
-}
-
 /// Which install the switch edits, or the hint for a disabled switch. A stopped distro is
 /// never booted when Start WSL is off.
 pub fn target_for(source: Option<&Source>, start_wsl: bool, runner: &dyn Runner) -> Result<Target, &'static str> {
@@ -227,23 +249,17 @@ pub fn settings_path(target: &Target, runner: &dyn Runner) -> Result<PathBuf, Ho
     Ok(home.join(".claude").join("settings.json"))
 }
 
-/// The events folder as the hook's shell sees it.
-pub fn events_dir_in_shell(target: &Target, win_dir: &Path, runner: &dyn Runner) -> Result<String, HookError> {
-    let win = win_dir.to_string_lossy();
-    match target {
-        Target::Windows => Ok(git_bash_path(&win)),
-        Target::Wsl { distro } => {
-            // --exec skips the Linux shell, which would eat the backslashes.
-            let out = runner
-                .run("wsl.exe", &["-d", distro, "--exec", "wslpath", "-u", &win], CLI_TIMEOUT)
-                .unwrap_or_default();
-            let dir = out.trim();
-            if !dir.starts_with('/') {
-                return Err(HookError::Io("Couldn't reach WSL to set up task alerts".into()));
-            }
-            Ok(dir.to_string())
-        }
+/// The events folder as WSL sees it (`/mnt/c/...`), for the bash hook.
+fn wsl_events_dir(distro: &str, win_dir: &Path, runner: &dyn Runner) -> Result<String, HookError> {
+    // --exec skips the Linux shell, which would eat the backslashes.
+    let out = runner
+        .run("wsl.exe", &["-d", distro, "--exec", "wslpath", "-u", &win_dir.to_string_lossy()], CLI_TIMEOUT)
+        .unwrap_or_default();
+    let dir = out.trim();
+    if !dir.starts_with('/') {
+        return Err(HookError::Io("Couldn't reach WSL to set up task alerts".into()));
     }
+    Ok(dir.to_string())
 }
 
 /// Turns the hooks on or off in the settings.json at `path`. A missing file counts as `{}`;
@@ -368,14 +384,54 @@ mod tests {
     fn run_hook_copies_stdin_into_an_existing_folder_only() {
         let dir = std::env::temp_dir().join(format!("notch-hook-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        run_hook(&dir, &mut &b"{\"a\":1}"[..]).unwrap();
+        run_hook(&dir, &mut &b"{\"session_id\":\"a\"}"[..]).unwrap();
         assert!(!dir.exists(), "no folder: nothing written, nothing made");
         std::fs::create_dir_all(&dir).unwrap();
-        run_hook(&dir, &mut &b"{\"a\":1}"[..]).unwrap();
+        run_hook(&dir, &mut &b"{\"session_id\":\"a\"}"[..]).unwrap();
         let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
         assert_eq!(files.len(), 1);
         assert!(files[0].extension().is_some_and(|e| e == "json"));
-        assert_eq!(std::fs::read_to_string(&files[0]).unwrap(), "{\"a\":1}");
+        assert_eq!(std::fs::read_to_string(&files[0]).unwrap(), "{\"session_id\":\"a\"}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn run_hook_keeps_only_what_notch_reads() {
+        let dir = std::env::temp_dir().join(format!("notch-hook-keep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = br#"{"session_id":"s","cwd":"C:\\p","hook_event_name":"PostToolUse","tool_name":"Bash","prompt":"my secret","tool_input":{"command":"cat .env"},"tool_response":"API_KEY=abc"}"#;
+        run_hook(&dir, &mut &input[..]).unwrap();
+        run_hook(&dir, &mut &b"not json"[..]).unwrap();
+        let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
+        assert_eq!(files.len(), 1, "a payload that is not JSON writes nothing");
+        let kept: Value = serde_json::from_str(&std::fs::read_to_string(&files[0]).unwrap()).unwrap();
+        assert_eq!(kept, serde_json::json!({"session_id":"s","cwd":"C:\\p","hook_event_name":"PostToolUse","tool_name":"Bash"}));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_our_hooks_are_ours() {
+        assert!(ours(&exe_hook(r"C:\N\claude-notch.exe", r"C:\e")));
+        assert!(ours(&bash_hook("/e")));
+        let mine = serde_json::json!({"type":"command","command":r"C:\dev\claude-notch\tool.exe","args":["--lint"]});
+        assert!(!ours(&mine), "a user's own program under a claude-notch folder is not ours");
+    }
+
+    #[test]
+    fn unhook_leaves_a_note_only_when_hooks_were_on() {
+        let dir = std::env::temp_dir().join(format!("notch-unhook-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (settings, marker) = (dir.join("settings.json"), dir.join("app").join(REHOOK_MARKER));
+        std::fs::write(&settings, "{}").unwrap();
+        unhook_at(&settings, &marker).unwrap();
+        assert!(!marker.exists(), "nothing was on: no note");
+        apply_at(&settings, true, &exe_hook(r"C:\N\claude-notch.exe", r"C:\e")).unwrap();
+        unhook_at(&settings, &marker).unwrap();
+        assert!(!is_installed(&std::fs::read_to_string(&settings).unwrap()));
+        assert!(marker.exists(), "an upgrade's uninstall must let the new version turn them back on");
+        assert!(!dir.join("settings.json.notch-backup").exists(), "the backup goes too");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -474,11 +530,6 @@ mod tests {
         assert_eq!(install(r#"{"hooks":{"Stop":{}}}"#, &cmd()), Err(HookError::InvalidJson));
     }
 
-    #[test]
-    fn git_bash_paths() {
-        assert_eq!(git_bash_path(r"C:\Users\a b\x"), "/c/Users/a b/x");
-        assert_eq!(git_bash_path(r"D:\events"), "/d/events");
-    }
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("notch-hooks-{}-{}", std::process::id(), name));
@@ -624,10 +675,10 @@ mod tests {
             (r"wsl.exe -d Ubuntu --exec wslpath -u C:\Users\u\events", Ok("/mnt/c/Users/u/events\n".into())),
         ]);
         assert_eq!(settings_path(&t, &r).unwrap(), PathBuf::from(r"\\wsl.localhost\Ubuntu\home\u\.claude\settings.json"));
-        assert_eq!(events_dir_in_shell(&t, Path::new(r"C:\Users\u\events"), &r).unwrap(), "/mnt/c/Users/u/events");
+        assert_eq!(wsl_events_dir("Ubuntu", Path::new(r"C:\Users\u\events"), &r).unwrap(), "/mnt/c/Users/u/events");
         let bad = FakeRunner::new(vec![("wsl.exe -d Ubuntu -- bash -lc printf %s \"$HOME\"", Ok(String::new()))]);
         assert!(matches!(settings_path(&t, &bad), Err(HookError::Io(_))));
-        assert!(matches!(events_dir_in_shell(&t, Path::new("C:\\e"), &bad), Err(HookError::Io(_))));
+        assert!(matches!(wsl_events_dir("Ubuntu", Path::new("C:\\e"), &bad), Err(HookError::Io(_))));
     }
 
     #[test]

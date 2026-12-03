@@ -104,7 +104,7 @@ To look for updates, the notch asks GitHub (`api.github.com`) for the newest rel
 
 ## Uninstall
 
-Uninstalling takes the notch's hooks out of Windows Claude Code's `settings.json` (from 1.12.8). For Claude Code in WSL, turn **Show when Claude needs you** off first; if you forget, the leftover hooks do nothing once the app's `events` folder is gone. Versions before 1.12.8 left their hooks behind: remove the hook entries containing `claude-notch` from `%USERPROFILE%\.claude\settings.json` by hand.
+Uninstalling takes the notch's hooks out of Windows Claude Code's `settings.json` (from 1.12.8). For Claude Code in WSL, turn **Show when Claude needs you** off first; if you forget, the leftover hooks do nothing once the app's `events` folder is gone. Versions before 1.12.8 left their hooks behind: remove the hook entries containing `claude-notch` from `%USERPROFILE%\.claude\settings.json` by hand. If Claude Code ever reports that `claude-notch.exe` is missing after an uninstall, remove those entries the same way.
 
 ## Build from source
 

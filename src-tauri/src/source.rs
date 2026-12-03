@@ -38,6 +38,12 @@ pub struct SystemRunner;
 impl Runner for SystemRunner {
     fn run(&self, program: &str, args: &[&str], timeout: Duration) -> Result<String, RunError> {
         let mut cmd = Command::new(program);
+        // Start in Windows' own folder, and keep cmd and where from trying the working folder
+        // before PATH, so a claude.exe planted in whatever folder Notch started from is not run.
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            cmd.current_dir(std::path::Path::new(&root).join("System32"));
+        }
+        cmd.env("NoDefaultCurrentDirectoryInExePath", "1");
         cmd.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -187,6 +193,12 @@ pub fn detect_with(runner: &dyn Runner, pref: &SourcePref, start_wsl: bool) -> O
     if runner.run("where.exe", &["claude"], PROBE_TIMEOUT).is_ok() {
         return Some(Source::Local);
     }
+    detect_wsl(runner, start_wsl)
+}
+
+/// The WSL half of Auto: the first distro with Claude, NotFound, or None when stopped distros
+/// may not be booted.
+pub fn detect_wsl(runner: &dyn Runner, start_wsl: bool) -> Option<Source> {
     let list_args: &[&str] = if start_wsl { &["-l", "-q"] } else { &["-l", "--running", "-q"] };
     let found = runner
         .run("wsl.exe", list_args, PROBE_TIMEOUT)
@@ -227,6 +239,15 @@ pub fn usage_command(source: &Source) -> (String, Vec<String>) {
     (program.to_string(), args.into_iter().map(String::from).collect())
 }
 
+/// `claude auth status` for an install: JSON with `loggedIn`. Never touches the login itself.
+pub fn auth_status_command(source: &Source) -> (String, Vec<String>) {
+    let (program, args): (&str, Vec<&str>) = match source {
+        Source::Local | Source::NotFound => ("cmd.exe", vec!["/d", "/c", "claude", "auth", "status"]),
+        Source::Wsl { distro } => ("wsl.exe", vec!["-d", distro, "--", "bash", "-lc", "claude auth status"]),
+    };
+    (program.to_string(), args.into_iter().map(String::from).collect())
+}
+
 /// Installed WSL distros in `wsl -l` order (listing does not boot any of them).
 pub fn list_distros(runner: &dyn Runner) -> Vec<String> {
     runner
@@ -244,6 +265,7 @@ pub fn wsl_running(runner: &dyn Runner, distro: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     use std::cell::RefCell;
