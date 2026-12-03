@@ -301,10 +301,6 @@ button { font: inherit; color: inherit; }
 .link-btn:disabled { cursor: default; text-decoration: none; color: var(--ink-muted); }
 .link-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 
-/* calm glow while a session needs you (owner's choice): it breathes three times to catch the
-   eye, then stays as a steady glow, because a glow that animates forever costs CPU every frame */
-.notch[data-mode^="taskbar"].is-needs .pill, .notch[data-mode^="taskbar"].is-needs .panel { box-shadow: 0 2px 14px 1px color-mix(in srgb, var(--claude-glow, var(--glow-amber)) 25%, transparent); animation: breathe 2.4s ease-in-out 3; }
-@keyframes breathe { 0%, 100% { box-shadow: 0 2px 14px 1px color-mix(in srgb, var(--claude-glow, var(--glow-amber)) 25%, transparent); } 50% { box-shadow: 0 2px 18px 2px color-mix(in srgb, var(--claude-glow, var(--glow-amber)) 40%, transparent); } }
 
 /* ---------- top of screen: rest as a lip, peek on hover, open on click (tiny notch spec) ---------- */
 
@@ -340,7 +336,10 @@ button { font: inherit; color: inherit; }
 .notch[data-glow="prayer"] .glow { box-shadow: 0 3px 16px 3px color-mix(in srgb, var(--prayer-glow, var(--glow-green)) 65%, transparent); }
 .glow.is-blink { animation: blink 2.4s ease-in-out var(--blinks, 1); }
 @keyframes blink { 50% { opacity: .3; } }
-.notch[data-mode^="taskbar"] .glow { display: none; }
+/* In the taskbar the same glow rings the capsule, evenly (no shoulder to fall from) */
+.notch[data-mode^="taskbar"] .glow { top: 0; left: 0; width: 100%; height: 100%; transform: none; border-radius: 16px;
+  box-shadow: 0 0 6px 2px color-mix(in srgb, var(--claude-glow, var(--glow-amber)) 75%, transparent); } /* 8 px: fits CAPSULE_MARGIN */
+.notch[data-mode^="taskbar"][data-glow="prayer"] .glow { box-shadow: 0 0 6px 2px color-mix(in srgb, var(--prayer-glow, var(--glow-green)) 75%, transparent); }
 
 /* The mic/camera dot (now playing design): right of the resting lip while an app uses the
    microphone (amber) or camera (green). Still, outside the lip's hit box, top mode at rest only:
@@ -405,7 +404,6 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   :root { --spring: linear; --morph: 1ms; }
   .panel__inner, .notch.is-open .panel__inner { filter: none; transition: opacity 120ms linear; }
-  .notch[data-mode^="taskbar"].is-needs .pill, .notch[data-mode^="taskbar"].is-needs .panel { animation: none; box-shadow: 0 0 0 1.5px var(--claude-glow, var(--glow-amber)); }
   .glow.is-blink { animation: none; }
   .ring__arc, .prayer__bar i { transition: none; }
   .icon-btn:active, .np__btn:active { transform: none; }
