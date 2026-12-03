@@ -502,7 +502,7 @@ function renderMedia(m) {
   none.hidden = !!m; // shown once an answer says nothing plays
   media = m;
   if (m) {
-    $('#pc-media-k').textContent = `Now playing · ${m.app}`;
+    $('#pc-media-state').textContent = `${m.playing ? 'Now playing' : 'Paused'} · ${m.app}`;
     $('#pc-media-title').textContent = m.title;
     $('#pc-media-title').title = m.title;
     $('#pc-media-artist').textContent = m.artist;
@@ -517,12 +517,25 @@ function renderMedia(m) {
       artId = m.art_id;
       const img = $('#pc-media-art');
       img.hidden = true;
-      if (artId) invoke('media_art').then((url) => { if (url && artId === m.art_id) { img.src = url; img.hidden = false; } }).catch(() => {});
+      if (!artId) sec.style.removeProperty('--np-tint'); // otherwise the last colour stays until this cover's loads
+      if (artId) invoke('media_art').then((url) => { if (url && artId === m.art_id) { img.dataset.art = artId; img.src = url; img.hidden = false; } }).catch(() => {});
     }
   }
   keepFocus(sec);
   if (changed) { fitPanel(); reportHits(); }
 }
+
+// The wave takes the cover's colour, read from a 24 px copy once the cover has loaded.
+$('#pc-media-art').addEventListener('load', (e) => {
+  if (e.target.dataset.art !== String(artId)) return; // a cover that finished loading after the song changed
+  const c = document.createElement('canvas');
+  c.width = c.height = 24;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(e.target, 0, 0, 24, 24);
+  const tint = tintOf(g.getImageData(0, 0, 24, 24).data);
+  if (tint) $('#pc-media').style.setProperty('--np-tint', tint);
+  else $('#pc-media').style.removeProperty('--np-tint'); // a grey cover: grey bars
+});
 
 /** A focused player button that was just disabled or hidden hands the focus to its neighbour,
  *  so the keyboard does not fall back to the start of the page. */

@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="notch.css">
 <script src="lip.js" defer></script>
 <script src="pages.js" defer></script>
+<script src="tint.js" defer></script>
 <script src="notch.js" defer></script>
 </head>
 <body>
@@ -99,11 +100,11 @@
       </div>
       <div class="page" id="page-music" data-page="music" role="tabpanel" aria-labelledby="tab-music" hidden>
         <section class="pc__sec" id="pc-media" aria-labelledby="pc-media-k" hidden>
-          <h2 class="pc__k" id="pc-media-k">Now playing</h2>
+          <h2 class="pc__k np__k" id="pc-media-k"><span class="np__wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="np__state" id="pc-media-state">Now playing</span></h2>
           <div class="np">
             <span class="np__art"><svg class="np__note" aria-hidden="true"><use href="#i-note"/></svg><img id="pc-media-art" alt="" width="72" height="72" hidden></span>
             <div class="np__text">
-              <div class="np__head"><p class="np__title" id="pc-media-title"></p><span class="np__wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+              <p class="np__title" id="pc-media-title"></p>
               <p class="np__artist" id="pc-media-artist"></p>
               <div class="np__btns">
                 <button class="np__btn" type="button" id="pc-prev" aria-label="Previous"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>

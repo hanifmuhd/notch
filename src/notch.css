@@ -203,27 +203,31 @@ button { font: inherit; color: inherit; }
 .pc__dots i { display: none; width: 8px; height: 8px; border-radius: 50%; }
 .pc__cap.has-mic .pc__mic { display: block; background: var(--glow-amber); }
 .pc__cap.has-cam .pc__cam { display: block; background: var(--glow-green); }
-/* Now playing (now playing design): the player's picture, song, buttons and time bar */
-/* a player's name can be one long id when Windows has no name for it: one line, cut with "…" */
-#pc-media-k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Now playing (now playing design): the player's picture, song and buttons */
 .np { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; }
 .np__art { position: relative; width: 72px; height: 72px; border-radius: 8px; background: #1c1c1e; display: grid; place-items: center; overflow: hidden; }
 .np__note { width: 26px; height: 26px; color: var(--ink-faint); }
 .np__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .np__art img[hidden] { display: none; }
 .np__title { margin: 1px 0 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np__head { display: flex; align-items: center; gap: 10px; }
-.np__head .np__title { flex: 1; min-width: 0; }
-/* the wave: four bars that bounce while a song plays, short and still when paused. Transform only,
-   and only while the panel is open, so the closed notch costs nothing. */
-.np__wave { display: flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
-.np__wave i { width: 3px; height: 100%; border-radius: 1.5px; background: var(--ink-muted); transform-origin: 50% 100%; transform: scaleY(.25);
-  transition: transform 200ms var(--out); }
-.notch.is-open .is-playing .np__wave i { background: var(--session); animation: wave 900ms ease-in-out infinite alternate; }
-.notch.is-open .is-playing .np__wave i:nth-child(2) { animation-duration: 700ms; animation-delay: -300ms; }
-.notch.is-open .is-playing .np__wave i:nth-child(3) { animation-duration: 1100ms; animation-delay: -600ms; }
-.notch.is-open .is-playing .np__wave i:nth-child(4) { animation-duration: 800ms; animation-delay: -150ms; }
-@keyframes wave { 0% { transform: scaleY(.25); } 100% { transform: scaleY(1); } }
+.np__k { display: flex; align-items: center; gap: 8px; }
+/* a player's name can be one long id when Windows has no name for it: one line, cut with "…" */
+.np__state { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The playing status: bars in the cover's colour bounce while open and playing; flat and grey when paused. */
+.np__wave { display: flex; align-items: center; gap: 2px; height: 10px; flex: none; }
+.np__wave i { width: 3px; height: 10px; border-radius: 1.5px; background: var(--ink-faint); transform: scaleY(.34);
+  transition: transform 300ms var(--out), background-color 300ms var(--out); }
+/* paused: a frozen equaliser at uneven low heights (equal ones read as "…") */
+.np__wave i:nth-child(2) { transform: scaleY(.55); }
+.np__wave i:nth-child(3) { transform: scaleY(.42); }
+.np__wave i:nth-child(4) { transform: scaleY(.28); }
+.is-playing .np__wave i { background: var(--np-tint, var(--ink-muted)); transform: scaleY(.6); }
+.notch.is-open .is-playing .np__wave i { animation: eq 1200ms ease-in-out infinite; }
+.notch.is-open .is-playing .np__wave i:nth-child(1) { animation-duration: 1300ms; animation-delay: -200ms; }
+.notch.is-open .is-playing .np__wave i:nth-child(2) { animation-duration: 950ms; animation-delay: -600ms; }
+.notch.is-open .is-playing .np__wave i:nth-child(3) { animation-duration: 1150ms; animation-delay: -350ms; }
+.notch.is-open .is-playing .np__wave i:nth-child(4) { animation-duration: 1050ms; animation-delay: -800ms; }
+@keyframes eq { 0%, 100% { transform: scaleY(.3); } 22% { transform: scaleY(.95); } 45% { transform: scaleY(.5); } 70% { transform: scaleY(1); } }
 .np__artist { margin: 0; font-size: 13px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np__artist:empty { display: none; }
 .np__btns { display: flex; gap: 6px; margin-top: 8px; }
@@ -404,8 +408,9 @@ button { font: inherit; color: inherit; }
   .ring__arc, .prayer__bar i { transition: none; }
   .icon-btn:active, .np__btn:active { transform: none; }
   .np__btn { transition: none; transform: none; }
-  .notch.is-open .is-playing .np__wave i { animation: none; transform: scaleY(.6); } /* still bars say it is playing */
-  .notch.is-open .is-playing .np__wave i:nth-child(even) { transform: scaleY(.9); }
+  .notch.is-open .is-playing .np__wave i { animation: none; } /* still, tall bars in colour still say it is playing */
+  .is-playing .np__wave i:nth-child(even) { transform: scaleY(.9); }
+  .np__wave i { transition: none; }
   .cap { transition: none; }
   .tabs__lip, .tab { transition: none; }
   .icon-btn[aria-busy="true"] svg { animation: none; }
