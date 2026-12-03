@@ -513,6 +513,16 @@ function renderMedia(m) {
     toggle.setAttribute('aria-label', m.playing ? 'Pause' : 'Play');
     toggle.querySelector('use').setAttribute('href', m.playing ? '#i-pause' : '#i-play');
     sec.classList.toggle('is-playing', m.playing); // the wave beside the title moves
+    // Shuffle and repeat show only for players that offer them (browser players often do not).
+    const shuffle = $('#pc-shuffle');
+    shuffle.hidden = m.shuffle == null;
+    shuffle.setAttribute('aria-pressed', String(!!m.shuffle));
+    const repeat = $('#pc-repeat');
+    const r = m.repeat || 'off';
+    repeat.hidden = m.repeat == null;
+    repeat.setAttribute('aria-pressed', String(r !== 'off'));
+    repeat.setAttribute('aria-label', { off: 'Repeat: off', all: 'Repeat: all', one: 'Repeat: this song' }[r]);
+    repeat.querySelector('use').setAttribute('href', r === 'one' ? '#i-repeat-one' : '#i-repeat');
     if (m.art_id !== artId) {
       artId = m.art_id;
       const img = $('#pc-media-art');
@@ -542,11 +552,11 @@ $('#pc-media-art').addEventListener('load', (e) => {
 function keepFocus(sec) {
   const a = document.activeElement;
   if (!sec.contains(a) || (!a.disabled && !sec.hidden)) return;
-  const next = sec.hidden ? $('#tab-music') : ['#pc-toggle', '#pc-prev', '#pc-next'].map($).find((b) => !b.disabled && b.offsetParent);
+  const next = sec.hidden ? $('#tab-music') : ['#pc-toggle', '#pc-prev', '#pc-next', '#pc-shuffle', '#pc-repeat'].map($).find((b) => !b.disabled && b.offsetParent);
   if (next) next.focus({ preventScroll: true });
 }
 
-for (const [id, action] of [['#pc-prev', 'prev'], ['#pc-toggle', 'toggle'], ['#pc-next', 'next']]) {
+for (const [id, action] of [['#pc-prev', 'prev'], ['#pc-toggle', 'toggle'], ['#pc-next', 'next'], ['#pc-shuffle', 'shuffle'], ['#pc-repeat', 'repeat']]) {
   $(id).addEventListener('click', () => {
     if (action === 'toggle' && media) {
       playHold = { playing: !media.playing, until: Date.now() + 2000 };
