@@ -511,7 +511,7 @@ dependencies = [
 
 [[package]]
 name = "claude-notch"
-version = "1.12.13"
+version = "1.12.14"
 dependencies = [
  "chrono",
  "chrono-tz",
