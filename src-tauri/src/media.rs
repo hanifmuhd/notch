@@ -74,6 +74,13 @@ pub fn app_name(aumid: &str, display: Option<String>) -> String {
     }
 }
 
+/// Whether a player's times can be shown. The Apple Music web app (installed from Chrome or Edge)
+/// sends the time of its whole queue as one stream, not of the song, and a jump pauses it, so its
+/// bar is hidden (owner's choice, 2026-12-03).
+pub fn timeline_trusted(aumid: &str, app: &str) -> bool {
+    !(aumid.contains("_crx_") && app == "Apple Music")
+}
+
 /// Presses a button of the current player: "prev", "toggle" or "next".
 pub fn control(action: &str) -> Result<(), String> {
     if !matches!(action, "prev" | "toggle" | "next") {
@@ -138,8 +145,9 @@ mod win {
         let playing = info.PlaybackStatus().ok() == Some(Status::Playing);
         let aumid = s.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
         let (title, artist) = (props.Title().ok()?.to_string(), props.Artist().map(|a| a.to_string()).unwrap_or_default());
+        let app = app_name(&aumid, display_name(&aumid));
         let (mut pos_ms, mut len_ms) = (None, None);
-        if let Ok(t) = s.GetTimelineProperties() {
+        if let Some(t) = s.GetTimelineProperties().ok().filter(|_| timeline_trusted(&aumid, &app)) {
             let start = t.StartTime().map(|d| d.Duration).unwrap_or(0);
             let len = ms(t.EndTime().map(|d| d.Duration).unwrap_or(0) - start);
             if len > 0 {
@@ -152,7 +160,7 @@ mod win {
         let art_id = art_for(&aumid, &title, &artist, &props);
         let base = MediaView {
             artist,
-            app: app_name(&aumid, display_name(&aumid)),
+            app,
             art_id,
             playing,
             can_prev: c.IsPreviousEnabled().unwrap_or(false),
@@ -201,6 +209,19 @@ mod win {
             }
             None => 0,
         }
+    }
+
+    #[cfg(test)]
+    pub fn raw_timeline() -> String {
+        let Ok(s) = session() else { return "no session".into() };
+        let id = s.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
+        let Ok(t) = s.GetTimelineProperties() else { return format!("{id}: no timeline") };
+        let d = |r: windows::core::Result<windows::Foundation::TimeSpan>| r.map(|x| x.Duration).unwrap_or(-1);
+        format!(
+            "{id}: start={} end={} min_seek={} max_seek={} pos={} updated_ago_ms={}",
+            d(t.StartTime()), d(t.EndTime()), d(t.MinSeekTime()), d(t.MaxSeekTime()), d(t.Position()),
+            (now_ticks() - t.LastUpdatedTime().map(|x| x.UniversalTime).unwrap_or(0)) / 10_000
+        )
     }
 
     pub fn art() -> Option<String> {
@@ -310,6 +331,15 @@ mod tests {
     }
 
     #[test]
+    fn apple_music_web_times_are_not_trusted() {
+        assert!(!timeline_trusted("Chrome._crx_blgdilankhlgpdndahbehalgkh", "Apple Music"));
+        assert!(!timeline_trusted("MSEdge._crx_abc", "Apple Music"));
+        assert!(timeline_trusted("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "Apple Music")); // the Store app
+        assert!(timeline_trusted("Chrome._crx_cinhimbnkkaeohfgghhklpknlkffjgod", "YouTube Music"));
+        assert!(timeline_trusted("Chrome", "Google Chrome"));
+    }
+
+    #[test]
     fn display_name_wins() {
         assert_eq!(app_name("Chrome._crx_cinhimbnkkaeohfgghhklpknlkffjgod", Some("YouTube Music".into())), "YouTube Music");
     }
@@ -326,6 +356,7 @@ mod tests {
     fn print_now_playing() {
         let v = now();
         println!("{v:?} art {:?} chars", art().map(|a| a.len()));
+        println!("RAW {}", win::raw_timeline());
     }
 
     #[test]
