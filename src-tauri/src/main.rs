@@ -231,12 +231,19 @@ fn mode() -> (Mode, Option<taskbar::Taskbar>) {
 /// Decides top / taskbar / rings-only from the setting and a fresh taskbar measurement, and
 /// re-places the window when that changes. Runs off the main thread (UI Automation is slow-ish).
 fn update_mode(app: &AppHandle) {
-    let want_taskbar = app.try_state::<AppState>().is_some_and(|s| s.settings().show_in == settings::ShowIn::Taskbar);
+    let settings = app.try_state::<AppState>().map(|s| s.settings());
+    let want_taskbar = settings.as_ref().is_some_and(|s| s.show_in == settings::ShowIn::Taskbar);
+    // the taskbar of the screen chosen in Show on (the main one when that screen is gone)
+    let (list, scales) = screens(app);
+    let chosen = (!list.is_empty()).then(|| pick_monitor(&list, settings.as_ref().and_then(|s| s.screen.as_deref())));
+    let scale = chosen.map_or(1.0, |c| scales[list.iter().position(|s| std::ptr::eq(s, c)).unwrap_or(0)]);
     #[cfg(windows)]
-    let measured = if want_taskbar { taskbar::measure().filter(|t| t.usable()) } else { None };
+    let measured = match chosen {
+        Some(c) if want_taskbar => taskbar::measure(c.1).filter(|t| t.usable()),
+        _ => None,
+    };
     #[cfg(not(windows))]
     let measured: Option<taskbar::Taskbar> = None;
-    let scale = app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor());
     let px = |v: f64| (v * scale).round() as i32;
     let next = match measured {
         Some(t) => match taskbar::fit(t.tray_left - t.apps_right, px(CAPSULE_FULL), px(CAPSULE_MINI), px(CAPSULE_MARGIN)) {
@@ -607,8 +614,8 @@ fn place_window(app: &AppHandle) -> Result<(), String> {
     let wanted = settings.as_ref().and_then(|s| s.screen.clone());
     let moved = settings.filter(|s| s.movable);
     let (current, bar) = mode();
-    // Taskbar mode always uses the main screen's taskbar (spec 5.5).
-    let picked = if current == Mode::Top { pick_monitor(&list, wanted.as_deref()) } else { pick_monitor(&list, None) };
+    // Show on picks the screen for both: its top edge, or its taskbar.
+    let picked = pick_monitor(&list, wanted.as_deref());
     let scale = scales[list.iter().position(|s| std::ptr::eq(s, picked)).unwrap_or(0)];
     *NOTCH_MONITOR.lock().unwrap_or_else(|e| e.into_inner()) = Some(picked.0.clone());
     let (pw, ph) = ((w * scale).round() as i32, (h * scale).round() as i32);

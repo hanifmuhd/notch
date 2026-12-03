@@ -31,7 +31,7 @@
           <label><input type="radio" name="show_in" value="taskbar"><span>Taskbar</span></label>
         </span>
       </div>
-      <div class="setting__row" data-top-only>
+      <div class="setting__row">
         <label for="s-screen">Show on</label>
         <select class="select" id="s-screen"></select>
       </div>
@@ -42,7 +42,7 @@
       <!-- unslop-anything-ignore reduced-motion -->
       <label class="check"><input type="checkbox" id="s-animate" aria-describedby="s-animate-hint"><span>Animate while Claude works</span></label>
       <p class="setting__hint" id="s-animate-hint">Off keeps the notch still while a task runs, and the amber glow stays steady instead of blinking.</p>
-      <p class="setting__hint" id="s-taskbar-hint" hidden>In the taskbar it sits beside the clock. Screen and staying behind windows apply at the top of the screen.</p>
+      <p class="setting__hint" id="s-taskbar-hint" hidden>In the taskbar it sits beside the clock, on the taskbar of the screen chosen above. If that taskbar has no room, or the screen has none, it shows at the top of that screen.</p>
     </section>
 
     <section class="group" id="g-claude" aria-labelledby="h-claude" hidden>
