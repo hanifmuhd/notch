@@ -7,7 +7,7 @@ Notch is a small black notch joined to the top edge of your Windows screen (or a
 - Windows 10 or 11 with WebView2 (already part of Windows 11).
 - Claude Code installed and logged in, either on Windows or inside WSL.
 
-If Claude Code is not found, the notch says so and links to the install page. It has no other way to read your limits.
+If Claude Code is not found, the panel offers **Install Claude Code**, which opens Anthropic's official installer in a PowerShell window; if it is installed but not logged in, **Log in to Claude Code** opens a terminal running `claude auth login`. The Claude desktop app alone is not enough: the notch reads your limits only through Claude Code. Git for Windows is not needed.
 
 ## Install
 
@@ -104,7 +104,7 @@ To look for updates, the notch asks GitHub (`api.github.com`) for the newest rel
 
 ## Uninstall
 
-Turn **Show when Claude needs you** off first, so Claude Code's `settings.json` no longer lists the notch's hooks. If you forget, uninstalling still deletes the app's `events` folder, and the leftover hooks then do nothing; you can remove the lines containing `claude-notch` by hand.
+Uninstalling takes the notch's hooks out of Windows Claude Code's `settings.json` (from 1.12.8). For Claude Code in WSL, turn **Show when Claude needs you** off first; if you forget, the leftover hooks do nothing once the app's `events` folder is gone. Versions before 1.12.8 left their hooks behind: remove the hook entries containing `claude-notch` from `%USERPROFILE%\.claude\settings.json` by hand.
 
 ## Build from source
 

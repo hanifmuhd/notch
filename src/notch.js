@@ -606,6 +606,7 @@ function render(vm) {
   $('#runs').textContent = vm.session.runs_out_text ? 'Session ' + vm.session.runs_out_text.replace(/^Runs/, 'runs') : '';
   $('#runs').hidden = !show || !vm.session.runs_out_text;
   $('#notice').hidden = vm.pill !== 'no_claude';
+  $('#login-notice').hidden = vm.pill !== 'logged_out';
   renderHistory(vm);
   renderProjects(vm);
   renderWeather(vm);
@@ -850,7 +851,8 @@ document.addEventListener('keydown', (e) => {
 
 $('#open-settings').addEventListener('click', () => call('open_settings'));
 $('#refresh').addEventListener('click', () => call('refresh_now'));
-$('#install').addEventListener('click', () => call('open_install_page'));
+$('#install').addEventListener('click', () => call('install_claude'));
+$('#login').addEventListener('click', () => call('login_claude'));
 
 // ---------- update ----------
 

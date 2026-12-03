@@ -276,6 +276,8 @@ button { font: inherit; color: inherit; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .notice { margin: 0 0 6px; font-size: 13px; }
+.notice[hidden] { display: none; }
+.notice__hint { margin: 2px 0 0; font-size: 12px; color: var(--ink-muted); text-wrap: pretty; }
 .link-btn { padding: 4px 0; background: none; border: 0; text-align: left; cursor: pointer; text-decoration: underline 1px var(--week); text-underline-offset: 4px; }
 .link-btn:hover { color: var(--week); }
 .link-btn:disabled { cursor: default; text-decoration: none; color: var(--ink-muted); }
