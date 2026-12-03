@@ -52,8 +52,9 @@
         <select class="select" id="s-source"></select>
       </div>
       <label class="check" id="s-start-wsl-row" hidden><input type="checkbox" id="s-start-wsl"><span>Start WSL if it’s stopped</span></label>
-      <div class="setting" role="group" aria-labelledby="s-tasks-label">
+      <div class="setting" role="group" aria-labelledby="s-tasks-label" aria-describedby="s-tasks-needs">
         <span class="setting__group" id="s-tasks-label">Task alerts</span>
+        <p class="setting__hint" id="s-tasks-needs">Only for Claude Code, in a terminal such as PowerShell or WSL. Chats on claude.ai in a browser, or in the Claude app's chat, can't send these alerts.</p>
         <label class="check"><input type="checkbox" role="switch" id="s-task-alerts" disabled><span>Show when Claude needs you</span></label>
         <p class="setting__hint" id="s-task-hint" hidden></p>
         <label class="check"><input type="checkbox" id="s-task-finished"><span>Also when a task finishes</span></label>
