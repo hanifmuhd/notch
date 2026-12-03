@@ -82,6 +82,7 @@ let glowNeeds = false; // a session asked for you
 let glowNoData = false; // logged out, no Claude Code, or no numbers
 let glowWas = false;
 let animateOn = true; // the "Animate while Claude works" switch
+let movable = false; // the "Let me move the notch" switch
 let keepPeek = false; // the "Always show usage" switch: at the top the numbers stay instead of the lip
 let tasksOn = null; // task alerts switch, read lazily (it may take seconds over WSL)
 
@@ -853,7 +854,45 @@ const fitObserver = new ResizeObserver(() => { fitPanel(); reportHits(); });
 new ResizeObserver(() => { fitPanel(); reportHits(); }).observe(pill);
 window.addEventListener('resize', reportHits);
 
+// "Let me move the notch": hold and slide sideways. Under 5 px it is still a click. The window
+// follows the pointer's screen position, so the notch stays under it while it moves.
+let drag = null;
+let dragged = false; // the click that ends a drag does not open the panel
+pill.addEventListener('pointerdown', (e) => {
+  if (!movable || e.button !== 0 || isOpen) return;
+  drag = { x: e.screenX, dx: 0, on: false, frame: 0 };
+  pill.setPointerCapture(e.pointerId);
+});
+pill.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  drag.dx = e.screenX - drag.x;
+  if (!drag.on && Math.abs(drag.dx) < 5) return;
+  if (!drag.on) {
+    drag.on = true;
+    notch.classList.add('is-dragging');
+    invoke('move_notch', { dx: 0, phase: 'start' }).catch(() => {});
+  }
+  if (!drag.frame) drag.frame = requestAnimationFrame(() => {
+    if (!drag) return;
+    drag.frame = 0;
+    invoke('move_notch', { dx: drag.dx, phase: 'move' }).catch(() => {});
+  });
+});
+function endDrag() {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  cancelAnimationFrame(d.frame);
+  if (!d.on) return;
+  dragged = true;
+  notch.classList.remove('is-dragging');
+  invoke('move_notch', { dx: d.dx, phase: 'end' }).catch(() => {});
+}
+pill.addEventListener('pointerup', endDrag);
+pill.addEventListener('pointercancel', endDrag);
+
 pill.addEventListener('click', () => {
+  if (dragged) { dragged = false; return; }
   if (Date.now() - popStart < POP_GUARD) return; // a click aimed at the app below, not at a notch that just appeared
   pinned = !pinned;
   setOpen(pinned);
@@ -930,6 +969,8 @@ async function followSettings() {
   notch.style.setProperty('--prayer-glow', `var(--glow-${s.prayer_glow || 'green'})`);
   animateOn = s.animate !== false;
   keepPeek = !!s.keep_peek;
+  movable = !!s.movable;
+  notch.classList.toggle('is-movable', movable);
   if (!isOpen) setPeek(keepPeek || pointerIn);
   if (lastVm) { renderPill(lastVm); renderLip(lastVm); } // the switch may have turned Split (or the taskbar's dot) on or off
   // The window may have switched Task alerts: read it again, keeping the last answer meanwhile so

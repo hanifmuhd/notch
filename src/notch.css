@@ -365,6 +365,8 @@ button { font: inherit; color: inherit; }
 .lip[hidden] { display: none; }
 .notch.is-rest .lip { opacity: 1; transition: opacity 200ms var(--out) 220ms; }
 /* Always show usage: the numbers stay, so only the line's light shows, along the bottom of the capsule */
+.notch.is-movable .pill { cursor: grab; } /* Let me move the notch */
+.notch.is-dragging .pill { cursor: grabbing; }
 .notch.is-keep .lip { opacity: 1; background: transparent; }
 .notch.is-keep .lip.is-still { background: #9fb8ff73; }
 .notch.is-keep .lip__fill { display: none; }
