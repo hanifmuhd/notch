@@ -511,6 +511,7 @@ function renderMedia(m) {
     toggle.disabled = !m.can_toggle;
     toggle.setAttribute('aria-label', m.playing ? 'Pause' : 'Play');
     toggle.querySelector('use').setAttribute('href', m.playing ? '#i-pause' : '#i-play');
+    sec.classList.toggle('is-playing', m.playing); // the wave beside the title moves
     if (m.art_id !== artId) {
       artId = m.art_id;
       const img = $('#pc-media-art');
