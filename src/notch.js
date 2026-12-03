@@ -1042,7 +1042,7 @@ glow.addEventListener('animationend', () => glow.classList.remove('is-blink'));
 setInterval(() => { if (glowWas && animateOn) blink(1); }, 30000);
 
 function setGlow() {
-  const on = isTop() && !isOpen && (glowNeeds || glowNoData || moon || !!(flash && flash.prayer && !flash.seen));
+  const on = !isOpen && (glowNeeds || glowNoData || moon || !!(flash && flash.prayer && !flash.seen));
   notch.classList.toggle('is-glow', on);
   notch.dataset.glow = glowNeeds || glowNoData ? 'claude' : 'prayer'; // Claude's wait comes first
   if (on && !glowWas) blink(3);
