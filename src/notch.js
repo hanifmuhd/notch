@@ -407,7 +407,20 @@ function renderPages(vm) {
     t.tabIndex = on ? 0 : -1;
   }
   for (const p of document.querySelectorAll('.page')) p.hidden = p.dataset.page !== page;
+  placeTabLip();
   syncAsks();
+}
+
+let lipPage = null; // the page the little lip last marked, while the panel was open
+/** Moves the little lip under the current page name: it slides when the page changes in the open
+ *  panel, and jumps when the panel opens or the row first appears (no slide in from the left). */
+function placeTabLip() {
+  const on = tabs.querySelector(`[data-page="${page}"]`);
+  const lipEl = $('#tabs-lip');
+  if (tabs.hidden || !on || on.hidden) { lipPage = null; return; }
+  lipEl.classList.toggle('is-instant', !isOpen || lipPage === null);
+  lipEl.style.transform = `translateX(${on.offsetLeft + on.offsetWidth / 2 - lipEl.offsetWidth / 2}px)`;
+  lipPage = isOpen ? page : null;
 }
 
 // ---------- PC page (PC page design): sampled only while it is open ----------
@@ -810,6 +823,7 @@ function setOpen(open) {
   }
   if (open === isOpen) return;
   isOpen = open;
+  if (!open) lipPage = null; // the next open places the little lip without a slide
   syncAsks(); // the PC and Music pages stop asking once the panel closes
   pill.setAttribute('aria-expanded', String(open));
   clearInterval(ageTimer);
