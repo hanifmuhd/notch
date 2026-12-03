@@ -290,7 +290,7 @@ pub fn build(
         (_, _) if logged_out => (
             PillState::LoggedOut,
             None,
-            "Log in to Claude Code: run claude, then /login".to_string(),
+            "Not logged in to Claude Code".to_string(),
         ),
         (_, None) => (PillState::NoData, None, "No reading yet".to_string()),
         (_, Some(r)) => {
@@ -486,7 +486,7 @@ mod tests {
         let r = reading(10.0, 10.0, now);
         let vm = build(Some(&r), true, Some(&Source::Local), &Settings::default(), true, now);
         assert_eq!(vm.pill, PillState::LoggedOut);
-        assert_eq!(vm.updated_text, "Log in to Claude Code: run claude, then /login");
+        assert_eq!(vm.updated_text, "Not logged in to Claude Code");
         assert_eq!(serde_json::to_string(&vm.pill).unwrap(), "\"logged_out\"");
         assert_eq!(tray_tooltip(&vm), "Notch");
         // Not installed still wins.

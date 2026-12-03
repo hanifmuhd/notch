@@ -44,7 +44,14 @@
         <button class="tab" role="tab" type="button" id="tab-pc" data-page="pc" aria-controls="page-pc">PC</button>
         <i class="tabs__lip" id="tabs-lip" aria-hidden="true"></i>
       </div>
-      <p class="notice" id="notice" hidden><button class="link-btn" type="button" id="install">Install Claude Code to see your limits</button></p>
+      <div class="notice" id="notice" hidden>
+        <button class="link-btn" type="button" id="install">Install Claude Code to see your limits</button>
+        <p class="notice__hint">Notch reads your usage through Claude Code. The Claude desktop app alone is not enough. This opens Anthropic's official installer.</p>
+      </div>
+      <div class="notice" id="login-notice" hidden>
+        <button class="link-btn" type="button" id="login">Log in to Claude Code</button>
+        <p class="notice__hint">Opens a terminal, then your browser to sign in to your Claude account.</p>
+      </div>
       <p class="notice" id="update" aria-live="polite" hidden><button class="link-btn" type="button" id="update-btn"></button></p>
       <div class="page" id="page-usage" data-page="usage" role="tabpanel" aria-labelledby="tab-usage">
       <div class="usage-top">

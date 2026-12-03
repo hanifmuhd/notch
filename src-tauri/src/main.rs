@@ -511,15 +511,49 @@ async fn install_update() -> Result<(), String> {
         .map_err(|e| e.to_string())?
 }
 
-/// Opens the Claude Code install guide in the default browser.
+/// Runs `program args` in its own console window, so the user sees it; when they close it, Notch
+/// looks for Claude Code again (setup design). Nothing runs without the user's click.
+fn run_in_window(app: AppHandle, program: &str, args: &[&str]) -> Result<(), String> {
+    let mut cmd = std::process::Command::new(program);
+    cmd.args(args);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x10); // CREATE_NEW_CONSOLE
+    }
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+        refresh(&app);
+    });
+    Ok(())
+}
+
+/// No Claude Code: Anthropic's official installer in a PowerShell window (owner's choice, setup design).
 #[tauri::command]
-fn open_install_page() -> Result<(), String> {
-    // shortcut: URL unverified (R22), owner to check before release.
-    std::process::Command::new("explorer.exe")
-        .arg("https://docs.claude.com/en/docs/claude-code/setup")
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+fn install_claude(app: AppHandle) -> Result<(), String> {
+    let script = "Write-Host 'Installing Claude Code with the official installer from claude.ai...'; \
+        irm https://claude.ai/install.ps1 | iex; \
+        Write-Host ''; Write-Host 'Close this window, then press Log in to Claude Code in Notch.'";
+    run_in_window(app, "powershell.exe", &["-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script])
+}
+
+/// Logged out: `claude auth login` in a terminal; Claude Code opens the browser to sign in.
+#[tauri::command]
+fn login_claude(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    match state.snapshot().1 {
+        Some(source::Source::Wsl { distro }) => run_in_window(
+            app,
+            "wsl.exe",
+            &["-d", &distro, "--", "bash", "-lc", "claude auth login; echo; read -rp 'Press Enter to close this window.'"],
+        ),
+        Some(source::Source::Local) => run_in_window(
+            app,
+            "powershell.exe",
+            &["-NoExit", "-NoProfile", "-Command", "claude auth login; Write-Host ''; Write-Host 'You can close this window.'"],
+        ),
+        _ => Err("Claude Code is not installed yet".into()),
+    }
 }
 
 fn monitor_id(m: &Monitor) -> String {
@@ -1010,6 +1044,33 @@ fn track_fullscreen(app: AppHandle) {
 static EVENTS_DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
 
 fn main() {
+    // Run by Claude Code's hooks and by the uninstaller: do the job and leave, no window, no notch.
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
+        Some("--hook") => {
+            if let Some(dir) = args.get(2) {
+                let _ = hooks::run_hook(std::path::Path::new(dir), &mut std::io::stdin());
+            }
+            return; // always exit 0: a hook must never get in Claude's way
+        }
+        Some("--unhook") => {
+            if let Err(e) = hooks::unhook_windows(&SystemRunner) {
+                eprintln!("unhook: {}", e.message());
+            }
+            return;
+        }
+        _ => {}
+    }
+    // Anthropic's installer puts claude.exe here and adds it to PATH, but a Notch started before
+    // the install keeps its old PATH: look here first, so a fresh install is found at once.
+    #[cfg(windows)]
+    if let Some(home) = std::env::var_os("USERPROFILE") {
+        let bin = std::path::Path::new(&home).join(".local").join("bin");
+        let old = std::env::var_os("PATH").unwrap_or_default();
+        if let Ok(path) = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&old))) {
+            std::env::set_var("PATH", path); // before any thread starts
+        }
+    }
     // A crash of the main thread ends the app like Quit does: drop the events folder so Claude's
     // hooks stop writing prompts and tool output to disk. Other threads' panics are survived, so
     // they keep it.
@@ -1056,7 +1117,8 @@ fn main() {
             media_control,
             media_art,
             list_distros,
-            open_install_page,
+            install_claude,
+            login_claude,
             get_task_alerts,
             set_task_alerts,
             sessions_seen

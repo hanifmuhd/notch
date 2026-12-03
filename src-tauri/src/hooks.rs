@@ -52,6 +52,50 @@ pub fn hook_command(events_dir_in_shell: &str) -> String {
     format!(r#"d='{dir}'; [ -d "$d" ] && {{ f="$d/$(date +%s%N)-$$"; cat > "$f.tmp" && mv "$f.tmp" "$f.json"; }}; true # {MARKER}"#)
 }
 
+/// The hook for Claude Code in WSL: the bash line, run by Linux's shell.
+pub fn bash_hook(dir_in_shell: &str) -> Value {
+    json!({ "type": "command", "command": hook_command(dir_in_shell) })
+}
+
+/// The hook for Claude Code on Windows: runs Notch itself with no shell ("exec form"). Windows
+/// Claude Code runs shell hooks in Git Bash, or in PowerShell when Git for Windows is missing,
+/// where the bash line failed on every event. The exe path carries the marker.
+pub fn exe_hook(exe: &str, win_events_dir: &str) -> Value {
+    json!({ "type": "command", "command": exe, "args": ["--hook", win_events_dir] })
+}
+
+/// `claude-notch.exe --hook <dir>`: copies the hook's stdin into the events folder, like the bash
+/// line: only when the folder exists (the app is running), through a `.tmp` so a half-written
+/// file is never read.
+pub fn run_hook(dir: &Path, input: &mut dyn std::io::Read) -> io::Result<()> {
+    if !dir.is_dir() {
+        return Ok(());
+    }
+    let mut text = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(input, 16 << 20), &mut text)?;
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let base = dir.join(format!("{nanos}-{}", std::process::id()));
+    std::fs::write(base.with_extension("tmp"), &text)?;
+    std::fs::rename(base.with_extension("tmp"), base.with_extension("json"))
+}
+
+/// The hook object for a target.
+pub fn hook_for(target: &Target, win_events_dir: &Path, runner: &dyn Runner) -> Result<Value, HookError> {
+    match target {
+        Target::Windows => {
+            let exe = std::env::current_exe().map_err(|e| HookError::Io(format!("Couldn't find Notch's program: {e}")))?;
+            Ok(exe_hook(&exe.to_string_lossy(), &win_events_dir.to_string_lossy()))
+        }
+        Target::Wsl { .. } => Ok(bash_hook(&events_dir_in_shell(target, win_events_dir, runner)?)),
+    }
+}
+
+/// `claude-notch.exe --unhook` (the uninstaller): takes Notch's hooks out of Windows Claude's
+/// settings, so none is left pointing at a deleted program.
+pub fn unhook_windows(runner: &dyn Runner) -> Result<(), HookError> {
+    apply_at(&settings_path(&Target::Windows, runner)?, false, &Value::Null)
+}
+
 /// Only a JSON object is edited; anything else is refused as it is.
 fn parse(json: &str) -> Result<Map<String, Value>, HookError> {
     match serde_json::from_str(json) {
@@ -102,7 +146,7 @@ fn prune(root: &mut Map<String, Value>, emptied: &[String]) {
 }
 
 /// Replaces any old entries of ours with one group per event; everything else stays in place.
-pub fn install(json: &str, command: &str) -> Result<String, HookError> {
+pub fn install(json: &str, hook: &Value) -> Result<String, HookError> {
     let mut root = parse(json)?;
     let Value::Object(hooks) = root.entry("hooks").or_insert_with(|| json!({})) else {
         return Err(HookError::InvalidJson);
@@ -112,7 +156,7 @@ pub fn install(json: &str, command: &str) -> Result<String, HookError> {
         let Value::Array(groups) = hooks.entry(event).or_insert_with(|| json!([])) else {
             return Err(HookError::InvalidJson);
         };
-        groups.push(json!({ "hooks": [{ "type": "command", "command": command }] }));
+        groups.push(json!({ "hooks": [hook] }));
     }
     prune(&mut root, &emptied);
     pretty(root)
@@ -205,7 +249,7 @@ pub fn events_dir_in_shell(target: &Target, win_dir: &Path, runner: &dyn Runner)
 /// Turns the hooks on or off in the settings.json at `path`. A missing file counts as `{}`;
 /// invalid JSON is left alone. The file as it was before the first edit is kept once in
 /// `settings.json.notch-backup`.
-pub fn apply_at(path: &Path, on: bool, shell_dir: &str) -> Result<(), HookError> {
+pub fn apply_at(path: &Path, on: bool, hook: &Value) -> Result<(), HookError> {
     // Switch flips and a source-change move run on separate threads and share one `.tmp`.
     static EDIT: Mutex<()> = Mutex::new(());
     let _edit = EDIT.lock().unwrap_or_else(|e| e.into_inner());
@@ -217,7 +261,7 @@ pub fn apply_at(path: &Path, on: bool, shell_dir: &str) -> Result<(), HookError>
         Err(e) => return Err(io_err(e)),
     };
     let current = old.as_deref().unwrap_or("{}");
-    let mut next = if on { install(current, &hook_command(shell_dir))? } else { remove(current)? };
+    let mut next = if on { install(current, hook)? } else { remove(current)? };
     if current.ends_with('\n') {
         next.push('\n');
     }
@@ -238,8 +282,8 @@ pub fn apply_at(path: &Path, on: bool, shell_dir: &str) -> Result<(), HookError>
 
 pub fn apply(target: &Target, on: bool, win_events_dir: &Path, runner: &dyn Runner) -> Result<(), HookError> {
     let path = settings_path(target, runner)?;
-    let dir = if on { events_dir_in_shell(target, win_events_dir, runner)? } else { String::new() };
-    apply_at(&path, on, &dir)
+    let hook = if on { hook_for(target, win_events_dir, runner)? } else { Value::Null };
+    apply_at(&path, on, &hook)
 }
 
 /// Read from the file each time, so manual edits show truthfully.
@@ -287,10 +331,52 @@ mod tests {
     use std::cell::RefCell;
     use std::time::Duration;
 
-    const CMD: &str = "d='/x'; true # claude-notch";
+    const CMD_TEXT: &str = "d='/x'; true # claude-notch";
+    fn cmd() -> Value {
+        serde_json::json!({ "type": "command", "command": CMD_TEXT })
+    }
 
     fn parse(s: &str) -> Value {
         serde_json::from_str(s).unwrap()
+    }
+
+    #[test]
+    fn windows_hook_runs_notch_itself_with_no_shell() {
+        let h = exe_hook(r"C:\Users\a b\AppData\Local\Notch\claude-notch.exe", r"C:\Users\a b\AppData\Roaming\x\events");
+        assert_eq!(
+            h,
+            serde_json::json!({"type": "command", "command": r"C:\Users\a b\AppData\Local\Notch\claude-notch.exe",
+                "args": ["--hook", r"C:\Users\a b\AppData\Roaming\x\events"]})
+        );
+        assert!(ours(&h), "the exe path carries the marker");
+        let on = install("{}", &h).unwrap();
+        assert!(is_installed(&on));
+        assert!(!is_installed(&remove(&on).unwrap()));
+    }
+
+    #[test]
+    fn exe_hook_replaces_the_old_bash_hook() {
+        let old = install("{}", &bash_hook("/c/Users/u/events")).unwrap();
+        let new = install(&old, &exe_hook(r"C:\N\claude-notch.exe", r"C:\e")).unwrap();
+        let v = parse(&new);
+        let stop = v["hooks"]["Stop"].as_array().unwrap();
+        assert_eq!(stop.len(), 1);
+        assert_eq!(stop[0]["hooks"][0]["args"][0], "--hook");
+    }
+
+    #[test]
+    fn run_hook_copies_stdin_into_an_existing_folder_only() {
+        let dir = std::env::temp_dir().join(format!("notch-hook-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        run_hook(&dir, &mut &b"{\"a\":1}"[..]).unwrap();
+        assert!(!dir.exists(), "no folder: nothing written, nothing made");
+        std::fs::create_dir_all(&dir).unwrap();
+        run_hook(&dir, &mut &b"{\"a\":1}"[..]).unwrap();
+        let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
+        assert_eq!(files.len(), 1);
+        assert!(files[0].extension().is_some_and(|e| e == "json"));
+        assert_eq!(std::fs::read_to_string(&files[0]).unwrap(), "{\"a\":1}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -305,13 +391,13 @@ mod tests {
 
     #[test]
     fn install_into_empty_and_foreign() {
-        let v = parse(&install("{}", CMD).unwrap());
+        let v = parse(&install("{}", &cmd()).unwrap());
         for e in EVENTS {
-            assert_eq!(v["hooks"][e][0]["hooks"][0]["command"], CMD);
+            assert_eq!(v["hooks"][e][0]["hooks"][0]["command"], CMD_TEXT);
             assert_eq!(v["hooks"][e][0]["hooks"][0]["type"], "command");
         }
         let foreign = r#"{"model":"x","hooks":{"Stop":[{"hooks":[{"type":"command","command":"orca"}]}]}}"#;
-        let v = parse(&install(foreign, CMD).unwrap());
+        let v = parse(&install(foreign, &cmd()).unwrap());
         assert_eq!(v["hooks"]["Stop"][0]["hooks"][0]["command"], "orca");
         assert_eq!(v["hooks"]["Stop"].as_array().unwrap().len(), 2);
         assert_eq!(v["model"], "x");
@@ -319,15 +405,15 @@ mod tests {
 
     #[test]
     fn install_is_idempotent() {
-        let a = install("{}", CMD).unwrap();
-        assert_eq!(install(&a, CMD).unwrap(), a);
+        let a = install("{}", &cmd()).unwrap();
+        assert_eq!(install(&a, &cmd()).unwrap(), a);
         assert_eq!(remove("{}").unwrap(), "{}");
     }
 
     #[test]
     fn new_folder_replaces_the_old_command() {
-        let a = install("{}", CMD).unwrap();
-        let v = parse(&install(&a, "d='/y'; true # claude-notch").unwrap());
+        let a = install("{}", &cmd()).unwrap();
+        let v = parse(&install(&a, &serde_json::json!({ "type": "command", "command": "d='/y'; true # claude-notch" })).unwrap());
         for e in EVENTS {
             assert_eq!(v["hooks"][e].as_array().unwrap().len(), 1);
             assert_eq!(v["hooks"][e][0]["hooks"][0]["command"], "d='/y'; true # claude-notch");
@@ -337,7 +423,7 @@ mod tests {
     #[test]
     fn remove_keeps_foreign_matcher_group() {
         let start = r#"{"hooks":{"Notification":[{"matcher":"x","hooks":[{"type":"command","command":"orca"}]}]}}"#;
-        let back = parse(&remove(&install(start, CMD).unwrap()).unwrap());
+        let back = parse(&remove(&install(start, &cmd()).unwrap()).unwrap());
         assert_eq!(back, parse(start));
     }
 
@@ -359,11 +445,11 @@ mod tests {
 
     #[test]
     fn realistic_round_trip_keeps_everything_and_its_order() {
-        let on = install(REALISTIC, CMD).unwrap();
+        let on = install(REALISTIC, &cmd()).unwrap();
         assert!(is_installed(&on));
         let v = parse(&on);
         assert_eq!(v["hooks"]["PermissionRequest"][0]["matcher"], "*");
-        assert_eq!(v["hooks"]["Notification"][0]["hooks"][0]["command"], CMD);
+        assert_eq!(v["hooks"]["Notification"][0]["hooks"][0]["command"], CMD_TEXT);
         let off = remove(&on).unwrap();
         assert!(!is_installed(&off));
         assert_eq!(off, serde_json::to_string_pretty(&parse(REALISTIC)).unwrap());
@@ -381,11 +467,11 @@ mod tests {
 
     #[test]
     fn invalid_json_is_refused() {
-        assert!(matches!(install("{nope", CMD), Err(HookError::InvalidJson)));
+        assert!(matches!(install("{nope", &cmd()), Err(HookError::InvalidJson)));
         assert!(!is_installed("{nope"));
         assert_eq!(remove("[1]"), Err(HookError::InvalidJson));
-        assert_eq!(install(r#"{"hooks":[]}"#, CMD), Err(HookError::InvalidJson));
-        assert_eq!(install(r#"{"hooks":{"Stop":{}}}"#, CMD), Err(HookError::InvalidJson));
+        assert_eq!(install(r#"{"hooks":[]}"#, &cmd()), Err(HookError::InvalidJson));
+        assert_eq!(install(r#"{"hooks":{"Stop":{}}}"#, &cmd()), Err(HookError::InvalidJson));
     }
 
     #[test]
@@ -407,15 +493,15 @@ mod tests {
         let path = dir.join("settings.json");
         let backup = dir.join("settings.json.notch-backup");
         std::fs::write(&path, REALISTIC).unwrap();
-        apply_at(&path, true, "/mnt/c/events").unwrap();
+        apply_at(&path, true, &bash_hook("/mnt/c/events")).unwrap();
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), REALISTIC);
         assert!(is_installed(&std::fs::read_to_string(&path).unwrap()));
         assert!(!dir.join("settings.json.tmp").exists());
-        apply_at(&path, false, "").unwrap();
-        apply_at(&path, true, "/mnt/c/events").unwrap();
+        apply_at(&path, false, &bash_hook("")).unwrap();
+        apply_at(&path, true, &bash_hook("/mnt/c/events")).unwrap();
         // The backup still holds the very first file.
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), REALISTIC);
-        apply_at(&path, false, "").unwrap();
+        apply_at(&path, false, &bash_hook("")).unwrap();
         assert_eq!(parse(&std::fs::read_to_string(&path).unwrap()), parse(REALISTIC));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -424,9 +510,9 @@ mod tests {
     fn apply_on_missing_file_creates_it_and_off_leaves_nothing() {
         let dir = scratch("missing");
         let path = dir.join(".claude").join("settings.json");
-        apply_at(&path, false, "").unwrap();
+        apply_at(&path, false, &bash_hook("")).unwrap();
         assert!(!path.exists());
-        apply_at(&path, true, "/e").unwrap();
+        apply_at(&path, true, &bash_hook("/e")).unwrap();
         assert!(is_installed(&std::fs::read_to_string(&path).unwrap()));
         assert!(!dir.join(".claude").join("settings.json.notch-backup").exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -437,8 +523,8 @@ mod tests {
         let dir = scratch("invalid");
         let path = dir.join("settings.json");
         std::fs::write(&path, "{nope").unwrap();
-        assert_eq!(apply_at(&path, true, "/e"), Err(HookError::InvalidJson));
-        assert_eq!(apply_at(&path, false, ""), Err(HookError::InvalidJson));
+        assert_eq!(apply_at(&path, true, &bash_hook("/e")), Err(HookError::InvalidJson));
+        assert_eq!(apply_at(&path, false, &bash_hook("")), Err(HookError::InvalidJson));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{nope");
         assert!(!dir.join("settings.json.notch-backup").exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -450,12 +536,12 @@ mod tests {
         let path = dir.join("settings.json");
         let start = "{\n  \"model\": \"x\",\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"orca\"\n          }\n        ]\n      }\n    ]\n  }\n}\n";
         std::fs::write(&path, start).unwrap();
-        apply_at(&path, true, "/e").unwrap();
+        apply_at(&path, true, &bash_hook("/e")).unwrap();
         let on = std::fs::read_to_string(&path).unwrap();
         assert!(on.ends_with("}\n"));
-        apply_at(&path, true, "/e").unwrap();
+        apply_at(&path, true, &bash_hook("/e")).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), on);
-        apply_at(&path, false, "").unwrap();
+        apply_at(&path, false, &bash_hook("")).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), start);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -468,7 +554,7 @@ mod tests {
         let threads: Vec<_> = (0..8)
             .map(|t| {
                 let path = path.clone();
-                std::thread::spawn(move || (0..15).map(|i| apply_at(&path, (t + i) % 2 == 0, "/e")).collect::<Vec<_>>())
+                std::thread::spawn(move || (0..15).map(|i| apply_at(&path, (t + i) % 2 == 0, &bash_hook("/e"))).collect::<Vec<_>>())
             })
             .collect();
         for t in threads {
@@ -478,9 +564,9 @@ mod tests {
         }
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(serde_json::from_str::<Value>(&text).is_ok());
-        apply_at(&path, false, "").unwrap();
+        apply_at(&path, false, &bash_hook("")).unwrap();
         assert_eq!(parse(&std::fs::read_to_string(&path).unwrap()), parse(REALISTIC));
-        apply_at(&path, true, "/e").unwrap();
+        apply_at(&path, true, &bash_hook("/e")).unwrap();
         assert!(is_installed(&std::fs::read_to_string(&path).unwrap()));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -490,7 +576,7 @@ mod tests {
         let dir = scratch("untouched");
         let path = dir.join("settings.json");
         std::fs::write(&path, "{\"a\":1}").unwrap();
-        apply_at(&path, false, "").unwrap();
+        apply_at(&path, false, &bash_hook("")).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "{\"a\":1}");
         assert!(!dir.join("settings.json.notch-backup").exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -555,12 +641,12 @@ mod tests {
         let old_events = ["Notification", "PermissionRequest", "Stop", "UserPromptSubmit", "SessionEnd"];
         let mut v = serde_json::json!({"hooks": {"PostToolUse": [{"hooks": [{"type": "command", "command": "orca"}]}]}});
         for e in old_events {
-            v["hooks"][e] = serde_json::json!([{"hooks": [{"type": "command", "command": CMD}]}]);
+            v["hooks"][e] = serde_json::json!([{"hooks": [{"type": "command", "command": CMD_TEXT}]}]);
         }
-        let out: serde_json::Value = serde_json::from_str(&install(&v.to_string(), CMD).unwrap()).unwrap();
+        let out: serde_json::Value = serde_json::from_str(&install(&v.to_string(), &cmd()).unwrap()).unwrap();
         assert_eq!(EVENTS.len(), 6);
         assert_eq!(EVENTS[5], "PostToolUse");
-        let ours = |e: &str| out["hooks"][e].as_array().unwrap().iter().filter(|g| g["hooks"][0]["command"] == CMD).count();
+        let ours = |e: &str| out["hooks"][e].as_array().unwrap().iter().filter(|g| g["hooks"][0]["command"] == CMD_TEXT).count();
         for e in EVENTS {
             assert_eq!(ours(e), 1, "{e}");
         }

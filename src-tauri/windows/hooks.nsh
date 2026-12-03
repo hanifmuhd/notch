@@ -1,6 +1,15 @@
 ; Uninstall always removes the task-alerts events folder, even when "Delete the application
 ; data" is left unticked. Claude Code hooks only write when this folder exists, so leftover
 ; hooks then do nothing instead of collecting prompt text on disk. Kept on updates.
+; On Windows, Claude Code's hooks run Notch's own program. Before it is deleted, Notch takes its
+; hooks out of Claude's settings.json, so Claude does not keep calling a missing program. Not on
+; updates: the new version keeps the hooks.
+!macro NSIS_HOOK_PREUNINSTALL
+  ${If} $UpdateMode <> 1
+    ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --unhook'
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
     SetShellVarContext current
