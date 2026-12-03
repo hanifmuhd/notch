@@ -50,7 +50,7 @@ It downloads the newest installer, installs it quietly and starts the notch.
 
 The gear in the panel, or **Settings…** in the tray menu, opens the settings window. Changes are saved as you make them, and Esc closes the window. Groups:
 
-- **Display**: Show in, Show on, Stay behind windows, Animate while Claude works.
+- **Display**: Show in, Show on, Stay behind windows, Always show usage, Animate while Claude works.
 - **Claude**: Get usage from, Start WSL, Show when Claude needs you, Also when a task finishes.
 - **Prayer**: Prayer times, Zone, Remind before, Glow colour.
 - **PC**: Weather, Low battery alert, Mic and camera dot.
@@ -61,7 +61,8 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 - **Show in**: Top of screen (default) or Taskbar. In the taskbar the notch is a capsule just left of the tray that opens upward. When the taskbar gets crowded it shrinks to the rings, and when there is no room at all it moves to the top until room returns. An auto-hiding or vertical taskbar uses the top.
 - **Show on**: which screen the notch sits on, by the monitor's own name. If that screen is unplugged, it moves to your main screen.
 - **Stay behind windows**: off by default. On, the notch stays under other windows, so a maximised window covers it instead of the notch covering its title bar.
-- **Animate while Claude works**: on by default. Off, the empty part of the usage line turns blue while a session works (nothing moves) and the amber glow stays steady instead of blinking. In the taskbar, off shows a still blue dot on the ring instead of the light. Windows' "Animation effects" off does the same. Show on and Stay behind windows apply to Top only. The notch always sits in the middle of the screen.
+- **Always show usage**: off by default, so the notch rests as a thin line until you point at it. On, the ring, the % and the countdown stay showing, and the light while Claude works runs along the bottom of the notch.
+- **Animate while Claude works**: on by default. The light needs Task alerts on (Claude tab), since that is how the notch learns a session is working. Off, the empty part of the usage line turns blue while a session works (nothing moves) and the amber glow stays steady instead of blinking. In the taskbar, off shows a still blue dot on the ring instead of the light. Windows' "Animation effects" off does the same. Show on and Stay behind windows apply to Top only. The notch always sits in the middle of the screen.
 - **Get usage from**: Auto looks on Windows first, then in each WSL distro. Or pick Windows, or one WSL distro.
 - **Start WSL if it's stopped**: only for a WSL source. When off, the notch will not start WSL and shows old numbers instead.
 - **Show when Claude needs you** (Task alerts): adds the notch's own hooks to Claude Code's `settings.json` for the install it reads usage from, and removes them when you turn it off. Your other hooks stay as they are, and the first change keeps a copy as `settings.json.notch-backup`. It is greyed out until Claude Code is found, or while WSL is stopped and "Start WSL" is off.

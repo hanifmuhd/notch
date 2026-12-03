@@ -82,6 +82,7 @@ let glowNeeds = false; // a session asked for you
 let glowNoData = false; // logged out, no Claude Code, or no numbers
 let glowWas = false;
 let animateOn = true; // the "Animate while Claude works" switch
+let keepPeek = false; // the "Always show usage" switch: at the top the numbers stay instead of the lip
 let tasksOn = null; // task alerts switch, read lazily (it may take seconds over WSL)
 
 /** "now" under a minute, then "2m", then "1h". */
@@ -97,7 +98,7 @@ const hasNumbers = (vm) => !['no_claude', 'logged_out', 'no_data'].includes(vm.p
 
 // In the taskbar the glow round the capsule splits from its middle while a session works;
 // with motion off a still blue dot on the ring's corner says it instead.
-const working = (vm) => vm.mode !== 'top' && vm.pod && vm.pod.status === 'working' && !(animateOn && !reduced());
+const working = (vm) => (vm.mode !== 'top' || keepPeek) && vm.pod && vm.pod.status === 'working' && !(animateOn && !reduced());
 function pillRing(vm) {
   const r = ring(vm, 20);
   if (working(vm)) r.append(svgEl('circle', { cx: 19.6, cy: 4.4, r: 3.8, class: 'ring__busy' }));
@@ -191,7 +192,8 @@ const SPLIT_EVERY = 1500; // a new run every 1.5 s, with a short pause between (
 function split() {
   const opts = { duration: SPLIT_MS, easing: 'cubic-bezier(.3,0,.2,1)' };
   if (!isTop()) { if (!isOpen) halo.animate(HALO, opts); return; } // the glow round the capsule splits
-  if (notch.classList.contains('is-rest') && Date.now() >= oneShotUntil) light('var(--week)', SPLIT, opts);
+  const lineShows = notch.classList.contains('is-rest') || notch.classList.contains('is-keep');
+  if (lineShows && Date.now() >= oneShotUntil) light('var(--week)', SPLIT, opts);
 }
 
 /** Split every 1.5 s while a session works, or a still blue line when motion is off. */
@@ -728,9 +730,11 @@ function settle() {
 function applyState() {
   notch.classList.toggle('is-rest', isTop() && !peek && !isOpen);
   notch.classList.toggle('is-peek', isTop() && (peek || isOpen));
+  notch.classList.toggle('is-keep', isTop() && keepPeek && !isOpen); // the split light runs under the numbers
 }
 
 function setPeek(on) {
+  on = on || keepPeek; // with Always show usage the notch never goes back to the lip
   clearTimeout(restTimer);
   if (on === peek) return;
   peek = on;
@@ -782,7 +786,7 @@ function setOpen(open) {
   pill.setAttribute('aria-expanded', String(open));
   clearInterval(ageTimer);
   settle();
-  if (!open) peek = pointerIn; // closing leaves the peek only under the pointer
+  if (!open) peek = pointerIn || keepPeek; // closing leaves the peek only under the pointer
   applyState();
   fitPanel();
   notch.classList.toggle('is-open', open);
@@ -896,6 +900,8 @@ async function followSettings() {
   notch.style.setProperty('--claude-glow', `var(--glow-${s.claude_glow || 'amber'})`);
   notch.style.setProperty('--prayer-glow', `var(--glow-${s.prayer_glow || 'green'})`);
   animateOn = s.animate !== false;
+  keepPeek = !!s.keep_peek;
+  if (!isOpen) setPeek(keepPeek || pointerIn);
   if (lastVm) { renderPill(lastVm); renderLip(lastVm); } // the switch may have turned Split (or the taskbar's dot) on or off
   // The window may have switched Task alerts: read it again, keeping the last answer meanwhile so
   // the Sessions page (and the page you were on) does not vanish while WSL answers.
@@ -990,7 +996,7 @@ function popFor(prev, vm) {
   const ev = eventOf(prev, vm);
   if (!isOpen && ev === 'needs') glowNeeds = true;
   if (!isOpen && ev === 'nodata') glowNoData = true;
-  if (isTop() && !isOpen && (ev === 'needs' || ev === 'finished')) afterPop = ev;
+  if (isTop() && !isOpen && !keepPeek && (ev === 'needs' || ev === 'finished')) afterPop = ev;
   if (isTop() && !isOpen && (ev || vm.banner)) peekUntil(vm.banner ? vm.banner.seconds * 1000 : FLASH_MS);
   setGlow();
   return ev;
