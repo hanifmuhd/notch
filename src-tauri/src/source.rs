@@ -187,6 +187,12 @@ pub fn detect_with(runner: &dyn Runner, pref: &SourcePref, start_wsl: bool) -> O
     if runner.run("where.exe", &["claude"], PROBE_TIMEOUT).is_ok() {
         return Some(Source::Local);
     }
+    detect_wsl(runner, start_wsl)
+}
+
+/// The WSL half of Auto: the first distro with Claude, NotFound, or None when stopped distros
+/// may not be booted.
+pub fn detect_wsl(runner: &dyn Runner, start_wsl: bool) -> Option<Source> {
     let list_args: &[&str] = if start_wsl { &["-l", "-q"] } else { &["-l", "--running", "-q"] };
     let found = runner
         .run("wsl.exe", list_args, PROBE_TIMEOUT)
@@ -227,6 +233,15 @@ pub fn usage_command(source: &Source) -> (String, Vec<String>) {
     (program.to_string(), args.into_iter().map(String::from).collect())
 }
 
+/// `claude auth status` for an install: JSON with `loggedIn`. Never touches the login itself.
+pub fn auth_status_command(source: &Source) -> (String, Vec<String>) {
+    let (program, args): (&str, Vec<&str>) = match source {
+        Source::Local | Source::NotFound => ("cmd.exe", vec!["/d", "/c", "claude", "auth", "status"]),
+        Source::Wsl { distro } => ("wsl.exe", vec!["-d", distro, "--", "bash", "-lc", "claude auth status"]),
+    };
+    (program.to_string(), args.into_iter().map(String::from).collect())
+}
+
 /// Installed WSL distros in `wsl -l` order (listing does not boot any of them).
 pub fn list_distros(runner: &dyn Runner) -> Vec<String> {
     runner
@@ -244,6 +259,26 @@ pub fn wsl_running(runner: &dyn Runner, distro: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(windows)]
+    #[test]
+    #[ignore] // runs the real Windows claude: cargo test print_windows_usage -- --ignored --nocapture
+    fn print_windows_usage() {
+        // as the app runs: the installer's folder first on PATH (main), started outside WSL
+        let home = std::env::var_os("USERPROFILE").unwrap();
+        let bin = std::path::Path::new(&home).join(".local").join("bin");
+        let old = std::env::var_os("PATH").unwrap_or_default();
+        std::env::set_var("PATH", std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&old))).unwrap());
+        std::env::set_current_dir(r"C:\").unwrap();
+        let (program, args) = usage_command(&Source::Local);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let t = std::time::Instant::now();
+        let out = SystemRunner.run(&program, &args, CLI_TIMEOUT);
+        let raw = out.unwrap_or_default();
+        let v: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
+        println!("WINRESULT {:?} after {:?}", v["result"], t.elapsed());
+        println!("WINPARSE {:?}", crate::usage::parse_usage(&raw, chrono::Utc::now()).map(|r| (r.session.used_pct, r.week.used_pct)));
+    }
+
     use super::*;
 
     use std::cell::RefCell;
