@@ -64,7 +64,6 @@ function renderSettings(screens) {
   for (const r of document.querySelectorAll('input[name="show_in"]')) r.checked = r.value === settings.show_in;
   for (const row of document.querySelectorAll('[data-top-only]')) row.hidden = settings.show_in === 'taskbar';
   $('#s-taskbar-hint').hidden = settings.show_in !== 'taskbar';
-  $('#s-stay-behind').checked = settings.stay_behind;
   $('#s-keep-peek').checked = settings.keep_peek;
   $('#s-movable').checked = settings.movable;
   $('#s-animate').checked = settings.animate;
@@ -120,7 +119,6 @@ sourceSel.addEventListener('change', () => {
   const v = sourceSel.value;
   save({ source: v.startsWith('wsl:') ? { kind: 'wsl', distro: v.slice(4) } : { kind: v } });
 });
-$('#s-stay-behind').addEventListener('change', (e) => save({ stay_behind: e.target.checked }));
 $('#s-movable').addEventListener('change', (e) => save({ movable: e.target.checked }));
 $('#s-keep-peek').addEventListener('change', (e) => save({ keep_peek: e.target.checked }));
 $('#s-animate').addEventListener('change', (e) => save({ animate: e.target.checked }));

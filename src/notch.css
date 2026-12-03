@@ -237,11 +237,6 @@ button { font: inherit; color: inherit; }
 .np__btn:active { transform: scale(.94); }
 .np__btn--play { background: var(--ink); color: var(--black); }
 .np__btn--play:hover { background: #fff; }
-.np__btn[hidden] { display: none; }
-/* shuffle and repeat: quieter than the three, on either side; on = the cover's colour and a dot */
-.np__btn--mode { position: relative; background: transparent; color: var(--ink-muted); }
-.np__btn--mode[aria-pressed="true"] { color: var(--np-tint, var(--ink)); }
-.np__btn--mode[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
 .np__btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
 .np__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sessions__none, .music__none { margin: 0; font-size: 12.5px; color: var(--ink-muted); }

@@ -35,7 +35,6 @@
         <label for="s-screen">Show on</label>
         <select class="select" id="s-screen"></select>
       </div>
-      <label class="check" data-top-only><input type="checkbox" id="s-stay-behind"><span>Stay behind windows</span></label>
       <label class="check"><input type="checkbox" id="s-movable" aria-describedby="s-movable-hint"><span>Let me move the notch</span></label>
       <p class="setting__hint" id="s-movable-hint">Hold the notch and drag it left or right. Off puts it back in its usual place.</p>
       <label class="check" data-top-only><input type="checkbox" id="s-keep-peek" aria-describedby="s-keep-peek-hint"><span>Always show usage</span></label>
@@ -53,8 +52,9 @@
         <select class="select" id="s-source"></select>
       </div>
       <label class="check" id="s-start-wsl-row" hidden><input type="checkbox" id="s-start-wsl"><span>Start WSL if it’s stopped</span></label>
-      <div class="setting" role="group" aria-labelledby="s-tasks-label">
+      <div class="setting" role="group" aria-labelledby="s-tasks-label" aria-describedby="s-tasks-needs">
         <span class="setting__group" id="s-tasks-label">Task alerts</span>
+        <p class="setting__hint" id="s-tasks-needs">Only for Claude Code, in a terminal such as PowerShell or WSL. Chats on claude.ai in a browser, or in the Claude app's chat, can't send these alerts.</p>
         <label class="check"><input type="checkbox" role="switch" id="s-task-alerts" disabled><span>Show when Claude needs you</span></label>
         <p class="setting__hint" id="s-task-hint" hidden></p>
         <label class="check"><input type="checkbox" id="s-task-finished"><span>Also when a task finishes</span></label>
