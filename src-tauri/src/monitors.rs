@@ -27,6 +27,12 @@ pub fn labels(names: &[Option<String>], primary: &[bool]) -> Vec<String> {
         .collect()
 }
 
+/// A laptop's own panel (internal, or embedded DisplayPort/UDI), from DISPLAYCONFIG's output
+/// technology. Such panels often report no name, so the picker calls them "Built-in screen".
+pub fn built_in(tech: i32) -> bool {
+    tech == 0x8000_0000_u32 as i32 || tech == 11 || tech == 13
+}
+
 /// Active monitors' friendly names keyed by GDI device name (`\\.\DISPLAY1`); empty on any failure.
 #[cfg(windows)]
 pub fn friendly_names() -> HashMap<String, String> {
@@ -60,7 +66,10 @@ pub fn friendly_names() -> HashMap<String, String> {
             if DisplayConfigGetDeviceInfo(&mut src.header) != 0 || DisplayConfigGetDeviceInfo(&mut tgt.header) != 0 {
                 continue;
             }
-            let name = text(&tgt.monitorFriendlyDeviceName);
+            let mut name = text(&tgt.monitorFriendlyDeviceName);
+            if name.is_empty() && built_in(tgt.outputTechnology.0) {
+                name = "Built-in screen".into();
+            }
             if !name.is_empty() {
                 out.insert(text(&src.viewGdiDeviceName), name);
             }
@@ -77,6 +86,15 @@ pub fn friendly_names() -> HashMap<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn laptop_panels_are_built_in() {
+        assert!(built_in(0x8000_0000_u32 as i32)); // internal
+        assert!(built_in(11)); // embedded DisplayPort
+        assert!(built_in(13)); // embedded UDI
+        assert!(!built_in(10)); // a DisplayPort cable to a monitor
+        assert!(!built_in(5)); // HDMI
+    }
 
     #[test]
     fn labels_fallback_and_dedupe() {

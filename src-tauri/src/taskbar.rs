@@ -36,9 +36,10 @@ pub struct Taskbar {
 }
 
 impl Taskbar {
-    /// A horizontal taskbar along the bottom of the screen is the only kind taskbar mode uses.
-    pub fn usable(&self) -> bool {
-        !self.auto_hide && self.right - self.left > self.bottom - self.top && self.top > 0
+    /// A horizontal taskbar along the bottom of its screen is the only kind taskbar mode uses
+    /// (bottom half of `screen`, so it also holds for screens above or below the main one).
+    pub fn usable(&self, screen: crate::placement::Rect) -> bool {
+        !self.auto_hide && self.right - self.left > self.bottom - self.top && self.top > screen.y + screen.h / 2
     }
 }
 
@@ -147,10 +148,17 @@ mod tests {
     #[test]
     fn only_a_bottom_horizontal_visible_taskbar_is_usable() {
         let t = Taskbar { left: 0, top: 1032, right: 1920, bottom: 1080, apps_right: 865, tray_left: 1669, auto_hide: false };
-        assert!(t.usable());
-        assert!(!Taskbar { auto_hide: true, ..t }.usable());
-        assert!(!Taskbar { top: 0, bottom: 48, ..t }.usable()); // at the top
-        assert!(!Taskbar { right: 48, bottom: 1080, top: 0, ..t }.usable()); // vertical
+        let main = crate::placement::Rect { x: 0, y: 0, w: 1920, h: 1080 };
+        assert!(t.usable(main));
+        assert!(!Taskbar { auto_hide: true, ..t }.usable(main));
+        assert!(!Taskbar { top: 0, bottom: 48, ..t }.usable(main)); // at the top
+        assert!(!Taskbar { right: 48, bottom: 1080, top: 0, ..t }.usable(main)); // vertical
+        // a screen above the main one: negative y, bar along its bottom
+        let above = crate::placement::Rect { x: 0, y: -1080, w: 1920, h: 1080 };
+        assert!(Taskbar { top: -48, bottom: 0, ..t }.usable(above));
+        // a screen below the main one with its bar at its top edge
+        let below = crate::placement::Rect { x: 0, y: 1080, w: 1920, h: 1080 };
+        assert!(!Taskbar { top: 1080, bottom: 1128, ..t }.usable(below));
     }
 
     #[cfg(windows)]

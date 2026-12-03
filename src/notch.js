@@ -164,7 +164,6 @@ function renderLip(vm) {
   lip.hidden = l.hidden;
   lipFill.style.setProperty('--fill', l.pct / 100);
   lipFill.className = 'lip__fill ' + LEVEL[l.level] + (l.stale ? ' is-stale' : '');
-  notch.classList.toggle('is-needs', !!vm.pod && vm.pod.status === 'needs_you');
   setWorking(shown && !l.hidden && !!vm.pod && vm.pod.status === 'working'); // top and taskbar
 }
 
@@ -850,7 +849,7 @@ let drag = null;
 let dragged = false; // the click that ends a drag does not open the panel
 pill.addEventListener('pointerdown', (e) => {
   if (!movable || e.button !== 0 || isOpen) return;
-  drag = { x: e.screenX, dx: 0, on: false, frame: 0 };
+  drag = { x: e.screenX, dx: 0, on: false, frame: 0, sent: null };
   pill.setPointerCapture(e.pointerId);
 });
 pill.addEventListener('pointermove', (e) => {
@@ -860,12 +859,13 @@ pill.addEventListener('pointermove', (e) => {
   if (!drag.on) {
     drag.on = true;
     notch.classList.add('is-dragging');
-    invoke('move_notch', { dx: 0, phase: 'start' }).catch(() => {});
+    drag.sent = invoke('move_notch', { dx: 0, phase: 'start' }).catch(() => {});
   }
   if (!drag.frame) drag.frame = requestAnimationFrame(() => {
     if (!drag) return;
     drag.frame = 0;
-    invoke('move_notch', { dx: drag.dx, phase: 'move' }).catch(() => {});
+    const { dx } = drag;
+    drag.sent = drag.sent.then(() => invoke('move_notch', { dx, phase: 'move' })).catch(() => {}); // in order, after start
   });
 });
 function endDrag() {
@@ -875,11 +875,13 @@ function endDrag() {
   cancelAnimationFrame(d.frame);
   if (!d.on) return;
   dragged = true;
+  setTimeout(() => { dragged = false; }); // only the click that ends this drag is swallowed
   notch.classList.remove('is-dragging');
-  invoke('move_notch', { dx: d.dx, phase: 'end' }).catch(() => {});
+  d.sent.then(() => invoke('move_notch', { dx: d.dx, phase: 'end' })).catch(() => {});
 }
 pill.addEventListener('pointerup', endDrag);
 pill.addEventListener('pointercancel', endDrag);
+pill.addEventListener('lostpointercapture', endDrag); // Windows took the mouse away mid-drag
 
 pill.addEventListener('click', () => {
   if (dragged) { dragged = false; return; }

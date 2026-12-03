@@ -91,8 +91,9 @@ static SHOWN: AtomicBool = AtomicBool::new(true);
 static DRAGGING: AtomicBool = AtomicBool::new(false);
 /// The shift (logical px) the last placement used, after the edge limits; a drag starts from it.
 static PLACED_SHIFT: Mutex<i32> = Mutex::new(0);
-static DRAG_BASE: Mutex<i32> = Mutex::new(0);
-/// Room kept between the moved notch and the screen's edge: half the open panel and a little.
+/// Where a drag began and whether it began at the top (true) or in the taskbar.
+static DRAG_BASE: Mutex<(i32, bool)> = Mutex::new((0, true));
+/// Room kept between the moved notch and the screen's edge: half the open panel (340 px, --open-w) and 12.
 const KEEP_FROM_EDGE: f64 = 182.0;
 /// Wall-clock start of the latest refresh, automatic or manual.
 static LAST_REFRESH_START: Mutex<DateTime<Utc>> = Mutex::new(DateTime::<Utc>::MIN_UTC);
@@ -239,7 +240,7 @@ fn update_mode(app: &AppHandle) {
     let scale = chosen.map_or(1.0, |c| scales[list.iter().position(|s| std::ptr::eq(s, c)).unwrap_or(0)]);
     #[cfg(windows)]
     let measured = match chosen {
-        Some(c) if want_taskbar => taskbar::measure(c.1).filter(|t| t.usable()),
+        Some(c) if want_taskbar => taskbar::measure(c.1).filter(|t| t.usable(c.1)),
         _ => None,
     };
     #[cfg(not(windows))]
@@ -255,7 +256,8 @@ fn update_mode(app: &AppHandle) {
     };
     let changed = {
         let mut m = MODE.lock().unwrap_or_else(|e| e.into_inner());
-        let changed = m.0 != next || (next != Mode::Top && m.1.map(|t| t.tray_left) != measured.map(|t| t.tray_left));
+        // any change of the bar (new app buttons too) re-places: a moved capsule must not sit on them
+        let changed = m.0 != next || (next != Mode::Top && m.1 != measured);
         *m = (next, measured);
         changed
     };
@@ -623,7 +625,8 @@ fn place_window(app: &AppHandle) -> Result<(), String> {
     let ((x, y), used) = match (current, bar) {
         // The capsule sits CAPSULE_MARGIN in from the window's bottom-right, so it ends that far left
         // of the tray and its working glow has room on every side; the panel grows up.
-        (Mode::Taskbar | Mode::TaskbarMini, Some(t)) => {
+        // a bar measured on another screen (Show on just changed) waits for the next measure
+        (Mode::Taskbar | Mode::TaskbarMini, Some(t)) if taskbar::on_screen((t.left, t.top, t.right, t.bottom), picked.1) => {
             let capsule = if current == Mode::Taskbar { CAPSULE_FULL } else { CAPSULE_MINI };
             let shift = moved.as_ref().map_or(0, |s| phys(f64::from(s.shift_taskbar)));
             let (x, used) = taskbar_x(t.tray_left, t.apps_right, pw, shift, phys(capsule + CAPSULE_MARGIN));
@@ -791,22 +794,23 @@ fn track_pointer(app: AppHandle) {
 /// Sync, so it runs on the main thread like every other window call.
 #[tauri::command]
 fn move_notch(app: AppHandle, state: State<AppState>, dx: f64, phase: String) -> Result<(), String> {
-    let lock = |m: &'static Mutex<i32>| *m.lock().unwrap_or_else(|e| e.into_inner());
+    let placed = || *PLACED_SHIFT.lock().unwrap_or_else(|e| e.into_inner());
+    if phase != "move" {
+        DRAGGING.store(false, Ordering::Relaxed); // first, so a failed placement cannot leave it on
+    }
     if !state.settings().movable {
-        DRAGGING.store(false, Ordering::Relaxed);
         return Ok(());
     }
-    let top = mode().0 == Mode::Top;
     if phase == "start" {
-        *DRAG_BASE.lock().unwrap_or_else(|e| e.into_inner()) = lock(&PLACED_SHIFT);
+        *DRAG_BASE.lock().unwrap_or_else(|e| e.into_inner()) = (placed(), mode().0 == Mode::Top);
         DRAGGING.store(true, Ordering::Relaxed);
         return Ok(());
     }
-    state.set_shift(top, lock(&DRAG_BASE) + dx.round() as i32);
+    let (base, top) = *DRAG_BASE.lock().unwrap_or_else(|e| e.into_inner());
+    state.set_shift(top, base.saturating_add(dx.clamp(-10_000.0, 10_000.0).round() as i32));
     place_window(&app)?;
     if phase == "end" {
-        DRAGGING.store(false, Ordering::Relaxed);
-        state.set_shift(top, lock(&PLACED_SHIFT)); // what the edges allowed, so the next drag starts there
+        state.set_shift(top, placed()); // what the edges allowed, so the next drag starts there
         state.save_settings(state.settings()).map_err(|e| e.to_string())?;
         let _ = app.emit("settings-changed", ()); // the settings window keeps a copy
     }
