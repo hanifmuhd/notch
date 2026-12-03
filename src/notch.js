@@ -722,7 +722,18 @@ function fitPanel() {
   scroller.style.maxHeight = '';
   const over = contentH() - room;
   if (over > 0) scroller.style.maxHeight = Math.max(scroller.scrollHeight - over, 24) + 'px';
-  notch.style.setProperty('--panel-h', Math.min(contentH(), room) + 'px');
+  const h = Math.min(contentH(), room) + 'px';
+  if (isOpen && notch.style.getPropertyValue('--panel-h') !== h) holdScroll();
+  notch.style.setProperty('--panel-h', h);
+}
+
+let resizeTimer = null;
+/** While the panel springs to a new height its box is briefly shorter than the page (the spring
+ *  overshoots), which flashed a scrollbar; no scrolling until the height has settled. */
+function holdScroll() {
+  notch.classList.add('is-resizing');
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => notch.classList.remove('is-resizing'), reduced() ? 150 : MORPH + 100);
 }
 
 // The window is a fixed size; only the visible shape takes the mouse (spec 4, approach A).

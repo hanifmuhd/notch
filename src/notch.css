@@ -101,6 +101,7 @@ button { font: inherit; color: inherit; }
   border-radius: inherit; opacity: 0; filter: blur(6px); transition: opacity 200ms var(--out), filter 200ms var(--out); }
 .panel__inner > [data-view] { width: calc(var(--open-w) - 44px); }
 .notch.is-open .panel__inner { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff3d transparent; opacity: 1; filter: none; transition: opacity 250ms var(--out) 140ms, filter 250ms var(--out) 140ms; }
+.notch.is-resizing .panel__inner { overflow-y: hidden; } /* no scrollbar while the height springs */
 
 /* dial */
 .dial { position: relative; width: 136px; height: 136px; margin: 0 auto; display: grid; place-items: center; }
