@@ -22,3 +22,6 @@ The owner wants music on its own page, not inside PC.
 
 ## Apple Music web app (2026-12-03, owner's choice)
 Tested on the owner's PC: the Apple Music web app (installed from Chrome or Edge) reports the time of its whole queue as one stream (position never resets at a song change, length grows as it loads), some songs send no times, and a jump lands right but pauses the song and freezes the times. Working out real times (song-change offsets plus Apple's search for the length) was possible but dragging stays unreliable, so the owner chose to hide the time bar for this player only (`media::timeline_trusted`). Other players keep the bar and dragging.
+
+## No time bar for any player (2026-12-03, owner's choice)
+After the Apple Music findings the owner chose to drop the time bar for every player, not only Apple Music: the Music page shows the picture, song, artist, app and the three buttons. The timeline reading, the jump command and their code were removed.

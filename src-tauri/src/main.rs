@@ -929,12 +929,6 @@ fn media_art() -> Option<String> {
     media::art()
 }
 
-/// The PC page's time bar: jump the current song to `ms` from its start.
-#[tauri::command(async)]
-fn media_seek(ms: u64) -> Result<(), String> {
-    media::seek(ms)
-}
-
 /// Wakes the PC thread now (weather turned on, or the prayer zone changed).
 static PC_KICK: std::sync::OnceLock<std::sync::mpsc::Sender<()>> = std::sync::OnceLock::new();
 
@@ -1060,7 +1054,6 @@ fn main() {
             pc_stats,
             media_now,
             media_control,
-            media_seek,
             media_art,
             list_distros,
             open_install_page,
