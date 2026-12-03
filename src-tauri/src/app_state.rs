@@ -152,10 +152,7 @@ impl AppState {
         vm.announce = announce;
         vm.refreshing = s.in_flight;
         if vm.pill == view::PillState::NoData {
-            if let Some(why) = &s.problem {
-                vm.problem = Some(why.clone());
-                vm.updated_text = "Claude Code gave no reading".into();
-            }
+            vm.problem = s.problem.clone(); // with older numbers on screen they just go stale
         }
         vm.sessions = s.sessions.rows();
         for row in &mut vm.sessions {
@@ -515,7 +512,9 @@ fn run_usage(runner: &dyn Runner, source: &Source) -> (Fetched, bool) {
             // A logged-out Claude Code answers with a cost summary and no limits, not "/login":
             // ask it (claude auth status) so the panel offers Log in instead of "No reading yet".
             Err(_) if logged_out_by_status(runner, source) => (Fetched::LoggedOut, false),
-            Err(_) => (Fetched::Broken(NO_LIMITS.into()), true),
+            Err(UsageError::MissingField(_)) => (Fetched::Broken(NO_LIMITS.into()), true),
+            // not the answer we know (garbled, a changed format): show what it said
+            Err(_) => (Fetched::Broken(reason(&RunError::Exit(0, String::new(), raw))), true),
         },
         Err(RunError::Exit(_, stderr, stdout))
             if looks_logged_out(&stderr) || parse_usage(&stdout, Utc::now()) == Err(UsageError::LoggedOut) =>
@@ -532,7 +531,8 @@ const NO_LIMITS: &str = "Claude Code answered without your plan limits. They sho
 /// JSON answer's "result".
 fn reason(e: &RunError) -> String {
     let said = match e {
-        RunError::Timeout => return "Claude Code did not answer within a minute.".into(),
+        // 124: WSL's own `timeout 55` stopped a hung claude
+        RunError::Timeout | RunError::Exit(124, _, _) => return "Claude Code did not answer within a minute.".into(),
         RunError::Spawn(e) => format!("Could not start Claude Code: {e}"),
         RunError::Exit(code, stderr, stdout) => {
             let json = serde_json::from_str::<serde_json::Value>(stdout).ok();
@@ -926,7 +926,6 @@ mod tests {
         let vm = s.view(Local::now(), None);
         assert_eq!(vm.pill, crate::view::PillState::NoData);
         assert_eq!(vm.problem.as_deref(), Some("Claude Code on Windows requires git-bash"));
-        assert_eq!(vm.updated_text, "Claude Code gave no reading");
         s.try_start_refresh();
         s.finish_refresh(Fetched::Reading(reading(40.0)));
         assert_eq!(s.view(Local::now(), None).problem, None);
@@ -943,6 +942,15 @@ mod tests {
         assert_eq!(reason(&RunError::Exit(3, String::new(), String::new())), "Claude Code stopped with code 3.");
         assert!(reason(&RunError::Exit(1, "x".repeat(400), String::new())).chars().count() <= 161);
         assert!(reason(&RunError::Timeout).contains("did not answer"));
+        // WSL's own `timeout 55` kills a hung claude with code 124 and no output
+        assert!(reason(&RunError::Exit(124, String::new(), String::new())).contains("did not answer"));
+    }
+
+    #[test]
+    fn an_unreadable_answer_shows_what_it_said_not_no_limits() {
+        let r = FakeRunner { map: vec![(WIN_USAGE, Ok("Error: something broke\nat line 2".into()))], calls: RefCell::new(vec![]) };
+        let s = test_state(Settings { source: SourcePref::Windows, ..Settings::default() });
+        assert!(matches!(fetch(&s, &r), Fetched::Broken(m) if m == "Error: something broke"));
     }
 
     #[test]
