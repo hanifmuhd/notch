@@ -164,7 +164,6 @@ function renderLip(vm) {
   lip.hidden = l.hidden;
   lipFill.style.setProperty('--fill', l.pct / 100);
   lipFill.className = 'lip__fill ' + LEVEL[l.level] + (l.stale ? ' is-stale' : '');
-  notch.classList.toggle('is-needs', !!vm.pod && vm.pod.status === 'needs_you');
   setWorking(shown && !l.hidden && !!vm.pod && vm.pod.status === 'working'); // top and taskbar
 }
 
@@ -875,6 +874,7 @@ function endDrag() {
   cancelAnimationFrame(d.frame);
   if (!d.on) return;
   dragged = true;
+  setTimeout(() => { dragged = false; }); // only the click that ends this drag is swallowed
   notch.classList.remove('is-dragging');
   invoke('move_notch', { dx: d.dx, phase: 'end' }).catch(() => {});
 }

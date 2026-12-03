@@ -195,6 +195,12 @@ pub fn clamp(mut s: Settings) -> Settings {
     if !crate::prayer_zones::ZONES.iter().any(|(code, _)| *code == s.prayer_zone) {
         s.prayer_zone = Settings::default().prayer_zone;
     }
+    s.shift_top = s.shift_top.clamp(-10_000, 10_000);
+    s.shift_taskbar = s.shift_taskbar.clamp(-10_000, 10_000);
+    // the name goes to `wsl.exe -d`: one that looks like an option is not a distro
+    if matches!(&s.source, SourcePref::Wsl { distro } if distro.is_empty() || distro.starts_with('-') || distro.chars().any(char::is_control)) {
+        s.source = SourcePref::Auto;
+    }
     s
 }
 
@@ -202,6 +208,17 @@ pub fn clamp(mut s: Settings) -> Settings {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn clamp_keeps_shifts_and_distro_sane() {
+        let s = clamp(Settings { shift_top: i32::MAX, shift_taskbar: i32::MIN, ..Settings::default() });
+        assert_eq!((s.shift_top, s.shift_taskbar), (10_000, -10_000));
+        // a distro name wsl.exe could read as an option falls back to Auto
+        let s = clamp(Settings { source: SourcePref::Wsl { distro: "--exec".into() }, ..Settings::default() });
+        assert_eq!(s.source, SourcePref::Auto);
+        let s = clamp(Settings { source: SourcePref::Wsl { distro: "Ubuntu-24.04".into() }, ..Settings::default() });
+        assert_eq!(s.source, SourcePref::Wsl { distro: "Ubuntu-24.04".into() });
+    }
     use std::path::PathBuf;
 
     fn test_dir(name: &str) -> PathBuf {

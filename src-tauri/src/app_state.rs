@@ -226,6 +226,9 @@ impl AppState {
         let mut s = self.lock();
         if s.settings.movable && !new.movable {
             (new.shift_top, new.shift_taskbar) = (0, 0); // off: back to the usual place, for good
+        } else {
+            // only a drag moves the notch: the settings window's copy may be older than the last drag
+            (new.shift_top, new.shift_taskbar) = (s.settings.shift_top, s.settings.shift_taskbar);
         }
         settings::save(&s.settings_path, &new)?;
         let source_changed = s.settings.source != new.source;
@@ -925,6 +928,15 @@ mod tests {
         let s = test_state(Settings { source: SourcePref::Windows, ..Settings::default() });
         assert!(matches!(fetch(&s, &both_installs()), Fetched::Broken(_)));
         assert_eq!(s.snapshot().1, Some(Source::Local));
+    }
+
+    #[test]
+    fn a_stale_settings_window_save_keeps_the_dragged_spot() {
+        let s = test_state(Settings { movable: true, ..Settings::default() });
+        let stale = s.settings(); // the settings window's copy, from before the drag
+        s.set_shift(true, -300);
+        s.save_settings(Settings { animate: false, ..stale }).unwrap();
+        assert_eq!(s.settings().shift_top, -300);
     }
 
     #[test]
