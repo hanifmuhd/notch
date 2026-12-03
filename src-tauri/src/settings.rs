@@ -98,6 +98,9 @@ pub struct Settings {
     pub needs_sound: SoundChoice,
     #[serde(deserialize_with = "or_default")]
     pub prayer_sound: SoundChoice,
+    /// The bell when Claude finishes a reply of a minute or more (finished sound design); Bell or Off.
+    #[serde(deserialize_with = "or_default")]
+    pub finished_sound: SoundChoice,
     /// Split light and repeat glow blinks while the notch rests (tiny notch spec 4).
     #[serde(deserialize_with = "or_on")]
     pub animate: bool,
@@ -134,6 +137,7 @@ impl Default for Settings {
             bell: Bell::Chime,
             needs_sound: SoundChoice::Bell,
             prayer_sound: SoundChoice::Bell,
+            finished_sound: SoundChoice::Bell,
             animate: true,
             claude_glow: Glow::Amber,
             prayer_glow: Glow::Green,
@@ -239,6 +243,7 @@ mod tests {
             bell: Bell::Soft,
             needs_sound: SoundChoice::Off,
             prayer_sound: SoundChoice::File,
+            finished_sound: SoundChoice::Off,
             animate: false,
             claude_glow: Glow::Amber,
             prayer_glow: Glow::Green,
@@ -310,6 +315,17 @@ mod tests {
         let path = dir.join("settings.json");
         save(&path, &Settings { animate: false, ..Settings::default() }).unwrap();
         assert!(!load(&path).animate);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn finished_sound_defaults_to_bell() {
+        assert_eq!(Settings::default().finished_sound, SoundChoice::Bell);
+        let dir = test_dir("finished_sound");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        fs::write(&path, r#"{"session_threshold":75}"#).unwrap(); // a file from before this switch
+        assert_eq!(load(&path).finished_sound, SoundChoice::Bell);
         let _ = fs::remove_dir_all(&dir);
     }
 

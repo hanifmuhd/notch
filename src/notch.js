@@ -972,6 +972,7 @@ function pickSound(kind, s, timePlaying) {
   if (kind === 'time') return s.prayer_sound === 'off' ? null : s.prayer_sound === 'file' ? 'azan' : 'bell';
   if (timePlaying) return null; // a bell never cuts into the prayer sound
   if (kind === 'remind') return s.prayer_sound === 'off' ? null : 'bell';
+  if (kind === 'finished') return s.finished_sound === 'off' ? null : 'bell';
   return s.needs_sound === 'off' ? null : s.needs_sound === 'file' ? 'needs-file' : 'bell';
 }
 
@@ -1091,6 +1092,7 @@ function takeFlash(vm) {
   // never sends mouseenter.
   await listen('pointer', (e) => { if (e.payload) hoverIn(); else hoverOut(); });
   await listen('back', () => playAlert('needs')); // a full limit has reset
+  await listen('finished', () => playAlert('finished')); // Claude finished a reply of a minute or more
   const onShown = (on) => { shown = on !== false; if (lastVm) renderLip(lastVm); };
   await listen('notch-shown', (e) => onShown(e.payload));
   onShown(await call('notch_shown'));

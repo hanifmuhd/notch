@@ -379,6 +379,9 @@ fn scan_events(app: &AppHandle, first: bool) {
         let announce = (!flashes.is_empty()).then(|| flashes.join(". "));
         emit_flash(app, announce, flashes.last().map(|f| f.to_string()));
     }
+    if notices.iter().any(|n| n.finished) {
+        let _ = app.emit("finished", ()); // the page plays the finished bell (finished sound design)
+    }
     for n in notices {
         toast(app, n.title, n.body);
     }

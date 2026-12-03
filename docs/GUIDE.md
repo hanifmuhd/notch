@@ -54,7 +54,7 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 - **Claude**: Get usage from, Start WSL, Show when Claude needs you, Also when a task finishes.
 - **Prayer**: Prayer times, Zone, Remind before, Glow colour.
 - **PC**: Weather, Low battery alert, Mic and camera dot.
-- **Sounds**: the bell, what Claude needs you plays, what the prayer time plays.
+- **Sounds**: the bell, what Claude needs you plays, whether the bell rings when Claude finishes a reply of a minute or more, what the prayer time plays.
 - **Alert levels**: Session alert at, Week alert at.
 - **About**: your version, with **Check for updates** (or **Update to x.y.z** when one is out).
 
