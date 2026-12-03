@@ -82,6 +82,7 @@ let glowNeeds = false; // a session asked for you
 let glowNoData = false; // logged out, no Claude Code, or no numbers
 let glowWas = false;
 let animateOn = true; // the "Animate while Claude works" switch
+let movable = false; // the "Let me move the notch" switch
 let keepPeek = false; // the "Always show usage" switch: at the top the numbers stay instead of the lip
 let tasksOn = null; // task alerts switch, read lazily (it may take seconds over WSL)
 
@@ -513,6 +514,16 @@ function renderMedia(m) {
     toggle.setAttribute('aria-label', m.playing ? 'Pause' : 'Play');
     toggle.querySelector('use').setAttribute('href', m.playing ? '#i-pause' : '#i-play');
     sec.classList.toggle('is-playing', m.playing); // the wave beside the title moves
+    // Shuffle and repeat show only for players that offer them (browser players often do not).
+    const shuffle = $('#pc-shuffle');
+    shuffle.hidden = m.shuffle == null;
+    shuffle.setAttribute('aria-pressed', String(!!m.shuffle));
+    const repeat = $('#pc-repeat');
+    const r = m.repeat || 'off';
+    repeat.hidden = m.repeat == null;
+    repeat.setAttribute('aria-pressed', String(r !== 'off'));
+    repeat.setAttribute('aria-label', { off: 'Repeat: off', all: 'Repeat: all', one: 'Repeat: this song' }[r]);
+    repeat.querySelector('use').setAttribute('href', r === 'one' ? '#i-repeat-one' : '#i-repeat');
     if (m.art_id !== artId) {
       artId = m.art_id;
       const img = $('#pc-media-art');
@@ -542,11 +553,11 @@ $('#pc-media-art').addEventListener('load', (e) => {
 function keepFocus(sec) {
   const a = document.activeElement;
   if (!sec.contains(a) || (!a.disabled && !sec.hidden)) return;
-  const next = sec.hidden ? $('#tab-music') : ['#pc-toggle', '#pc-prev', '#pc-next'].map($).find((b) => !b.disabled && b.offsetParent);
+  const next = sec.hidden ? $('#tab-music') : ['#pc-toggle', '#pc-prev', '#pc-next', '#pc-shuffle', '#pc-repeat'].map($).find((b) => !b.disabled && b.offsetParent);
   if (next) next.focus({ preventScroll: true });
 }
 
-for (const [id, action] of [['#pc-prev', 'prev'], ['#pc-toggle', 'toggle'], ['#pc-next', 'next']]) {
+for (const [id, action] of [['#pc-prev', 'prev'], ['#pc-toggle', 'toggle'], ['#pc-next', 'next'], ['#pc-shuffle', 'shuffle'], ['#pc-repeat', 'repeat']]) {
   $(id).addEventListener('click', () => {
     if (action === 'toggle' && media) {
       playHold = { playing: !media.playing, until: Date.now() + 2000 };
@@ -843,7 +854,45 @@ const fitObserver = new ResizeObserver(() => { fitPanel(); reportHits(); });
 new ResizeObserver(() => { fitPanel(); reportHits(); }).observe(pill);
 window.addEventListener('resize', reportHits);
 
+// "Let me move the notch": hold and slide sideways. Under 5 px it is still a click. The window
+// follows the pointer's screen position, so the notch stays under it while it moves.
+let drag = null;
+let dragged = false; // the click that ends a drag does not open the panel
+pill.addEventListener('pointerdown', (e) => {
+  if (!movable || e.button !== 0 || isOpen) return;
+  drag = { x: e.screenX, dx: 0, on: false, frame: 0 };
+  pill.setPointerCapture(e.pointerId);
+});
+pill.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  drag.dx = e.screenX - drag.x;
+  if (!drag.on && Math.abs(drag.dx) < 5) return;
+  if (!drag.on) {
+    drag.on = true;
+    notch.classList.add('is-dragging');
+    invoke('move_notch', { dx: 0, phase: 'start' }).catch(() => {});
+  }
+  if (!drag.frame) drag.frame = requestAnimationFrame(() => {
+    if (!drag) return;
+    drag.frame = 0;
+    invoke('move_notch', { dx: drag.dx, phase: 'move' }).catch(() => {});
+  });
+});
+function endDrag() {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  cancelAnimationFrame(d.frame);
+  if (!d.on) return;
+  dragged = true;
+  notch.classList.remove('is-dragging');
+  invoke('move_notch', { dx: d.dx, phase: 'end' }).catch(() => {});
+}
+pill.addEventListener('pointerup', endDrag);
+pill.addEventListener('pointercancel', endDrag);
+
 pill.addEventListener('click', () => {
+  if (dragged) { dragged = false; return; }
   if (Date.now() - popStart < POP_GUARD) return; // a click aimed at the app below, not at a notch that just appeared
   pinned = !pinned;
   setOpen(pinned);
@@ -920,6 +969,8 @@ async function followSettings() {
   notch.style.setProperty('--prayer-glow', `var(--glow-${s.prayer_glow || 'green'})`);
   animateOn = s.animate !== false;
   keepPeek = !!s.keep_peek;
+  movable = !!s.movable;
+  notch.classList.toggle('is-movable', movable);
   if (!isOpen) setPeek(keepPeek || pointerIn);
   if (lastVm) { renderPill(lastVm); renderLip(lastVm); } // the switch may have turned Split (or the taskbar's dot) on or off
   // The window may have switched Task alerts: read it again, keeping the last answer meanwhile so

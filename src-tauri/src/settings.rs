@@ -87,6 +87,12 @@ pub struct Settings {
     pub show_in: ShowIn,
     /// Keep the notch below other windows so a maximised window covers it (spec 5.6).
     pub stay_behind: bool,
+    /// "Let me move the notch": drag it sideways. Off puts it back in its usual place.
+    pub movable: bool,
+    /// How far it was moved, in logical px: from the screen's middle at the top, from the tray
+    /// (0 or less) in the taskbar. Used only while `movable` is on.
+    pub shift_top: i32,
+    pub shift_taskbar: i32,
     /// At the top, keep the numbers showing instead of resting as a thin line (off by default).
     pub keep_peek: bool,
     /// Prayer times (prayer spec 5.4): off by default; JAKIM zone; reminder minutes 0/5/10/15.
@@ -133,6 +139,9 @@ impl Default for Settings {
             task_finished: true,
             show_in: ShowIn::Top,
             stay_behind: false,
+            movable: false,
+            shift_top: 0,
+            shift_taskbar: 0,
             keep_peek: false,
             prayer_on: false,
             prayer_zone: "WLY01".into(),
@@ -240,6 +249,9 @@ mod tests {
             task_finished: false,
             show_in: ShowIn::Taskbar,
             stay_behind: true,
+            movable: true,
+            shift_top: -40,
+            shift_taskbar: -10,
             keep_peek: true,
             prayer_on: true,
             prayer_zone: "SGR01".into(),

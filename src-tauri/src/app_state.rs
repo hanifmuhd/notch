@@ -215,9 +215,18 @@ impl AppState {
 
     /// Clamps, writes the file and swaps the settings under one lock, so saves cannot interleave.
     /// Returns whether the source preference changed, plus any alert the new thresholds fire.
-    pub fn save_settings(&self, new: Settings) -> io::Result<(bool, Vec<AlertEvent>)> {
-        let new = settings::clamp(new);
+    /// A drag moves the notch: kept in memory until the drag ends and saves.
+    pub fn set_shift(&self, top: bool, shift: i32) {
         let mut s = self.lock();
+        if top { s.settings.shift_top = shift } else { s.settings.shift_taskbar = shift }
+    }
+
+    pub fn save_settings(&self, new: Settings) -> io::Result<(bool, Vec<AlertEvent>)> {
+        let mut new = settings::clamp(new);
+        let mut s = self.lock();
+        if s.settings.movable && !new.movable {
+            (new.shift_top, new.shift_taskbar) = (0, 0); // off: back to the usual place, for good
+        }
         settings::save(&s.settings_path, &new)?;
         let source_changed = s.settings.source != new.source;
         if source_changed {
@@ -916,6 +925,14 @@ mod tests {
         let s = test_state(Settings { source: SourcePref::Windows, ..Settings::default() });
         assert!(matches!(fetch(&s, &both_installs()), Fetched::Broken(_)));
         assert_eq!(s.snapshot().1, Some(Source::Local));
+    }
+
+    #[test]
+    fn turning_moving_off_forgets_the_moved_spot() {
+        let s = test_state(Settings { movable: true, shift_top: -300, shift_taskbar: -120, ..Settings::default() });
+        s.save_settings(Settings { movable: false, ..s.settings() }).unwrap();
+        let now = s.settings();
+        assert_eq!((now.shift_top, now.shift_taskbar), (0, 0));
     }
 
     #[test]

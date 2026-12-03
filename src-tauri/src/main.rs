@@ -32,7 +32,7 @@ use chrono::{DateTime, Local, Utc};
 use serde::Serialize;
 use settings::Settings;
 use source::{Runner, SystemRunner};
-use placement::{notch_origin, pick_monitor, Rect};
+use placement::{notch_origin, pick_monitor, taskbar_x, top_x, Rect};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -87,6 +87,13 @@ static NOTCH_MONITOR: Mutex<Option<String>> = Mutex::new(None);
 static FULLSCREEN: AtomicBool = AtomicBool::new(false);
 /// Whether the notch window is shown right now; the window starts visible.
 static SHOWN: AtomicBool = AtomicBool::new(true);
+/// "Let me move the notch": a drag is on, so the window keeps the mouse even off its shape.
+static DRAGGING: AtomicBool = AtomicBool::new(false);
+/// The shift (logical px) the last placement used, after the edge limits; a drag starts from it.
+static PLACED_SHIFT: Mutex<i32> = Mutex::new(0);
+static DRAG_BASE: Mutex<i32> = Mutex::new(0);
+/// Room kept between the moved notch and the screen's edge: half the open panel and a little.
+const KEEP_FROM_EDGE: f64 = 182.0;
 /// Wall-clock start of the latest refresh, automatic or manual.
 static LAST_REFRESH_START: Mutex<DateTime<Utc>> = Mutex::new(DateTime::<Utc>::MIN_UTC);
 
@@ -596,19 +603,34 @@ fn place_window(app: &AppHandle) -> Result<(), String> {
     if list.is_empty() {
         return Err("no monitor".into());
     }
-    let wanted = app.try_state::<AppState>().and_then(|s| s.settings().screen);
+    let settings = app.try_state::<AppState>().map(|s| s.settings());
+    let wanted = settings.as_ref().and_then(|s| s.screen.clone());
+    let moved = settings.filter(|s| s.movable);
     let (current, bar) = mode();
     // Taskbar mode always uses the main screen's taskbar (spec 5.5).
     let picked = if current == Mode::Top { pick_monitor(&list, wanted.as_deref()) } else { pick_monitor(&list, None) };
     let scale = scales[list.iter().position(|s| std::ptr::eq(s, picked)).unwrap_or(0)];
     *NOTCH_MONITOR.lock().unwrap_or_else(|e| e.into_inner()) = Some(picked.0.clone());
     let (pw, ph) = ((w * scale).round() as i32, (h * scale).round() as i32);
-    let (x, y) = match (current, bar) {
+    let phys = |v: f64| (v * scale).round() as i32;
+    let ((x, y), used) = match (current, bar) {
         // The capsule sits CAPSULE_MARGIN in from the window's bottom-right, so it ends that far left
         // of the tray and its working glow has room on every side; the panel grows up.
-        (Mode::Taskbar | Mode::TaskbarMini, Some(t)) => (t.tray_left - pw, t.bottom - ph),
-        _ => notch_origin(picked.1, pw),
+        (Mode::Taskbar | Mode::TaskbarMini, Some(t)) => {
+            let capsule = if current == Mode::Taskbar { CAPSULE_FULL } else { CAPSULE_MINI };
+            let shift = moved.as_ref().map_or(0, |s| phys(f64::from(s.shift_taskbar)));
+            let (x, used) = taskbar_x(t.tray_left, t.apps_right, pw, shift, phys(capsule + CAPSULE_MARGIN));
+            ((x, t.bottom - ph), used)
+        }
+        _ => match &moved {
+            Some(s) => {
+                let (x, used) = top_x(picked.1, pw, phys(f64::from(s.shift_top)), phys(KEEP_FROM_EDGE));
+                ((x, picked.1.y), used)
+            }
+            None => (notch_origin(picked.1, pw), 0),
+        },
     };
+    *PLACED_SHIFT.lock().unwrap_or_else(|e| e.into_inner()) = (f64::from(used) / scale).round() as i32;
     #[cfg(debug_assertions)]
     eprintln!("placed logical={w}x{h} physical={pw}x{ph} origin=({x},{y}) monitor={} scale={scale}", picked.0);
     win.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
@@ -740,7 +762,7 @@ fn track_pointer(app: AppHandle) {
                     let (lx, ly) = (f64::from(p.x - r.x) / scale, f64::from(p.y - r.y) / scale);
                     let rects = HIT_RECTS.lock().unwrap_or_else(|e| e.into_inner());
                     let near = p.x >= r.x - 40 && p.x < r.x + r.w + 40 && p.y >= r.y - 40 && p.y < r.y + r.h + 40;
-                    (hit::hit(&rects, lx, ly), near)
+                    (hit::hit(&rects, lx, ly) || DRAGGING.load(Ordering::Relaxed), near)
                 }
                 _ => (false, false),
             };
@@ -756,6 +778,33 @@ fn track_pointer(app: AppHandle) {
     });
 }
 
+
+/// "Let me move the notch": the page sends how far the pointer has moved since the drag began,
+/// in logical px ("start", "move", "end"). Sideways only; `place_window` keeps it on screen.
+/// Sync, so it runs on the main thread like every other window call.
+#[tauri::command]
+fn move_notch(app: AppHandle, state: State<AppState>, dx: f64, phase: String) -> Result<(), String> {
+    let lock = |m: &'static Mutex<i32>| *m.lock().unwrap_or_else(|e| e.into_inner());
+    if !state.settings().movable {
+        DRAGGING.store(false, Ordering::Relaxed);
+        return Ok(());
+    }
+    let top = mode().0 == Mode::Top;
+    if phase == "start" {
+        *DRAG_BASE.lock().unwrap_or_else(|e| e.into_inner()) = lock(&PLACED_SHIFT);
+        DRAGGING.store(true, Ordering::Relaxed);
+        return Ok(());
+    }
+    state.set_shift(top, lock(&DRAG_BASE) + dx.round() as i32);
+    place_window(&app)?;
+    if phase == "end" {
+        DRAGGING.store(false, Ordering::Relaxed);
+        state.set_shift(top, lock(&PLACED_SHIFT)); // what the edges allowed, so the next drag starts there
+        state.save_settings(state.settings()).map_err(|e| e.to_string())?;
+        let _ = app.emit("settings-changed", ()); // the settings window keeps a copy
+    }
+    Ok(())
+}
 
 /// Gives focus back to the window that had it before the notch was clicked.
 #[tauri::command]
@@ -1132,6 +1181,7 @@ fn main() {
             pc_stats,
             media_now,
             media_control,
+            move_notch,
             media_art,
             list_distros,
             install_claude,

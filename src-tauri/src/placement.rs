@@ -13,6 +13,23 @@ pub fn notch_origin(monitor: Rect, width: i32) -> (i32, i32) {
     (monitor.x + (monitor.w - width) / 2, monitor.y)
 }
 
+/// With "Let me move the notch" on, at the top: the window's x when the notch's middle sits
+/// `shift` px from the monitor's middle, kept `keep` px from either edge (room for the open
+/// panel); and the shift that was used.
+pub fn top_x(monitor: Rect, width: i32, shift: i32, keep: i32) -> (i32, i32) {
+    let mid = monitor.x + monitor.w / 2;
+    let (lo, hi) = ((monitor.x + keep).min(mid), (monitor.x + monitor.w - keep).max(mid));
+    let at = (mid + shift).clamp(lo, hi);
+    (at - width / 2, at - mid)
+}
+
+/// In the taskbar: the window's x when its right edge sits `shift` px (0 or less) from the tray,
+/// kept between the app buttons and the tray with `need` px for the capsule; and the shift used.
+pub fn taskbar_x(tray_left: i32, apps_right: i32, width: i32, shift: i32, need: i32) -> (i32, i32) {
+    let right = (tray_left + shift).clamp((apps_right + need).min(tray_left), tray_left);
+    (right - width, right - tray_left)
+}
+
 /// The wanted screen by id, else the primary one, else the first. `screens` must not be empty.
 pub fn pick_monitor<'a>(screens: &'a [(String, Rect, bool)], wanted: Option<&str>) -> &'a (String, Rect, bool) {
     wanted
@@ -26,6 +43,24 @@ mod tests {
     use super::*;
 
     const M0: Rect = Rect { x: 0, y: 0, w: 1920, h: 1080 };
+
+    #[test]
+    fn top_shift_moves_the_middle_and_stops_at_the_edges() {
+        // window 860 wide; the notch is its middle; keep 180 px from each edge
+        assert_eq!(top_x(M0, 860, 0, 180), (530, 0));
+        assert_eq!(top_x(M0, 860, -300, 180), (230, -300));
+        assert_eq!(top_x(M0, 860, -2000, 180), (180 - 430, 180 - 960)); // stops at the left
+        assert_eq!(top_x(M0, 860, 2000, 180), (1740 - 430, 1740 - 960)); // and at the right
+    }
+
+    #[test]
+    fn taskbar_shift_stays_between_apps_and_tray() {
+        // tray at 1700, apps end at 1000, window 860, capsule needs 180
+        assert_eq!(taskbar_x(1700, 1000, 860, 0, 180), (840, 0));
+        assert_eq!(taskbar_x(1700, 1000, 860, -200, 180), (640, -200));
+        assert_eq!(taskbar_x(1700, 1000, 860, -5000, 180), (1180 - 860, 1180 - 1700)); // not over the apps
+        assert_eq!(taskbar_x(1700, 1000, 860, 300, 180), (840, 0)); // never past the tray
+    }
 
     #[test]
     fn centre_on_1920() {
