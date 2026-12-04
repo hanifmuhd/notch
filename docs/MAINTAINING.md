@@ -14,12 +14,11 @@ The installer lands in `C:\<target-folder>\release\bundle\nsis\`. Use `cargo tes
 
 ## Releasing
 
-Raise `version` in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, build, then attach the installer under two fixed names: `Notch-setup.exe`, which the install command, the download link and the Update button expect, and `ClaudeNotch-setup.exe`, which copies from before the rename (1.6.x and older) download when they update:
+Raise `version` in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, build, then attach the installer as `Notch-setup.exe`, the fixed name the install command, the download link and the Update button expect. Since 1.13.2 the old `ClaudeNotch-setup.exe` copy is no longer attached, so copies from before the rename (1.6.x and older) cannot update themselves; their owners install the new version by hand:
 
 ```
 cp "<target-folder>/release/bundle/nsis/Notch_X.Y.Z_x64-setup.exe" /tmp/Notch-setup.exe
-cp /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe
-gh release create vX.Y.Z /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe --title "Notch X.Y.Z" --notes "What changed"
+gh release create vX.Y.Z /tmp/Notch-setup.exe --title "Notch X.Y.Z" --notes "What changed"
 ```
 
 **Sign every release (since 1.12.15).** The Update button installs only an installer signed with the owner's key, so attach its signature too, as `Notch-setup.exe.minisig`. The secret key lives outside the repo at `C:\Users\hanif\.notch-signing\notch.key` (no password); its public half is `PUBLIC_KEY` in `src-tauri/src/update.rs`. Keep a backup of the key: without it no later update can install. From PowerShell:
@@ -32,7 +31,7 @@ That writes `Notch-setup.exe.sig` (base64); decode it to the plain minisign text
 
 ```
 base64 -d Notch-setup.exe.sig > /tmp/Notch-setup.exe.minisig
-gh release create vX.Y.Z /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe /tmp/Notch-setup.exe.minisig --title "Notch X.Y.Z" --notes "What changed"
+gh release create vX.Y.Z /tmp/Notch-setup.exe /tmp/Notch-setup.exe.minisig --title "Notch X.Y.Z" --notes "What changed"
 ```
 
 Then check what GitHub serves: `cargo test latest_release_is_signed -- --ignored` (from `src-tauri`). A release without it leaves everyone on 1.12.15 or later unable to update ("Update blocked: not signed by Notch"); attach the file to fix it. Copies before 1.12.15 do not check.

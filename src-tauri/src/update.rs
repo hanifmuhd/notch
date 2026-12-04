@@ -5,8 +5,7 @@ use std::path::Path;
 use std::time::Duration;
 
 const LATEST: &str = "https://api.github.com/repos/hanifmuhd/notch/releases/latest";
-/// The installer for this system: 1.6.x and older Windows builds fetch ClaudeNotch-setup.exe, so
-/// attach both; Linux takes the .deb.
+/// The installer for this system; Linux takes the .deb.
 const SETUP_FILE: &str = if cfg!(windows) { "Notch-setup.exe" } else { "Notch-amd64.deb" };
 const DOWNLOADS: &str = "https://github.com/hanifmuhd/notch/releases/latest/download/";
 /// The owner's update-signing public key. Its secret half never enters the repo; without it no
