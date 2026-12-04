@@ -515,6 +515,7 @@ version = "1.12.17"
 dependencies = [
  "chrono",
  "chrono-tz",
+ "gtk",
  "minisign-verify",
  "serde",
  "serde_json",

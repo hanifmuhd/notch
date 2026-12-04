@@ -668,6 +668,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)] // \\wsl.localhost paths only exist on Windows
     fn wsl_paths_come_from_the_distro() {
         let t = Target::Wsl { distro: "Ubuntu".into() };
         let r = FakeRunner::new(vec![

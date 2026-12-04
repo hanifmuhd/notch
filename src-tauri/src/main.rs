@@ -748,8 +748,22 @@ fn prayer_texts(a: &prayer::Alert) -> (String, view::Banner) {
 }
 
 /// The webview reports where the visible shape is; only there does the window take the mouse.
+/// On Linux the window's input shape is set to those rectangles instead: X11 cannot report the
+/// pointer once it is over other apps' Wayland windows, but the webview gets mouseenter/leave.
 #[tauri::command]
-fn set_hit_rects(rects: Vec<hit::HitRect>) {
+fn set_hit_rects(app: AppHandle, rects: Vec<hit::HitRect>) {
+    #[cfg(target_os = "linux")]
+    if let Some(Ok(win)) = app.get_webview_window("notch").map(|w| w.gtk_window()) {
+        use gtk::prelude::WidgetExt;
+        let region = gtk::cairo::Region::create();
+        for r in &rects {
+            let rect = gtk::cairo::RectangleInt::new(r.x.floor() as i32, r.y.floor() as i32, r.w.ceil() as i32, r.h.ceil() as i32);
+            let _ = region.union_rectangle(&rect);
+        }
+        win.input_shape_combine_region(Some(&region));
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = app;
     *HIT_RECTS.lock().unwrap_or_else(|e| e.into_inner()) = rects;
 }
 
@@ -1106,6 +1120,14 @@ fn main() {
         }
         _ => {}
     }
+    // Ubuntu's Wayland ignores where a window asks to go; through XWayland the notch can sit
+    // centred under the top bar. WebKit's DMA-BUF renderer draws nothing in VMs and on some GPUs.
+    #[cfg(target_os = "linux")]
+    for (k, v) in [("GDK_BACKEND", "x11"), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1")] {
+        if std::env::var_os(k).is_none() {
+            std::env::set_var(k, v); // still single-threaded here
+        }
+    }
     // Anthropic's installer puts claude.exe here and adds it to PATH, but a Notch started before
     // the install keeps its old PATH: look here first, so a fresh install is found at once.
     #[cfg(windows)]
@@ -1237,6 +1259,10 @@ fn main() {
                 keep_above_taskbar(app.handle().clone());
                 track_foreground(app.handle().clone());
                 track_fullscreen(app.handle().clone());
+            }
+            #[cfg(target_os = "linux")]
+            if let Some(w) = app.get_webview_window("notch") {
+                let _ = w.set_ignore_cursor_events(true); // until the page reports its shape
             }
             Ok(())
         })
