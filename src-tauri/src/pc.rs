@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-/// GetSystemTimes, in 100 ns units; kernel time includes idle time.
+/// GetSystemTimes (100 ns units) on Windows, /proc/stat (ticks) on Linux; kernel time includes idle time.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct CpuTimes {
     pub idle: u64,
@@ -182,18 +182,103 @@ fn read_battery() -> Option<BatteryView> {
     battery(ac, p.BatteryFlag & 8 != 0, Some(p.BatteryLifePercent), left)
 }
 
-#[cfg(not(windows))]
+/// `/proc/stat`'s first line in Windows' terms: idle includes iowait, kernel includes idle.
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
+pub fn parse_stat(text: &str) -> Option<CpuTimes> {
+    let f: Vec<u64> = text.lines().next()?.strip_prefix("cpu ")?.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+    let at = |i: usize| f.get(i).copied().unwrap_or(0);
+    let (user, nice, system, idle, iowait, irq, softirq, steal) = (at(0), at(1), at(2), at(3), at(4), at(5), at(6), at(7));
+    (f.len() >= 4).then(|| CpuTimes { idle: idle + iowait, kernel: system + irq + softirq + steal + idle + iowait, user: user + nice })
+}
+
+/// Memory in use, %, from `/proc/meminfo` (total less what is available, cache included).
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
+pub fn parse_meminfo(text: &str) -> Option<u32> {
+    let kb = |key: &str| -> Option<u64> {
+        text.lines().find_map(|l| l.strip_prefix(key)?.trim().trim_end_matches("kB").trim().parse().ok())
+    };
+    let (total, avail) = (kb("MemTotal:")?, kb("MemAvailable:")?);
+    (total > 0).then(|| ((total.saturating_sub(avail)) as f64 * 100.0 / total as f64).round() as u32)
+}
+
+/// `/proc/net/dev` as (interface, received bytes, sent bytes).
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
+pub fn parse_net_dev(text: &str) -> Vec<(String, u64, u64)> {
+    text.lines()
+        .filter_map(|l| {
+            let (name, rest) = l.split_once(':')?;
+            let f: Vec<u64> = rest.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+            Some((name.trim().to_string(), *f.first()?, *f.get(8)?))
+        })
+        .collect()
+}
+
+#[cfg(target_os = "linux")]
+fn read_cpu() -> Option<CpuTimes> {
+    parse_stat(&std::fs::read_to_string("/proc/stat").ok()?)
+}
+
+#[cfg(target_os = "linux")]
+fn read_memory() -> Option<u32> {
+    parse_meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?)
+}
+
+/// Hardware adapters that are up (they have a device behind them; loopback, Docker and VPN
+/// ones do not), keyed by their interface index.
+#[cfg(target_os = "linux")]
+fn read_net() -> Vec<(u64, u64, u64)> {
+    let sys = std::path::Path::new("/sys/class/net");
+    let read = |iface: &str, f: &str| std::fs::read_to_string(sys.join(iface).join(f)).unwrap_or_default();
+    parse_net_dev(&std::fs::read_to_string("/proc/net/dev").unwrap_or_default())
+        .into_iter()
+        .filter(|(i, _, _)| sys.join(i).join("device").exists() && read(i, "operstate").trim() == "up")
+        .filter_map(|(i, rx, tx)| Some((read(&i, "ifindex").trim().parse().ok()?, rx, tx)))
+        .collect()
+}
+
+#[cfg(target_os = "linux")]
+fn read_battery() -> Option<BatteryView> {
+    let dir = std::path::Path::new("/sys/class/power_supply");
+    let supplies: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).collect();
+    let read = |p: &std::path::Path, f: &str| std::fs::read_to_string(p.join(f)).map(|s| s.trim().to_string()).ok();
+    let num = |p: &std::path::Path, f: &str| read(p, f).and_then(|s| s.parse::<u64>().ok());
+    let bat = supplies.iter().find(|p| read(p, "type").as_deref() == Some("Battery") && read(p, "scope").as_deref() != Some("Device"))?;
+    let ac = supplies.iter().find(|p| read(p, "type").as_deref() == Some("Mains")).and_then(|p| num(p, "online")).map(|o| o == 1);
+    let status = read(bat, "status").unwrap_or_default();
+    // energy (uWh / uW) or charge (uAh / uA): either way their ratio is hours left
+    let left = match (num(bat, "energy_now").or(num(bat, "charge_now")), num(bat, "power_now").or(num(bat, "current_now"))) {
+        (Some(n), Some(rate)) if status == "Discharging" && rate > 0 => Some((n * 3600 / rate) as u32),
+        _ => None,
+    };
+    let ac = ac.or(match status.as_str() { "Discharging" => Some(false), "Charging" | "Full" => Some(true), _ => None });
+    battery(ac, status == "Charging", num(bat, "capacity").map(|c| c.min(100) as u8), left)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn read_cpu() -> Option<CpuTimes> { None }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn read_memory() -> Option<u32> { None }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn read_net() -> Vec<(u64, u64, u64)> { Vec::new() }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn read_battery() -> Option<BatteryView> { None }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn linux_proc_files() {
+        let t = parse_stat("cpu  100 20 30 400 50 6 4 0 0 0\ncpu0 1 2 3 4\n").unwrap();
+        assert_eq!(t, CpuTimes { idle: 450, kernel: 490, user: 120 });
+        let later = CpuTimes { idle: 450 + 60, kernel: 490 + 70, user: 120 + 30 };
+        assert_eq!(cpu_pct(t, later), Some(40)); // 100 of time, 60 idle
+        assert_eq!(parse_stat("intr 1 2"), None);
+        assert_eq!(parse_meminfo("MemTotal:  8000000 kB\nMemFree: 1 kB\nMemAvailable:  6000000 kB\n"), Some(25));
+        assert_eq!(parse_meminfo("MemTotal: 0 kB\nMemAvailable: 0 kB"), None);
+        let dev = "Inter-|   Receive\n face |bytes packets\n    lo: 500 5 0 0 0 0 0 0 500 5 0 0 0 0 0 0\n enp0s3: 1234 10 0 0 0 0 0 0 5678 9 0 0 0 0 0 0\n";
+        assert_eq!(parse_net_dev(dev), vec![("lo".into(), 500, 500), ("enp0s3".into(), 1234, 5678)]);
+    }
 
     #[test]
     fn cpu_is_busy_share_between_samples() {
