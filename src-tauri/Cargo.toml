@@ -22,6 +22,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # Notch input shape on Linux; same version tauri already pulls in.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+zbus = "5" # MPRIS (Music page); already built for the notification plugin
 
 # Win32 calls for full-screen detection, focus and show/hide; same version tauri already pulls in.
 [target.'cfg(windows)'.dependencies]

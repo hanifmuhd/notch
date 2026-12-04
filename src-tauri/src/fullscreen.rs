@@ -26,10 +26,12 @@ pub fn should_show(show_notch: bool, fullscreen: bool) -> bool {
 
 /// On Linux a GNOME Shell extension shipped with Notch does the hiding (Notch, in XWayland, cannot
 /// see native Wayland apps go full screen).
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
 pub const GNOME_HELPER: &str = "notch@hanifmuhd.github.io";
 
 /// The new `enabled-extensions` value that adds the helper, from `gsettings get` output of the
 /// enabled and disabled lists. None when it is already on, or the user turned it off themselves.
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
 pub fn enable_helper(enabled: &str, disabled: &str) -> Option<String> {
     // GVariant string lists: "@as []" or "['a', 'b']"; extension ids hold no quotes or commas.
     let list = |v: &str| -> Vec<String> {

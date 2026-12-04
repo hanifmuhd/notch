@@ -204,17 +204,206 @@ mod win {
 
 }
 
-#[cfg(not(windows))]
+/// Which MPRIS player the notch follows: the first one playing, else the first one paused (like
+/// Windows' current session). `players` holds (bus name, PlaybackStatus).
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
+pub fn pick(players: &[(String, String)]) -> Option<&str> {
+    ["Playing", "Paused"]
+        .iter()
+        .find_map(|want| players.iter().find(|(_, st)| st == want))
+        .map(|(name, _)| name.as_str())
+}
+
+/// A player's MPRIS name for the page: Ubuntu's snap Firefox says "Mozilla firefox_firefox".
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
+pub fn player_name(identity: &str) -> String {
+    let base = identity.split('_').next().unwrap_or(identity).trim();
+    base.split(' ')
+        .map(|w| {
+            let mut c = w.chars();
+            c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+        })
+        .collect::<Vec<String>>()
+        .join(" ")
+}
+
+/// A `file://` album picture's path; browsers write the picture to a local file.
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
+pub fn file_url_path(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("file://")?;
+    let (mut out, b) = (Vec::new(), rest.as_bytes());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = |j: usize| b.get(j).and_then(|c| (*c as char).to_digit(16));
+        match (b[i], hex(i + 1), hex(i + 2)) {
+            (b'%', Some(h), Some(l)) => { out.push((h * 16 + l) as u8); i += 3; }
+            (c, _, _) => { out.push(c); i += 1; }
+        }
+    }
+    String::from_utf8(out).ok().filter(|p| p.starts_with('/'))
+}
+
+/// Linux: the MPRIS players on the session bus (Spotify, browsers, Rhythmbox...). Named like the
+/// Windows module so the three callers above stay the same.
+#[cfg(target_os = "linux")]
+mod win {
+    use super::*;
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    use zbus::blocking::{fdo::DBusProxy, proxy::Builder, Connection, Proxy};
+    use zbus::proxy::CacheProperties;
+    use zbus::zvariant::OwnedValue;
+
+    const PATH: &str = "/org/mpris/MediaPlayer2";
+    const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
+
+    /// The session bus, opened once; None when there is none (then nothing ever plays).
+    fn bus() -> Option<Connection> {
+        static BUS: Mutex<Option<Connection>> = Mutex::new(None);
+        let mut b = BUS.lock().unwrap_or_else(|e| e.into_inner());
+        if b.is_none() {
+            *b = Connection::session().ok();
+        }
+        b.clone()
+    }
+
+    fn proxy<'a>(c: &Connection, name: &'a str, iface: &'a str) -> Option<Proxy<'a>> {
+        Builder::new(c).destination(name).ok()?.path(PATH).ok()?.interface(iface).ok()?
+            .cache_properties(CacheProperties::No).build().ok()
+    }
+
+    /// The player to show and to press buttons on.
+    fn current(c: &Connection) -> Option<String> {
+        let names = DBusProxy::new(c).ok()?.list_names().ok()?;
+        let players: Vec<(String, String)> = names
+            .iter()
+            .map(|n| n.to_string())
+            .filter(|n| n.starts_with("org.mpris.MediaPlayer2."))
+            .filter_map(|n| {
+                let st: String = proxy(c, &n, PLAYER)?.get_property("PlaybackStatus").ok()?;
+                Some((n, st))
+            })
+            .collect();
+        pick(&players).map(String::from)
+    }
+
+    fn text(meta: &HashMap<String, OwnedValue>, key: &str) -> String {
+        meta.get(key).and_then(|v| String::try_from(v.try_clone().ok()?).ok()).unwrap_or_default()
+    }
+
+    pub fn now() -> Option<MediaView> {
+        let c = bus()?;
+        let name = current(&c)?;
+        let p = proxy(&c, &name, PLAYER)?;
+        let meta: HashMap<String, OwnedValue> = p.get_property("Metadata").ok()?;
+        let title = text(&meta, "xesam:title");
+        let artist = meta
+            .get("xesam:artist")
+            .and_then(|v| Vec::<String>::try_from(v.try_clone().ok()?).ok())
+            .map(|a| a.join(", "))
+            .unwrap_or_default();
+        let flag = |k: &str| p.get_property::<bool>(k).unwrap_or(false);
+        let app = proxy(&c, &name, "org.mpris.MediaPlayer2")
+            .and_then(|m| m.get_property::<String>("Identity").ok())
+            .map(|i| player_name(&i))
+            .unwrap_or_else(|| name.trim_start_matches("org.mpris.MediaPlayer2.").to_string());
+        let base = MediaView {
+            art_id: art_for(&name, &title, &artist, &text(&meta, "mpris:artUrl")),
+            artist,
+            app,
+            playing: p.get_property::<String>("PlaybackStatus").ok().as_deref() == Some("Playing"),
+            can_prev: flag("CanGoPrevious"),
+            can_toggle: flag("CanPause") || flag("CanPlay"),
+            can_next: flag("CanGoNext"),
+            ..MediaView::default()
+        };
+        view(&title, base)
+    }
+
+    /// The last picture found: (song key, picture, its id), as on Windows.
+    static ART: Mutex<Option<(String, String, u32)>> = Mutex::new(None);
+
+    fn art_for(player: &str, title: &str, artist: &str, url: &str) -> u32 {
+        let key = format!("{player}\n{title}\n{artist}\n{url}");
+        let mut last = ART.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, _, id)) = last.as_ref().filter(|(k, _, _)| *k == key) {
+            return *id;
+        }
+        let bytes = if let Some(path) = file_url_path(url) {
+            std::fs::read(path).ok()
+        } else if url.starts_with("https://") {
+            // Spotify gives a web link: fetched with the system curl, https only, size-capped.
+            std::process::Command::new(crate::source::CURL)
+                .args(["-fsSL", "--proto", "=https", "--max-time", "5", "--max-filesize", &ART_MAX.to_string(), "--", url])
+                .stdin(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| o.stdout)
+        } else {
+            None
+        };
+        match bytes.and_then(|b| art_url(&b)) {
+            Some(a) => {
+                let id = last.as_ref().map_or(0, |l| l.2).wrapping_add(1).max(1);
+                *last = Some((key, a, id));
+                id
+            }
+            None => 0, // not remembered: the next tick tries again
+        }
+    }
+
+    pub fn art() -> Option<String> {
+        ART.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|l| l.1.clone())
+    }
+
+    pub fn control(action: &str) -> Result<(), String> {
+        let c = bus().ok_or("no session bus")?;
+        let name = current(&c).ok_or("nothing is playing")?;
+        let p = proxy(&c, &name, PLAYER).ok_or("the player went away")?;
+        let method = match action {
+            "prev" => "Previous",
+            "next" => "Next",
+            _ => "PlayPause",
+        };
+        p.call_method(method, &()).map(|_| ()).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 mod win {
     use super::MediaView;
     pub fn now() -> Option<MediaView> { None }
-    pub fn control(_: &str) -> Result<(), String> { Err("Windows only".into()) }
+    pub fn control(_: &str) -> Result<(), String> { Err("not on this system".into()) }
     pub fn art() -> Option<String> { None }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn follows_the_playing_player_then_a_paused_one() {
+        let p = |v: &[(&str, &str)]| v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>();
+        assert_eq!(pick(&p(&[("a", "Paused"), ("b", "Playing")])), Some("b"));
+        assert_eq!(pick(&p(&[("a", "Stopped"), ("b", "Paused")])), Some("b"));
+        assert_eq!(pick(&p(&[("a", "Stopped")])), None);
+    }
+
+    #[test]
+    fn player_names() {
+        assert_eq!(player_name("Mozilla firefox_firefox"), "Mozilla Firefox");
+        assert_eq!(player_name("Spotify"), "Spotify");
+        assert_eq!(player_name("Google Chrome"), "Google Chrome");
+    }
+
+    #[test]
+    fn file_art_urls() {
+        assert_eq!(file_url_path("file:///tmp/firefox-mpris/a%20b.png").as_deref(), Some("/tmp/firefox-mpris/a b.png"));
+        assert_eq!(file_url_path("https://i.scdn.co/image/x"), None);
+        assert_eq!(file_url_path("file://host/x"), None);
+    }
 
     #[test]
     fn blank_title_hides() {
