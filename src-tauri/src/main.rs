@@ -41,6 +41,8 @@ use tauri_plugin_notification::NotificationExt;
 use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, State, WindowEvent};
 use view::ViewModel;
 
+const SETTINGS_W: f64 = 640.0;
+const SETTINGS_H: f64 = 460.0;
 const REFRESH_EVERY: Duration = Duration::from_secs(300);
 /// How often the refresh loop checks the wall clock; a plain 300 s sleep may not count suspend time.
 const REFRESH_CHECK: Duration = Duration::from_secs(15);
@@ -484,7 +486,7 @@ pub fn show_settings(app: &AppHandle) -> Result<(), String> {
     }
     let w = tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("settings.html".into()))
         .title("Notch settings")
-        .inner_size(640.0, 460.0)
+        .inner_size(SETTINGS_W, SETTINGS_H)
         .min_inner_size(560.0, 400.0)
         .visible(false) // placed first, then shown
         .background_color(tauri::window::Color(0, 0, 0, 255))
@@ -497,8 +499,14 @@ pub fn show_settings(app: &AppHandle) -> Result<(), String> {
     match (screen, w.outer_size()) {
         (Some(m), Ok(size)) => {
             let (at, room) = (m.position(), m.size());
-            let x = at.x + (room.width as i32 - size.width as i32) / 2;
-            let y = at.y + (room.height as i32 - size.height as i32) / 2;
+            // GTK reports 0 x 0 until the window is shown: use the size asked for.
+            let (sw, sh) = if size.width > 0 {
+                (size.width as i32, size.height as i32)
+            } else {
+                ((SETTINGS_W * m.scale_factor()) as i32, (SETTINGS_H * m.scale_factor()) as i32)
+            };
+            let x = at.x + (room.width as i32 - sw) / 2;
+            let y = at.y + (room.height as i32 - sh) / 2;
             let _ = w.set_position(PhysicalPosition::new(x, y));
         }
         _ => {

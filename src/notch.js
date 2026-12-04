@@ -500,6 +500,7 @@ function renderMedia(m) {
   const changed = sec.hidden !== !m || none.hidden !== !!m;
   sec.hidden = !m;
   none.hidden = !!m; // shown once an answer says nothing plays
+  if (!m && navigator.platform.startsWith('Linux')) none.textContent = 'Nothing playing. Music from Spotify, or from a browser tab such as YouTube Music, shows here.';
   media = m;
   if (m) {
     $('#pc-media-state').textContent = `${m.playing ? 'Now playing' : 'Paused'} · ${m.app}`;
