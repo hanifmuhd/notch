@@ -186,7 +186,7 @@ fn lines(out: &str) -> impl Iterator<Item = &str> {
     out.lines().map(str::trim).filter(|l| !l.is_empty())
 }
 
-fn wsl_has_claude(runner: &dyn Runner, distro: &str) -> bool {
+pub fn wsl_has_claude(runner: &dyn Runner, distro: &str) -> bool {
     runner
         // Probing a stopped distro boots it, so give it the full CLI timeout.
         .run("wsl.exe", &["-d", distro, "--", "bash", "-lc", "command -v claude"], CLI_TIMEOUT)
@@ -202,7 +202,7 @@ pub fn detect_with(runner: &dyn Runner, pref: &SourcePref, start_wsl: bool) -> O
         SourcePref::Wsl { distro } => return Some(Source::Wsl { distro: distro.clone() }),
         SourcePref::Auto => {}
     }
-    if runner.run(FIND_CLAUDE[0], &FIND_CLAUDE[1..], PROBE_TIMEOUT).is_ok() {
+    if local_has_claude(runner) {
         return Some(Source::Local);
     }
     if !cfg!(windows) {
@@ -262,6 +262,11 @@ pub fn auth_status_command(source: &Source) -> (String, Vec<String>) {
 }
 
 /// Installed WSL distros in `wsl -l` order (listing does not boot any of them).
+/// Claude Code on this system itself (Windows', or Linux's), not in WSL.
+pub fn local_has_claude(runner: &dyn Runner) -> bool {
+    runner.run(FIND_CLAUDE[0], &FIND_CLAUDE[1..], PROBE_TIMEOUT).is_ok()
+}
+
 pub fn list_distros(runner: &dyn Runner) -> Vec<String> {
     runner
         .run("wsl.exe", &["-l", "-q"], PROBE_TIMEOUT)

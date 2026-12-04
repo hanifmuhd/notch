@@ -327,26 +327,43 @@ pub fn status(source: Option<&Source>, start_wsl: bool, runner: &dyn Runner) -> 
     }
 }
 
+/// Turns alerts on or off in the chosen Claude Code (its error is shown), then in every other one
+/// on the PC, so alerts come from wherever Claude Code runs; one of those failing is skipped.
 pub fn set(source: Option<&Source>, start_wsl: bool, on: bool, win_events_dir: &Path, runner: &dyn Runner) -> Result<TaskAlerts, String> {
     let target = target_for(source, start_wsl, runner)?;
     apply(&target, on, win_events_dir, runner).map_err(|e| e.message())?;
+    for other in all_targets(runner).into_iter().filter(|t| *t != target) {
+        let _ = apply(&other, on, win_events_dir, runner);
+    }
     Ok(TaskAlerts { on, available: true, hint: None })
 }
 
-/// After a source change: if the old install had our hooks, takes them out there and puts
-/// them into the new one. Both halves run; the first error is returned.
+/// Every Claude Code on this PC: Windows' (or Linux's) and each running WSL distro's. A stopped
+/// distro is never booted for this (Docker's would be too); Notch's next start picks it up, and
+/// hooks once added stay.
+pub fn all_targets(runner: &dyn Runner) -> Vec<Target> {
+    let mut all = Vec::new();
+    if crate::source::local_has_claude(runner) {
+        all.push(Target::Windows);
+    }
+    if cfg!(windows) {
+        for distro in crate::source::list_distros(runner) {
+            if crate::source::wsl_running(runner, &distro) && crate::source::wsl_has_claude(runner, &distro) {
+                all.push(Target::Wsl { distro });
+            }
+        }
+    }
+    all
+}
+
+/// After a source change: if alerts were on (the old install had our hooks), makes sure the new
+/// one has them too. The old one keeps its hooks, since alerts come from every Claude Code.
 pub fn move_hooks(old: Option<&Source>, new: Option<&Source>, start_wsl: bool, win_events_dir: &Path, runner: &dyn Runner) -> Result<(), HookError> {
-    let Ok(from) = target_for(old, start_wsl, runner) else { return Ok(()) };
-    let to = target_for(new, start_wsl, runner);
-    if to.as_ref() == Ok(&from) || !installed(&from, runner) {
+    let (Ok(from), Ok(to)) = (target_for(old, start_wsl, runner), target_for(new, start_wsl, runner)) else { return Ok(()) };
+    if to == from || !installed(&from, runner) {
         return Ok(());
     }
-    let removed = apply(&from, false, win_events_dir, runner);
-    let added = match to {
-        Ok(to) => apply(&to, true, win_events_dir, runner),
-        Err(_) => Ok(()),
-    };
-    removed.and(added)
+    apply(&to, true, win_events_dir, runner)
 }
 
 #[cfg(test)]
@@ -660,6 +677,22 @@ mod tests {
             self.calls.borrow_mut().push(key.clone());
             self.map.iter().find(|(k, _)| *k == key).map(|(_, v)| v.clone()).unwrap_or(Err(RunError::Spawn("unknown".into())))
         }
+    }
+
+    #[test]
+    #[cfg(windows)] // WSL is Windows only
+    fn alerts_go_to_every_claude_code_but_never_boot_a_stopped_distro() {
+        let ok = |s: &str| Ok(s.to_string());
+        let r = FakeRunner::new(vec![
+            ("where.exe claude", ok("C:\\claude.exe")),
+            ("wsl.exe -l -q", ok("Ubuntu\nDebian\nNoClaude\n")),
+            ("wsl.exe -l --running -q", ok("Ubuntu\nNoClaude\n")),
+            ("wsl.exe -d Ubuntu -- bash -lc command -v claude", ok("/usr/bin/claude")),
+            ("wsl.exe -d Debian -- bash -lc command -v claude", ok("/usr/bin/claude")),
+        ]);
+        let wsl = |d: &str| Target::Wsl { distro: d.into() };
+        assert_eq!(all_targets(&r), vec![Target::Windows, wsl("Ubuntu")]); // Debian is stopped
+        assert!(!r.calls.borrow().iter().any(|c| c.contains("-d Debian")), "a stopped distro was booted");
     }
 
     #[test]
