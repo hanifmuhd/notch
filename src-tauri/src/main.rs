@@ -538,10 +538,19 @@ fn find_update(app: &AppHandle) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-async fn install_update() -> Result<(), String> {
+async fn install_update(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| update::install(&SystemRunner, &std::env::temp_dir()))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())??;
+    // Linux: apt has replaced the program; start the new one once this one has gone (one Notch at a time).
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("sh").args(["-c", "sleep 2; exec /usr/bin/claude-notch"]).spawn().map_err(|e| e.to_string())?;
+        app.exit(0);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = app;
+    Ok(())
 }
 
 /// Runs `program args` in its own console window, so the user sees it; when they close it, Notch

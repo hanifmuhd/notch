@@ -37,6 +37,15 @@ gh release create vX.Y.Z /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe /tmp/No
 
 Then check what GitHub serves: `cargo test latest_release_is_signed -- --ignored` (from `src-tauri`). A release without it leaves everyone on 1.12.15 or later unable to update ("Update blocked: not signed by Notch"); attach the file to fix it. Copies before 1.12.15 do not check.
 
+**Ubuntu package (since the Linux port).** Every release must also attach `Notch-amd64.deb` and `Notch-amd64.deb.minisig`: Linux copies update from those names and refuse an unsigned one. Build it on Ubuntu 24.04 (the oldest supported, so the package runs on newer ones) with `libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`, Rust and `tauri-cli` installed, from `src-tauri`:
+
+```
+cargo tauri build --bundles deb
+cp target/release/bundle/deb/Notch_X.Y.Z_amd64.deb /tmp/Notch-amd64.deb
+```
+
+Sign it on Windows with the same key and command as the installer, decode `Notch-amd64.deb.sig` to `Notch-amd64.deb.minisig` the same way, and attach both with the Windows files. `latest_release_is_signed` checks both installers. The package puts the program at `/usr/bin/claude-notch` and the GNOME extension (from `linux/`) under `/usr/share/gnome-shell/extensions/`.
+
 The app was called Claude Notch until 1.7.0. Its installer removes an old "Claude Notch" copy first and keeps the settings, which live under the unchanged app ID `com.hanifmuhd.claudenotch`.
 
 ## Acceptance checklist

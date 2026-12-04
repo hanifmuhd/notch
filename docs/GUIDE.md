@@ -1,6 +1,6 @@
 # Notch: full guide
 
-Notch is a small black notch joined to the top edge of your Windows screen (or a capsule in your taskbar). A double ring shows how much of your Claude 5-hour session limit (outside) and weekly limit (inside) you have used, next to the session % and the time until the session resets. At the top of the screen it rests as a small lip so you can see your app behind it; point at it to see the numbers, click it for more. It warns you before you run out, shows when a Claude Code session needs you, and hides itself while a full-screen app is on the same screen.
+Notch is a small black notch joined to the top edge of your Windows screen (Ubuntu: see [Ubuntu](#ubuntu)) (or a capsule in your taskbar). A double ring shows how much of your Claude 5-hour session limit (outside) and weekly limit (inside) you have used, next to the session % and the time until the session resets. At the top of the screen it rests as a small lip so you can see your app behind it; point at it to see the numbers, click it for more. It warns you before you run out, shows when a Claude Code session needs you, and hides itself while a full-screen app is on the same screen.
 
 ## Requirements
 
@@ -22,6 +22,18 @@ irm https://raw.githubusercontent.com/hanifmuhd/notch/main/install.ps1 | iex
 It downloads the newest installer, installs it quietly and starts the notch.
 
 **With the installer.** Download `Notch-setup.exe` from the [latest release](https://github.com/hanifmuhd/notch/releases/latest) and run it. Windows SmartScreen may warn that the app is unrecognised, because the installer is not signed. Choose **More info**, then **Run anyway**. The notch appears at the top of your screen when the install ends.
+
+## Ubuntu
+
+Notch also runs on Ubuntu 24.04 and newer, on 64-bit Intel or AMD computers (not ARM), with the standard Ubuntu desktop. Debian 12 and Ubuntu-based systems such as Linux Mint, Pop!_OS and Zorin should work too, but only Ubuntu is tested.
+
+**Install.** Download `Notch-amd64.deb` from the [latest release](https://github.com/hanifmuhd/notch/releases/latest). Open a terminal in the folder you saved it in and run `sudo apt install ./Notch-amd64.deb` (it also installs `curl` if missing). Start **Notch** from the app list; the tray menu's **Start when I log in** starts it with Ubuntu from then on.
+
+**Full screen.** Ubuntu keeps the notch above full-screen apps, so the package adds a small GNOME Shell extension, "Notch full screen", that hides the notch while an app is full screen on its screen. Notch turns it on by itself, but Ubuntu loads new extensions only at login: log out and back in once after installing. You can turn it off in the Extensions app; Notch then leaves it off.
+
+**What differs from Windows.** The notch always sits at the top, hanging just below Ubuntu's top bar (Ubuntu has no taskbar to sit in, and its top bar is off limits to apps). Claude Code is the one on this computer (no WSL choice). Install and Log in open a terminal window. There is no mic and camera dot. Updates download the signed `.deb` and Ubuntu asks for your password to install it.
+
+**Uninstall.** Turn **Show when Claude needs you** off first, then run `sudo apt remove notch`. Your settings stay in `~/.config/com.hanifmuhd.claudenotch`; delete that folder to remove them too.
 
 ## Using it
 
