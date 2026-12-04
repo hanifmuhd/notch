@@ -589,7 +589,7 @@ const LOGIN_SH: &str = "claude auth login; echo; read -rp 'Press Enter to close 
 fn run_in_terminal(app: AppHandle, script: &str) -> Result<(), String> {
     // --wait: gnome-terminal's launcher returns at once otherwise, so Notch would look again too soon
     let terms: [(&str, &[&str]); 5] =
-        [("gnome-terminal", &["--wait", "--"]), ("ptyxis", &["--"]), ("konsole", &["-e"]), ("xfce4-terminal", &["-x"]), ("xterm", &["-e"])];
+        [("gnome-terminal", &["--wait", "--"]), ("ptyxis", &["--"]), ("konsole", &["--nofork", "-e"]), ("xfce4-terminal", &["--disable-server", "-x"]), ("xterm", &["-e"])];
     for (term, flags) in terms {
         let args: Vec<&str> = flags.iter().copied().chain(["bash", "-lc", script]).collect();
         if run_in_window(app.clone(), term, &args).is_ok() {
@@ -1006,6 +1006,11 @@ fn apply_visibility(app: &AppHandle) {
         };
         use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
         let _ = unsafe { ShowWindow(hwnd, if want { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
+    }
+    #[cfg(not(windows))]
+    {
+        let Some(w) = app.get_webview_window("notch") else { return };
+        let _ = if want { w.show() } else { w.hide() };
     }
     SHOWN.store(want, Ordering::Relaxed);
     let _ = app.emit("notch-shown", want); // a hidden notch stops its animations (WebView2 is not told)
