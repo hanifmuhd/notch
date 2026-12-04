@@ -161,7 +161,7 @@ button { font: inherit; color: inherit; }
 .line__pct { font-weight: 700; }
 .line__pct.is-alert { color: var(--alert); }
 .line__pct.is-full { color: var(--danger); }
-.line__when { margin-left: auto; color: var(--ink-muted); }
+.line__when { margin-left: auto; color: var(--ink-muted); text-align: right; } /* a wrapped line still ends at the edge */
 .runs { margin: 0; font-size: 12px; color: var(--alert); }
 
 /* prayer times (prayer spec 5.2): the next prayer, a line since the previous one, today's five */

@@ -249,7 +249,7 @@ fn limit_view(limit: &Limit, threshold: u8, window: Duration, now: DateTime<Loca
         pace_text: if limit.resets_at.is_some() { format!("{}% of time passed", pace.round()) } else { String::new() },
         runs_out_text,
         countdown_text: countdown_text(now, limit.resets_at),
-        span_text: limit.resets_at.map_or(String::new(), |r| span_text(now, r)),
+        span_text: limit.resets_at.map_or("Starts on next use".into(), |r| span_text(now, r)),
     }
 }
 
@@ -347,6 +347,7 @@ mod tests {
         let now = local(28, 10, 0);
         let lv = limit_view(&Limit { used_pct: 0.0, resets_at: None }, 90, SESSION_WINDOW, now);
         assert_eq!(lv.reset_text, "Starts when you next use Claude");
+        assert_eq!(lv.span_text, "Starts on next use"); // the panel line: one line, beside "in 7h 49m"
         assert_eq!(lv.pace_text, "");
         assert_eq!(lv.pace_pct, 0.0);
         assert_eq!(lv.runs_out_text, None);
@@ -621,7 +622,7 @@ mod tests {
         assert_eq!(lv.span_text, "in 1h 32m");
         let idle = limit_view(&Limit { used_pct: 0.0, resets_at: None }, 90, SESSION_WINDOW, now);
         assert_eq!(idle.countdown_text, "ready");
-        assert_eq!(idle.span_text, "");
+        assert_eq!(idle.span_text, "Starts on next use");
     }
 
     fn prayer_days() -> Vec<Day> {
