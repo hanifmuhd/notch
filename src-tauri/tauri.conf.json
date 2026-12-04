@@ -40,6 +40,7 @@
       "deb": {
         "depends": ["curl", "pkexec"],
         "section": "utils",
+        "preRemoveScript": "../linux/prerm.sh",
         "files": {
           "/usr/share/gnome-shell/extensions/notch@hanifmuhd.github.io/extension.js": "../linux/notch@hanifmuhd.github.io/extension.js",
           "/usr/share/gnome-shell/extensions/notch@hanifmuhd.github.io/metadata.json": "../linux/notch@hanifmuhd.github.io/metadata.json"

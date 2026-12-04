@@ -98,10 +98,20 @@ pub fn hook_for(target: &Target, win_events_dir: &Path, runner: &dyn Runner) -> 
     }
 }
 
-/// `claude-notch.exe --unhook` (the uninstaller): takes Notch's hooks out of Windows Claude's
-/// settings, so none is left pointing at a deleted program.
-pub fn unhook_windows(runner: &dyn Runner, marker: &Path) -> Result<(), HookError> {
-    unhook_at(&settings_path(&Target::Windows, runner)?, marker)
+/// `claude-notch --unhook` (the uninstaller): takes Notch's hooks out of this system's Claude
+/// settings and, on Windows, every WSL distro's, so none is left behind. One that fails does not
+/// stop the rest; the first error is returned.
+pub fn unhook(runner: &dyn Runner, marker: &Path) -> Result<(), HookError> {
+    let distros = if cfg!(windows) { crate::source::list_distros(runner) } else { Vec::new() };
+    let wsl = distros.into_iter().filter_map(|distro| settings_path(&Target::Wsl { distro }, runner).ok());
+    let mut result = Ok(());
+    for path in std::iter::once(settings_path(&Target::Windows, runner)?).chain(wsl) {
+        let done = unhook_at(&path, marker);
+        if result.is_ok() {
+            result = done;
+        }
+    }
+    result
 }
 
 /// The note `--unhook` leaves in the app's folder when it took hooks out. A manual upgrade runs
