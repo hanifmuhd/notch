@@ -323,6 +323,26 @@ mod win {
     /// The last picture found: (song key, picture, its id), as on Windows.
     static ART: Mutex<Option<(String, String, u32)>> = Mutex::new(None);
 
+    /// Any app can name a picture file, so only plain files are read, and no more than a picture.
+    fn read_art_file(path: &str) -> Option<Vec<u8>> {
+        use std::io::Read;
+        std::fs::metadata(path).ok().filter(|m| m.is_file())?; // before open: opening a pipe waits forever
+        let mut bytes = Vec::new();
+        std::fs::File::open(path).ok()?.take(ART_MAX as u64 + 1).read_to_end(&mut bytes).ok()?;
+        Some(bytes)
+    }
+
+    #[test]
+    fn art_files_are_plain_and_capped() {
+        assert_eq!(read_art_file("/dev/zero"), None);
+        assert_eq!(read_art_file("/"), None);
+        assert_eq!(read_art_file("/no/such/file"), None);
+        let big = std::env::temp_dir().join("notch-art-test.bin");
+        std::fs::write(&big, vec![0u8; ART_MAX * 2]).unwrap();
+        assert_eq!(read_art_file(&big.to_string_lossy()).map(|b| b.len()), Some(ART_MAX + 1)); // then refused as too big
+        let _ = std::fs::remove_file(big);
+    }
+
     fn art_for(player: &str, title: &str, artist: &str, url: &str) -> u32 {
         let key = format!("{player}\n{title}\n{artist}\n{url}");
         let mut last = ART.lock().unwrap_or_else(|e| e.into_inner());
@@ -330,11 +350,11 @@ mod win {
             return *id;
         }
         let bytes = if let Some(path) = file_url_path(url) {
-            std::fs::read(path).ok()
+            read_art_file(&path)
         } else if url.starts_with("https://") {
             // Spotify gives a web link: fetched with the system curl, https only, size-capped.
             std::process::Command::new(crate::source::CURL)
-                .args(["-fsSL", "--proto", "=https", "--max-time", "5", "--max-filesize", &ART_MAX.to_string(), "--", url])
+                .args(["-fsSLg", "--proto", "=https", "--max-time", "5", "--max-filesize", &ART_MAX.to_string(), "--", url])
                 .stdin(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .output()

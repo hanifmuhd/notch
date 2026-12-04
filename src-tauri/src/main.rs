@@ -539,13 +539,20 @@ fn find_update(app: &AppHandle) -> Result<Option<String>, String> {
 
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| update::install(&SystemRunner, &std::env::temp_dir()))
+    // Linux: root installs the file after the password prompt, so it waits in a folder only this
+    // user can change, not in the shared /tmp. Windows' temp folder is already per user.
+    #[cfg(target_os = "linux")]
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "linux"))]
+    let dir = std::env::temp_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || update::install(&SystemRunner, &dir))
         .await
         .map_err(|e| e.to_string())??;
     // Linux: apt has replaced the program; start the new one once this one has gone (one Notch at a time).
     #[cfg(target_os = "linux")]
     {
-        std::process::Command::new("sh").args(["-c", "sleep 2; exec /usr/bin/claude-notch"]).spawn().map_err(|e| e.to_string())?;
+        std::process::Command::new("/bin/sh").args(["-c", "sleep 2; exec /usr/bin/claude-notch"]).spawn().map_err(|e| e.to_string())?;
         app.exit(0);
     }
     #[cfg(not(target_os = "linux"))]
@@ -557,7 +564,7 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
 /// looks for Claude Code again (setup design). Nothing runs without the user's click.
 fn run_in_window(app: AppHandle, program: &str, args: &[&str]) -> Result<(), String> {
     let mut cmd = std::process::Command::new(program);
-    cmd.args(args);
+    cmd.args(args).env_remove("GDK_BACKEND"); // Notch's own XWayland setting; the terminal uses Wayland
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

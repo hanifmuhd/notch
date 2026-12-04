@@ -38,7 +38,7 @@
     "longDescription": "Shows your Claude Code session and week limits, alerts when a Claude Code session needs you or finishes, and optional prayer times, music and PC stats. It reads your usage only through the claude command.",
     "linux": {
       "deb": {
-        "depends": ["curl"],
+        "depends": ["curl", "pkexec"],
         "section": "utils",
         "files": {
           "/usr/share/gnome-shell/extensions/notch@hanifmuhd.github.io/extension.js": "../linux/notch@hanifmuhd.github.io/extension.js",

@@ -50,6 +50,12 @@ impl Runner for SystemRunner {
             cmd.current_dir(std::path::Path::new(&root).join("System32"));
         }
         cmd.env("NoDefaultCurrentDirectoryInExePath", "1");
+        // Linux: start in the home folder, not wherever Notch was started, so a project's
+        // .claude settings there are not loaded.
+        #[cfg(not(windows))]
+        if let Some(home) = std::env::var_os("HOME") {
+            cmd.current_dir(home);
+        }
         cmd.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

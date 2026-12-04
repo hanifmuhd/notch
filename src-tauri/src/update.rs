@@ -61,7 +61,8 @@ pub fn install(runner: &dyn Runner, dir: &Path) -> Result<(), String> {
     if cfg!(windows) {
         return std::process::Command::new(&setup).args(["/S", "/UPDATE", "/R"]).spawn().map(|_| ()).map_err(|e| e.to_string());
     }
-    let done = runner.run("pkexec", &["apt-get", "install", "-y", "--reinstall", &out], Duration::from_secs(600));
+    // Full paths: pkexec looks the program up in Notch's PATH, which starts with ~/.local/bin.
+    let done = runner.run("/usr/bin/pkexec", &["/usr/bin/apt-get", "install", "-y", "--reinstall", &out], Duration::from_secs(600));
     let _ = std::fs::remove_file(&setup);
     done.map(|_| ()).map_err(|e| match e {
         crate::source::RunError::Exit(126 | 127, ..) => "Notch did not install the update: the password was not given.".into(),
