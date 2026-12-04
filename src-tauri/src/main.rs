@@ -1111,6 +1111,22 @@ fn notch_shown() -> bool {
     SHOWN.load(Ordering::Relaxed)
 }
 
+/// Turns on the GNOME helper that hides the notch in full screen, if it is installed. GNOME
+/// loads it at once, or at the next login when it was installed during this one.
+#[cfg(target_os = "linux")]
+fn enable_gnome_helper() {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default();
+    let installed = [std::path::PathBuf::from("/usr/share"), home.join(".local/share")]
+        .iter()
+        .any(|d| d.join("gnome-shell/extensions").join(fullscreen::GNOME_HELPER).is_dir());
+    let get = |key: &str| SystemRunner.run("gsettings", &["get", "org.gnome.shell", key], source::CLI_TIMEOUT);
+    if let (true, Ok(on), Ok(off)) = (installed, get("enabled-extensions"), get("disabled-extensions")) {
+        if let Some(list) = fullscreen::enable_helper(&on, &off) {
+            let _ = SystemRunner.run("gsettings", &["set", "org.gnome.shell", "enabled-extensions", &list], source::CLI_TIMEOUT);
+        }
+    }
+}
+
 /// Every second checks for a full-screen app on the notch's monitor and applies the result.
 /// On a single-monitor setup the D3D full-screen hint counts too (spec 5.6).
 #[cfg(windows)]
@@ -1295,8 +1311,11 @@ fn main() {
                 track_fullscreen(app.handle().clone());
             }
             #[cfg(target_os = "linux")]
-            if let Some(w) = app.get_webview_window("notch") {
-                let _ = w.set_ignore_cursor_events(true); // until the page reports its shape
+            {
+                if let Some(w) = app.get_webview_window("notch") {
+                    let _ = w.set_ignore_cursor_events(true); // until the page reports its shape
+                }
+                std::thread::spawn(enable_gnome_helper);
             }
             Ok(())
         })
