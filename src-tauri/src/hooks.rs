@@ -232,7 +232,7 @@ pub fn target_for(source: Option<&Source>, start_wsl: bool, runner: &dyn Runner)
 pub fn settings_path(target: &Target, runner: &dyn Runner) -> Result<PathBuf, HookError> {
     let home = match target {
         Target::Windows => PathBuf::from(
-            std::env::var_os("USERPROFILE").ok_or_else(|| HookError::Io("Couldn't find your user folder".into()))?,
+            std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok_or_else(|| HookError::Io("Couldn't find your user folder".into()))?,
         ),
         Target::Wsl { distro } => {
             let out = runner
