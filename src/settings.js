@@ -275,7 +275,7 @@ updateBtn.addEventListener('click', async () => {
       updateBtn.textContent = `Installing ${updateTo}…`;
     } catch (e) {
       console.error('install_update', e);
-      updateBtn.textContent = 'Update failed. Try again';
+      updateBtn.textContent = String(e).includes('signature') ? 'Update blocked: not signed by Notch' : 'Update failed. Try again';
       updateBtn.disabled = false;
     }
     return;
