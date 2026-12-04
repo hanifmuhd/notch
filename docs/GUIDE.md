@@ -33,7 +33,7 @@ Notch also runs on Ubuntu 24.04 and newer, on 64-bit Intel or AMD computers (not
 
 **What differs from Windows.** The notch always sits at the top, hanging just below Ubuntu's top bar (Ubuntu has no taskbar to sit in, and its top bar is off limits to apps). Claude Code is the one on this computer (no WSL choice). Install and Log in open a terminal window. There is no mic and camera dot. Updates download the signed `.deb` and Ubuntu asks for your password to install it.
 
-**Uninstall.** Turn **Show when Claude needs you** off first, then run `sudo apt remove notch`. Your settings stay in `~/.config/com.hanifmuhd.claudenotch`; delete that folder to remove them too.
+**Uninstall.** Run `sudo apt remove notch`. It takes Notch's hooks out of each user's Claude Code settings first. Your settings stay in `~/.config/com.hanifmuhd.claudenotch`; delete that folder to remove them too.
 
 ## Using it
 
@@ -117,7 +117,7 @@ To look for updates, the notch asks GitHub (`api.github.com`) for the newest rel
 
 ## Uninstall
 
-Uninstalling takes the notch's hooks out of Windows Claude Code's `settings.json` (from 1.12.8). For Claude Code in WSL, turn **Show when Claude needs you** off first; if you forget, the leftover hooks do nothing once the app's `events` folder is gone. Versions before 1.12.8 left their hooks behind: remove the hook entries containing `claude-notch` from `%USERPROFILE%\.claude\settings.json` by hand. If Claude Code ever reports that `claude-notch.exe` is missing after an uninstall, remove those entries the same way.
+Uninstalling takes the notch's hooks out of Windows Claude Code's `settings.json` (from 1.12.8) and out of Claude Code in each WSL distro (from 1.13.1; a distro that is not running starts for a moment). Hooks an older version left in WSL do nothing once the app's `events` folder is gone, but you can remove them by hand: delete the hook entries containing `claude-notch` from `~/.claude/settings.json` inside WSL. Versions before 1.12.8 left their hooks behind: remove the hook entries containing `claude-notch` from `%USERPROFILE%\.claude\settings.json` by hand. If Claude Code ever reports that `claude-notch.exe` is missing after an uninstall, remove those entries the same way.
 
 ## Build from source
 

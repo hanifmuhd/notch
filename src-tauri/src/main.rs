@@ -333,9 +333,9 @@ fn refresh_hooks(app: AppHandle) {
         for _ in 0..120 {
             let (s, source) = app.state::<AppState>().snapshot();
             if let Some(src) = source.filter(|s| *s != source::Source::NotFound) {
-                // A manual upgrade's uninstall took the Windows hooks out and left this note.
+                // A manual upgrade's uninstall (or a reinstall) took the hooks out and left this note.
                 let marker = app.state::<AppState>().data_dir().join(hooks::REHOOK_MARKER);
-                let rehook = src == source::Source::Local && marker.exists();
+                let rehook = marker.exists();
                 let _ = std::fs::remove_file(&marker);
                 if rehook || hooks::status(Some(&src), s.start_wsl, &SystemRunner).on {
                     let dir = app.state::<AppState>().events_dir();
@@ -1182,10 +1182,15 @@ fn main() {
         }
         Some("--unhook") => {
             // The app's own folder (tauri.conf.json identifier); no Tauri runs in this mode.
-            let marker = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default())
+            let config = if cfg!(windows) {
+                std::env::var_os("APPDATA").map(std::path::PathBuf::from)
+            } else {
+                std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).or_else(|| Some(std::path::PathBuf::from(std::env::var_os("HOME")?).join(".config")))
+            };
+            let marker = config.unwrap_or_default()
                 .join("com.hanifmuhd.claudenotch")
                 .join(hooks::REHOOK_MARKER);
-            if let Err(e) = hooks::unhook_windows(&SystemRunner, &marker) {
+            if let Err(e) = hooks::unhook(&SystemRunner, &marker) {
                 eprintln!("unhook: {}", e.message());
             }
             return;
