@@ -10,6 +10,8 @@ const call = (cmd, args) => invoke(cmd, args).catch((e) => console.error(cmd, e)
 if (navigator.platform.startsWith('Linux')) {
   $('#s-show-in-row').hidden = true;
   $('#s-source-row').hidden = true;
+  $('#s-capture-dot').closest('label').hidden = true; // the mic and camera dot reads Windows' privacy log
+  $('#s-capture-dot-hint').hidden = true;
   $('#s-tasks-needs').textContent = "Only for Claude Code, in a terminal. Chats on claude.ai in a browser, or in the Claude app's chat, can't send these alerts.";
 }
 const el = (tag, cls, text) => {
