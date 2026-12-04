@@ -809,13 +809,22 @@ mod tests {
         }
     }
 
+    // Claude Code on this computer: through cmd on Windows, directly on Linux.
+    const WIN_USAGE: &str = if cfg!(windows) {
+        "cmd.exe /d /c claude -p --settings {\"disableAllHooks\":true} --output-format json /usage"
+    } else {
+        "claude -p --settings {\"disableAllHooks\":true} --output-format json /usage"
+    };
+    const WIN_AUTH: &str = if cfg!(windows) { "cmd.exe /d /c claude auth status" } else { "claude auth status" };
+    const FIND: &str = if cfg!(windows) { "where.exe claude" } else { "which claude" };
+
     fn no_claude_on_windows() -> Result<String, RunError> {
         Err(RunError::Exit(1, String::new(), String::new()))
     }
 
     fn no_distro_running() -> FakeRunner {
         FakeRunner {
-            map: vec![("where.exe claude", no_claude_on_windows()), ("wsl.exe -l --running -q", Ok(String::new()))],
+            map: vec![(FIND, no_claude_on_windows()), ("wsl.exe -l --running -q", Ok(String::new()))],
             calls: RefCell::new(vec![]),
         }
     }
@@ -824,7 +833,7 @@ mod tests {
     fn exit_with_login_text_is_logged_out() {
         let r = FakeRunner {
             map: vec![(
-                "cmd.exe /d /c claude -p --settings {\"disableAllHooks\":true} --output-format json /usage",
+                WIN_USAGE,
                 Err(RunError::Exit(1, "Please run /login".into(), String::new())),
             )],
             calls: RefCell::new(vec![]),
@@ -838,7 +847,7 @@ mod tests {
         let out = r#"{"is_error":true,"result":"Invalid API key · Please run /login"}"#;
         let r = FakeRunner {
             map: vec![(
-                "cmd.exe /d /c claude -p --settings {\"disableAllHooks\":true} --output-format json /usage",
+                WIN_USAGE,
                 Err(RunError::Exit(1, String::new(), out.into())),
             )],
             calls: RefCell::new(vec![]),
@@ -868,7 +877,6 @@ mod tests {
         assert_eq!(s.view(Local::now(), None).pill, crate::view::PillState::Normal);
     }
 
-    const WIN_USAGE: &str = "cmd.exe /d /c claude -p --settings {\"disableAllHooks\":true} --output-format json /usage";
     const WSL_USAGE: &str = "wsl.exe -d Ubuntu -- bash -lc timeout 55 claude -p --settings '{\"disableAllHooks\":true}' --output-format json /usage";
 
     fn both_installs() -> FakeRunner {
@@ -878,7 +886,7 @@ mod tests {
             "Current session: 10% used · resets Jan 2, 9am (UTC)\nCurrent week (all models): 20% used · resets Jan 5, 9am (UTC)"}).to_string();
         FakeRunner {
             map: vec![
-                ("where.exe claude", Ok("C:\\x\\claude.exe\r\n".into())),
+                (FIND, Ok("C:\\x\\claude.exe\r\n".into())),
                 (WIN_USAGE, Ok(win.into())),
                 ("wsl.exe -l --running -q", Ok("Ubuntu\r\n".into())),
                 ("wsl.exe -d Ubuntu -- bash -lc command -v claude", Ok("/home/u/.local/bin/claude\n".into())),
@@ -905,12 +913,12 @@ mod tests {
         // A logged-out Claude Code answers /usage with a cost summary, not "please /login".
         let mut r = both_installs();
         // claude auth status exits 1 when logged out, with the JSON on stdout
-        r.map.push(("cmd.exe /d /c claude auth status", Err(RunError::Exit(1, String::new(), r#"{"loggedIn": false, "authMethod": "none"}"#.into()))));
+        r.map.push((WIN_AUTH, Err(RunError::Exit(1, String::new(), r#"{"loggedIn": false, "authMethod": "none"}"#.into()))));
         let s = test_state(Settings { source: SourcePref::Windows, ..Settings::default() });
         assert!(matches!(fetch(&s, &r), Fetched::LoggedOut));
         // logged in but still no limits stays a plain failure
         let mut r = both_installs();
-        r.map.push(("cmd.exe /d /c claude auth status", Ok(r#"{"loggedIn": true}"#.into())));
+        r.map.push((WIN_AUTH, Ok(r#"{"loggedIn": true}"#.into())));
         assert!(matches!(fetch(&s, &r), Fetched::Broken(m) if m.contains("without your plan limits")));
     }
 
@@ -998,6 +1006,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)] // WSL only exists on Windows
     fn stopped_wsl_with_start_wsl_off_is_not_booted() {
         let r = no_distro_running();
         let s = test_state(Settings { start_wsl: false, ..Settings::default() });

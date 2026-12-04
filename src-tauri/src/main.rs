@@ -554,18 +554,42 @@ fn run_in_window(app: AppHandle, program: &str, args: &[&str]) -> Result<(), Str
     Ok(())
 }
 
-/// No Claude Code: Anthropic's official installer in a PowerShell window (owner's choice, setup design).
+/// Anthropic's official Linux installer, for WSL and Linux.
+const INSTALL_SH: &str = "curl -fsSL https://claude.ai/install.sh | bash; echo; \
+    echo 'Close this window, then press Log in to Claude Code in Notch.'; read -rp 'Press Enter to close this window.'";
+const LOGIN_SH: &str = "claude auth login; echo; read -rp 'Press Enter to close this window.'";
+
+/// Runs a bash script in a new terminal window on Linux. Ubuntu 24.04 has gnome-terminal,
+/// 26.04 Ptyxis. shortcut: a fixed list of terminals, add one if a desktop has none of them.
+#[cfg(not(windows))]
+fn run_in_terminal(app: AppHandle, script: &str) -> Result<(), String> {
+    // --wait: gnome-terminal's launcher returns at once otherwise, so Notch would look again too soon
+    let terms: [(&str, &[&str]); 5] =
+        [("gnome-terminal", &["--wait", "--"]), ("ptyxis", &["--"]), ("konsole", &["-e"]), ("xfce4-terminal", &["-x"]), ("xterm", &["-e"])];
+    for (term, flags) in terms {
+        let args: Vec<&str> = flags.iter().copied().chain(["bash", "-lc", script]).collect();
+        if run_in_window(app.clone(), term, &args).is_ok() {
+            return Ok(());
+        }
+    }
+    Err("Notch found no terminal app to open".into())
+}
+
+/// No Claude Code: Anthropic's official installer in a PowerShell window (owner's choice, setup
+/// design), or a terminal on Linux.
 #[tauri::command]
 fn install_claude(app: AppHandle, state: State<AppState>) -> Result<(), String> {
     // Usage comes from WSL: install there, with the official Linux installer.
     if let Some(source::Source::Wsl { distro }) = state.snapshot().1 {
-        let script = "curl -fsSL https://claude.ai/install.sh | bash; echo; \
-            echo 'Close this window, then press Log in to Claude Code in Notch.'; read -rp 'Press Enter to close this window.'";
-        return run_in_window(app, "wsl.exe", &["-d", &distro, "--", "bash", "-lc", script]);
+        return run_in_window(app, "wsl.exe", &["-d", &distro, "--", "bash", "-lc", INSTALL_SH]);
     }
+    #[cfg(not(windows))]
+    return run_in_terminal(app, INSTALL_SH);
+    #[cfg(windows)]
     let script = "Write-Host 'Installing Claude Code with the official installer from claude.ai...'; \
         irm https://claude.ai/install.ps1 | iex; \
         Write-Host ''; Write-Host 'Close this window, then press Log in to Claude Code in Notch.'";
+    #[cfg(windows)]
     run_in_window(app, "powershell.exe", &["-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script])
 }
 
@@ -576,10 +600,13 @@ fn login_claude(app: AppHandle, state: State<AppState>) -> Result<(), String> {
         Some(source::Source::Wsl { distro }) => run_in_window(
             app,
             "wsl.exe",
-            &["-d", &distro, "--", "bash", "-lc", "claude auth login; echo; read -rp 'Press Enter to close this window.'"],
+            &["-d", &distro, "--", "bash", "-lc", LOGIN_SH],
         ),
         // cmd finds claude.exe and an npm claude.cmd alike (PowerShell would block claude.ps1).
+        #[cfg(windows)]
         Some(source::Source::Local) => run_in_window(app, "cmd.exe", &["/d", "/k", "claude auth login && echo. && echo You can close this window."]),
+        #[cfg(not(windows))]
+        Some(source::Source::Local) => run_in_terminal(app, LOGIN_SH),
         _ => Err("Claude Code is not installed yet".into()),
     }
 }
@@ -1130,8 +1157,7 @@ fn main() {
     }
     // Anthropic's installer puts claude.exe here and adds it to PATH, but a Notch started before
     // the install keeps its old PATH: look here first, so a fresh install is found at once.
-    #[cfg(windows)]
-    if let Some(home) = std::env::var_os("USERPROFILE") {
+    if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
         let bin = std::path::Path::new(&home).join(".local").join("bin");
         let old = std::env::var_os("PATH").unwrap_or_default();
         if let Ok(path) = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&old))) {

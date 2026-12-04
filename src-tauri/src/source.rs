@@ -29,6 +29,12 @@ pub enum RunError {
 /// The system curl: Windows ships it as curl.exe (prayer times and updates use it).
 pub const CURL: &str = if cfg!(windows) { "curl.exe" } else { "curl" };
 
+/// Starts Claude Code: through cmd on Windows (it launches claude.exe and an npm claude.cmd
+/// alike), directly elsewhere.
+pub const CLAUDE: &[&str] = if cfg!(windows) { &["cmd.exe", "/d", "/c", "claude"] } else { &["claude"] };
+/// Looks for claude on PATH without running it.
+const FIND_CLAUDE: [&str; 2] = if cfg!(windows) { ["where.exe", "claude"] } else { ["which", "claude"] };
+
 pub trait Runner {
     fn run(&self, program: &str, args: &[&str], timeout: Duration) -> Result<String, RunError>;
 }
@@ -190,8 +196,11 @@ pub fn detect_with(runner: &dyn Runner, pref: &SourcePref, start_wsl: bool) -> O
         SourcePref::Wsl { distro } => return Some(Source::Wsl { distro: distro.clone() }),
         SourcePref::Auto => {}
     }
-    if runner.run("where.exe", &["claude"], PROBE_TIMEOUT).is_ok() {
+    if runner.run(FIND_CLAUDE[0], &FIND_CLAUDE[1..], PROBE_TIMEOUT).is_ok() {
         return Some(Source::Local);
+    }
+    if !cfg!(windows) {
+        return Some(Source::NotFound); // no WSL outside Windows
     }
     detect_wsl(runner, start_wsl)
 }
@@ -219,14 +228,7 @@ fn detect(runner: &dyn Runner, pref: &SourcePref) -> Source {
 /// Program and arguments that print the usage JSON. `NotFound` has none to run.
 pub fn usage_command(source: &Source) -> (String, Vec<String>) {
     let (program, args): (&str, Vec<&str>) = match source {
-        // cmd /c launches both claude.exe and an npm claude.cmd shim.
-        Source::Local | Source::NotFound => (
-            "cmd.exe",
-            vec![
-                "/d", "/c", "claude", "-p", "--settings", r#"{"disableAllHooks":true}"#,
-                "--output-format", "json", "/usage",
-            ],
-        ),
+        Source::Local | Source::NotFound => local(&["-p", "--settings", r#"{"disableAllHooks":true}"#, "--output-format", "json", "/usage"]),
         // The login shell is required: a plain `wsl -- claude` lacks ~/.local/bin on PATH.
         Source::Wsl { distro } => (
             "wsl.exe",
@@ -239,10 +241,15 @@ pub fn usage_command(source: &Source) -> (String, Vec<String>) {
     (program.to_string(), args.into_iter().map(String::from).collect())
 }
 
+/// Claude Code on this computer with these arguments, as (program, args).
+fn local<'a>(args: &[&'a str]) -> (&'a str, Vec<&'a str>) {
+    (CLAUDE[0], CLAUDE[1..].iter().chain(args).copied().collect())
+}
+
 /// `claude auth status` for an install: JSON with `loggedIn`. Never touches the login itself.
 pub fn auth_status_command(source: &Source) -> (String, Vec<String>) {
     let (program, args): (&str, Vec<&str>) = match source {
-        Source::Local | Source::NotFound => ("cmd.exe", vec!["/d", "/c", "claude", "auth", "status"]),
+        Source::Local | Source::NotFound => local(&["auth", "status"]),
         Source::Wsl { distro } => ("wsl.exe", vec!["-d", distro, "--", "bash", "-lc", "claude auth status"]),
     };
     (program.to_string(), args.into_iter().map(String::from).collect())
@@ -299,11 +306,12 @@ mod tests {
 
     #[test]
     fn prefers_windows_when_present() {
-        let r = FakeRunner::new(&[("where.exe claude", Ok("C:\\x\\claude.exe\r\n".into()))]);
+        let r = FakeRunner::new(&[(FIND_CLAUDE.join(" ").as_str(), Ok("C:\\x\\claude.exe\r\n".into()))]);
         assert_eq!(detect(&r, &SourcePref::Auto), Source::Local);
     }
 
     #[test]
+    #[cfg(windows)]
     fn falls_back_to_wsl_distro() {
         let r = FakeRunner::new(&[
             ("where.exe claude", fail()),
@@ -314,6 +322,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn probes_distros_in_order_and_stops_at_first_hit() {
         let r = FakeRunner::new(&[
             ("where.exe claude", fail()),
@@ -327,6 +336,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn not_found() {
         let r = FakeRunner::new(&[("where.exe claude", fail()), ("wsl.exe -l -q", fail())]);
         assert_eq!(detect(&r, &SourcePref::Auto), Source::NotFound);
@@ -361,6 +371,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn windows_command_shape() {
         let (p, a) = usage_command(&Source::Local);
         assert_eq!(p, "cmd.exe");
@@ -368,6 +379,20 @@ mod tests {
             a,
             ["/d", "/c", "claude", "-p", "--settings", "{\"disableAllHooks\":true}", "--output-format", "json", "/usage"]
         );
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn linux_runs_claude_itself_and_has_no_wsl() {
+        let (p, a) = usage_command(&Source::Local);
+        assert_eq!(p, "claude");
+        assert_eq!(a, ["-p", "--settings", "{\"disableAllHooks\":true}", "--output-format", "json", "/usage"]);
+        assert_eq!(auth_status_command(&Source::Local), ("claude".into(), vec!["auth".into(), "status".into()]));
+        let r = FakeRunner::new(&[("which claude", fail())]);
+        assert_eq!(detect_with(&r, &SourcePref::Auto, false), Some(Source::NotFound));
+        assert_eq!(r.calls.borrow().as_slice(), ["which claude"]);
+        let r = FakeRunner::new(&[("which claude", Ok("/home/u/.local/bin/claude\n".into()))]);
+        assert_eq!(detect_with(&r, &SourcePref::Auto, false), Some(Source::Local));
     }
 
     #[test]
@@ -447,6 +472,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn start_wsl_off_probes_only_running_distros() {
         let r = FakeRunner::new(&[
             ("where.exe claude", fail()),
