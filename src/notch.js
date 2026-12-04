@@ -790,6 +790,7 @@ function setOpen(open) {
     renderPages(lastVm);
   }
   if (open) {
+    checkIfOld();
     stopSound(); // opening the notch is "seen": the sound stops and the moon goes
     if (flash) flash.seen = true;
     if (moon) { moon = false; if (lastVm) renderPill(lastVm); }
@@ -924,9 +925,11 @@ $('#problem-install').addEventListener('click', () => call('install_claude'));
 const updateBtn = $('#update-btn');
 let updateTo = null;
 let installing = false;
+let checkedAt = 0; // a release that came out after the last check would show an old number
 const setUpdate = (text, busy) => { updateBtn.textContent = text; updateBtn.disabled = busy; };
 async function checkUpdate() {
   if (installing) return;
+  checkedAt = Date.now();
   updateTo = await invoke('check_update').catch(() => null); // the timed check stays quiet
   if (updateTo) setUpdate(`Update to ${updateTo}`, false);
   $('#update').hidden = !updateTo;
@@ -934,6 +937,8 @@ async function checkUpdate() {
 }
 updateBtn.addEventListener('click', async () => {
   installing = true;
+  setUpdate('Checking…', true);
+  updateTo = (await invoke('check_update').catch(() => null)) || updateTo; // the number now, not at the last check
   setUpdate(`Downloading ${updateTo}…`, true);
   try {
     await invoke('install_update'); // the installer then closes the notch and starts the new one
@@ -947,6 +952,8 @@ updateBtn.addEventListener('click', async () => {
 });
 checkUpdate();
 setInterval(checkUpdate, 6 * 60 * 60 * 1000);
+/** Opening the panel asks again when the last answer is over 15 minutes old. */
+function checkIfOld() { if (Date.now() - checkedAt > 15 * 60 * 1000) checkUpdate(); }
 
 // ---------- settings: the window has them; the notch follows the sound and animation choices ----------
 
