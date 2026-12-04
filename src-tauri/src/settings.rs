@@ -195,6 +195,9 @@ pub fn clamp(mut s: Settings) -> Settings {
     if !crate::prayer_zones::ZONES.iter().any(|(code, _)| *code == s.prayer_zone) {
         s.prayer_zone = Settings::default().prayer_zone;
     }
+    if !cfg!(windows) {
+        s.show_in = ShowIn::Top; // Linux has no taskbar to sit in
+    }
     s.shift_top = s.shift_top.clamp(-10_000, 10_000);
     s.shift_taskbar = s.shift_taskbar.clamp(-10_000, 10_000);
     // the name goes to `wsl.exe -d`: one that looks like an option is not a distro
@@ -261,7 +264,7 @@ mod tests {
             start_wsl: false,
             show_notch: false,
             task_finished: false,
-            show_in: ShowIn::Taskbar,
+            show_in: if cfg!(windows) { ShowIn::Taskbar } else { ShowIn::Top }, // Linux always loads Top
             movable: true,
             shift_top: -40,
             shift_taskbar: -10,
@@ -439,6 +442,13 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(windows))]
+    fn linux_always_shows_at_the_top() {
+        assert_eq!(clamp(Settings { show_in: ShowIn::Taskbar, ..Settings::default() }).show_in, ShowIn::Top);
+    }
+
+    #[test]
+    #[cfg(windows)] // taskbar mode is Windows only
     fn settings_round_trip_new_fields() {
         let dir = test_dir("new_fields");
         let path = dir.join("settings.json");

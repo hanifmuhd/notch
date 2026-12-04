@@ -19,6 +19,11 @@ serde = { version = "1", features = ["derive"] }
 minisign-verify = "0.2" # checks the update installer's signature (signed updates)
 serde_json = { version = "1", features = ["preserve_order"] }
 
+# Notch input shape on Linux; same version tauri already pulls in.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+zbus = "5" # MPRIS (Music page); already built for the notification plugin
+
 # Win32 calls for full-screen detection, focus and show/hide; same version tauri already pulls in.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_Devices_Display", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_Power", "Win32_System_SystemInformation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Foundation", "Media_Control", "Storage_Streams", "Win32_System_Registry", "Win32_Storage_FileSystem"] }

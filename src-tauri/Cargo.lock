@@ -515,6 +515,7 @@ version = "1.12.17"
 dependencies = [
  "chrono",
  "chrono-tz",
+ "gtk",
  "minisign-verify",
  "serde",
  "serde_json",
@@ -524,6 +525,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
  "windows",
+ "zbus",
 ]
 
 [[package]]

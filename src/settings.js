@@ -5,6 +5,15 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const $ = (sel) => document.querySelector(sel);
 const call = (cmd, args) => invoke(cmd, args).catch((e) => console.error(cmd, e));
+
+// Linux has no taskbar, no WSL and no PowerShell: Notch sits at the top and uses this computer's Claude Code.
+if (navigator.platform.startsWith('Linux')) {
+  $('#s-show-in-row').hidden = true;
+  $('#s-source-row').hidden = true;
+  $('#s-capture-dot').closest('label').hidden = true; // the mic and camera dot reads Windows' privacy log
+  $('#s-capture-dot-hint').hidden = true;
+  $('#s-tasks-needs').textContent = "Only for Claude Code, in a terminal. Chats on claude.ai in a browser, or in the Claude app's chat, can't send these alerts.";
+}
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;

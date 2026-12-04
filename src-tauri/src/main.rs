@@ -41,6 +41,8 @@ use tauri_plugin_notification::NotificationExt;
 use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, State, WindowEvent};
 use view::ViewModel;
 
+const SETTINGS_W: f64 = 640.0;
+const SETTINGS_H: f64 = 460.0;
 const REFRESH_EVERY: Duration = Duration::from_secs(300);
 /// How often the refresh loop checks the wall clock; a plain 300 s sleep may not count suspend time.
 const REFRESH_CHECK: Duration = Duration::from_secs(15);
@@ -484,7 +486,7 @@ pub fn show_settings(app: &AppHandle) -> Result<(), String> {
     }
     let w = tauri::WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("settings.html".into()))
         .title("Notch settings")
-        .inner_size(640.0, 460.0)
+        .inner_size(SETTINGS_W, SETTINGS_H)
         .min_inner_size(560.0, 400.0)
         .visible(false) // placed first, then shown
         .background_color(tauri::window::Color(0, 0, 0, 255))
@@ -497,8 +499,14 @@ pub fn show_settings(app: &AppHandle) -> Result<(), String> {
     match (screen, w.outer_size()) {
         (Some(m), Ok(size)) => {
             let (at, room) = (m.position(), m.size());
-            let x = at.x + (room.width as i32 - size.width as i32) / 2;
-            let y = at.y + (room.height as i32 - size.height as i32) / 2;
+            // GTK reports 0 x 0 until the window is shown: use the size asked for.
+            let (sw, sh) = if size.width > 0 {
+                (size.width as i32, size.height as i32)
+            } else {
+                ((SETTINGS_W * m.scale_factor()) as i32, (SETTINGS_H * m.scale_factor()) as i32)
+            };
+            let x = at.x + (room.width as i32 - sw) / 2;
+            let y = at.y + (room.height as i32 - sh) / 2;
             let _ = w.set_position(PhysicalPosition::new(x, y));
         }
         _ => {
@@ -530,17 +538,33 @@ fn find_update(app: &AppHandle) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-async fn install_update() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| update::install(&SystemRunner, &std::env::temp_dir()))
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    // Linux: root installs the file after the password prompt, so it waits in a folder only this
+    // user can change, not in the shared /tmp. Windows' temp folder is already per user.
+    #[cfg(target_os = "linux")]
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "linux"))]
+    let dir = std::env::temp_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || update::install(&SystemRunner, &dir))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())??;
+    // Linux: apt has replaced the program; start the new one once this one has gone (one Notch at a time).
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("/bin/sh").args(["-c", "sleep 2; exec /usr/bin/claude-notch"]).spawn().map_err(|e| e.to_string())?;
+        app.exit(0);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = app;
+    Ok(())
 }
 
 /// Runs `program args` in its own console window, so the user sees it; when they close it, Notch
 /// looks for Claude Code again (setup design). Nothing runs without the user's click.
 fn run_in_window(app: AppHandle, program: &str, args: &[&str]) -> Result<(), String> {
     let mut cmd = std::process::Command::new(program);
-    cmd.args(args);
+    cmd.args(args).env_remove("GDK_BACKEND"); // Notch's own XWayland setting; the terminal uses Wayland
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -554,18 +578,42 @@ fn run_in_window(app: AppHandle, program: &str, args: &[&str]) -> Result<(), Str
     Ok(())
 }
 
-/// No Claude Code: Anthropic's official installer in a PowerShell window (owner's choice, setup design).
+/// Anthropic's official Linux installer, for WSL and Linux.
+const INSTALL_SH: &str = "curl -fsSL https://claude.ai/install.sh | bash; echo; \
+    echo 'Close this window, then press Log in to Claude Code in Notch.'; read -rp 'Press Enter to close this window.'";
+const LOGIN_SH: &str = "claude auth login; echo; read -rp 'Press Enter to close this window.'";
+
+/// Runs a bash script in a new terminal window on Linux. Ubuntu 24.04 has gnome-terminal,
+/// 26.04 Ptyxis. shortcut: a fixed list of terminals, add one if a desktop has none of them.
+#[cfg(not(windows))]
+fn run_in_terminal(app: AppHandle, script: &str) -> Result<(), String> {
+    // --wait: gnome-terminal's launcher returns at once otherwise, so Notch would look again too soon
+    let terms: [(&str, &[&str]); 5] =
+        [("gnome-terminal", &["--wait", "--"]), ("ptyxis", &["--"]), ("konsole", &["--nofork", "-e"]), ("xfce4-terminal", &["--disable-server", "-x"]), ("xterm", &["-e"])];
+    for (term, flags) in terms {
+        let args: Vec<&str> = flags.iter().copied().chain(["bash", "-lc", script]).collect();
+        if run_in_window(app.clone(), term, &args).is_ok() {
+            return Ok(());
+        }
+    }
+    Err("Notch found no terminal app to open".into())
+}
+
+/// No Claude Code: Anthropic's official installer in a PowerShell window (owner's choice, setup
+/// design), or a terminal on Linux.
 #[tauri::command]
 fn install_claude(app: AppHandle, state: State<AppState>) -> Result<(), String> {
     // Usage comes from WSL: install there, with the official Linux installer.
     if let Some(source::Source::Wsl { distro }) = state.snapshot().1 {
-        let script = "curl -fsSL https://claude.ai/install.sh | bash; echo; \
-            echo 'Close this window, then press Log in to Claude Code in Notch.'; read -rp 'Press Enter to close this window.'";
-        return run_in_window(app, "wsl.exe", &["-d", &distro, "--", "bash", "-lc", script]);
+        return run_in_window(app, "wsl.exe", &["-d", &distro, "--", "bash", "-lc", INSTALL_SH]);
     }
+    #[cfg(not(windows))]
+    return run_in_terminal(app, INSTALL_SH);
+    #[cfg(windows)]
     let script = "Write-Host 'Installing Claude Code with the official installer from claude.ai...'; \
         irm https://claude.ai/install.ps1 | iex; \
         Write-Host ''; Write-Host 'Close this window, then press Log in to Claude Code in Notch.'";
+    #[cfg(windows)]
     run_in_window(app, "powershell.exe", &["-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script])
 }
 
@@ -576,10 +624,13 @@ fn login_claude(app: AppHandle, state: State<AppState>) -> Result<(), String> {
         Some(source::Source::Wsl { distro }) => run_in_window(
             app,
             "wsl.exe",
-            &["-d", &distro, "--", "bash", "-lc", "claude auth login; echo; read -rp 'Press Enter to close this window.'"],
+            &["-d", &distro, "--", "bash", "-lc", LOGIN_SH],
         ),
         // cmd finds claude.exe and an npm claude.cmd alike (PowerShell would block claude.ps1).
+        #[cfg(windows)]
         Some(source::Source::Local) => run_in_window(app, "cmd.exe", &["/d", "/k", "claude auth login && echo. && echo You can close this window."]),
+        #[cfg(not(windows))]
+        Some(source::Source::Local) => run_in_terminal(app, LOGIN_SH),
         _ => Err("Claude Code is not installed yet".into()),
     }
 }
@@ -748,8 +799,22 @@ fn prayer_texts(a: &prayer::Alert) -> (String, view::Banner) {
 }
 
 /// The webview reports where the visible shape is; only there does the window take the mouse.
+/// On Linux the window's input shape is set to those rectangles instead: X11 cannot report the
+/// pointer once it is over other apps' Wayland windows, but the webview gets mouseenter/leave.
 #[tauri::command]
-fn set_hit_rects(rects: Vec<hit::HitRect>) {
+fn set_hit_rects(app: AppHandle, rects: Vec<hit::HitRect>) {
+    #[cfg(target_os = "linux")]
+    if let Some(Ok(win)) = app.get_webview_window("notch").map(|w| w.gtk_window()) {
+        use gtk::prelude::WidgetExt;
+        let region = gtk::cairo::Region::create();
+        for r in &rects {
+            let rect = gtk::cairo::RectangleInt::new(r.x.floor() as i32, r.y.floor() as i32, r.w.ceil() as i32, r.h.ceil() as i32);
+            let _ = region.union_rectangle(&rect);
+        }
+        win.input_shape_combine_region(Some(&region));
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = app;
     *HIT_RECTS.lock().unwrap_or_else(|e| e.into_inner()) = rects;
 }
 
@@ -942,6 +1007,11 @@ fn apply_visibility(app: &AppHandle) {
         use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
         let _ = unsafe { ShowWindow(hwnd, if want { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
     }
+    #[cfg(not(windows))]
+    {
+        let Some(w) = app.get_webview_window("notch") else { return };
+        let _ = if want { w.show() } else { w.hide() };
+    }
     SHOWN.store(want, Ordering::Relaxed);
     let _ = app.emit("notch-shown", want); // a hidden notch stops its animations (WebView2 is not told)
     #[cfg(all(debug_assertions, windows))]
@@ -1062,6 +1132,22 @@ fn notch_shown() -> bool {
     SHOWN.load(Ordering::Relaxed)
 }
 
+/// Turns on the GNOME helper that hides the notch in full screen, if it is installed. GNOME
+/// loads it at once, or at the next login when it was installed during this one.
+#[cfg(target_os = "linux")]
+fn enable_gnome_helper() {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default();
+    let installed = [std::path::PathBuf::from("/usr/share"), home.join(".local/share")]
+        .iter()
+        .any(|d| d.join("gnome-shell/extensions").join(fullscreen::GNOME_HELPER).is_dir());
+    let get = |key: &str| SystemRunner.run("gsettings", &["get", "org.gnome.shell", key], source::CLI_TIMEOUT);
+    if let (true, Ok(on), Ok(off)) = (installed, get("enabled-extensions"), get("disabled-extensions")) {
+        if let Some(list) = fullscreen::enable_helper(&on, &off) {
+            let _ = SystemRunner.run("gsettings", &["set", "org.gnome.shell", "enabled-extensions", &list], source::CLI_TIMEOUT);
+        }
+    }
+}
+
 /// Every second checks for a full-screen app on the notch's monitor and applies the result.
 /// On a single-monitor setup the D3D full-screen hint counts too (spec 5.6).
 #[cfg(windows)]
@@ -1106,10 +1192,17 @@ fn main() {
         }
         _ => {}
     }
+    // Ubuntu's Wayland ignores where a window asks to go; through XWayland the notch can sit
+    // centred under the top bar. WebKit's DMA-BUF renderer draws nothing in VMs and on some GPUs.
+    #[cfg(target_os = "linux")]
+    for (k, v) in [("GDK_BACKEND", "x11"), ("WEBKIT_DISABLE_DMABUF_RENDERER", "1")] {
+        if std::env::var_os(k).is_none() {
+            std::env::set_var(k, v); // still single-threaded here
+        }
+    }
     // Anthropic's installer puts claude.exe here and adds it to PATH, but a Notch started before
     // the install keeps its old PATH: look here first, so a fresh install is found at once.
-    #[cfg(windows)]
-    if let Some(home) = std::env::var_os("USERPROFILE") {
+    if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
         let bin = std::path::Path::new(&home).join(".local").join("bin");
         let old = std::env::var_os("PATH").unwrap_or_default();
         if let Ok(path) = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&old))) {
@@ -1237,6 +1330,13 @@ fn main() {
                 keep_above_taskbar(app.handle().clone());
                 track_foreground(app.handle().clone());
                 track_fullscreen(app.handle().clone());
+            }
+            #[cfg(target_os = "linux")]
+            {
+                if let Some(w) = app.get_webview_window("notch") {
+                    let _ = w.set_ignore_cursor_events(true); // until the page reports its shape
+                }
+                std::thread::spawn(enable_gnome_helper);
             }
             Ok(())
         })

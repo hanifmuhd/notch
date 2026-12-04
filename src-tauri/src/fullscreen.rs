@@ -24,6 +24,28 @@ pub fn should_show(show_notch: bool, fullscreen: bool) -> bool {
     show_notch && !fullscreen
 }
 
+/// On Linux a GNOME Shell extension shipped with Notch does the hiding (Notch, in XWayland, cannot
+/// see native Wayland apps go full screen).
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
+pub const GNOME_HELPER: &str = "notch@hanifmuhd.github.io";
+
+/// The new `enabled-extensions` value that adds the helper, from `gsettings get` output of the
+/// enabled and disabled lists. None when it is already on, or the user turned it off themselves.
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
+pub fn enable_helper(enabled: &str, disabled: &str) -> Option<String> {
+    // GVariant string lists: "@as []" or "['a', 'b']"; extension ids hold no quotes or commas.
+    let list = |v: &str| -> Vec<String> {
+        v.trim().trim_start_matches("@as").trim().trim_start_matches('[').trim_end_matches(']')
+            .split(',').map(|x| x.trim().trim_matches('\'').to_string()).filter(|x| !x.is_empty()).collect()
+    };
+    let mut on = list(enabled);
+    if on.iter().any(|x| x == GNOME_HELPER) || list(disabled).iter().any(|x| x == GNOME_HELPER) {
+        return None;
+    }
+    on.push(GNOME_HELPER.into());
+    Some(format!("[{}]", on.iter().map(|x| format!("'{x}'")).collect::<Vec<_>>().join(", ")))
+}
+
 #[cfg(windows)]
 pub use win::{foreground_class, foreground_fullscreen_on, quns_d3d_fullscreen};
 
@@ -96,6 +118,15 @@ mod tests {
     use super::*;
 
     const M0: Rect = Rect { x: 0, y: 0, w: 1920, h: 1080 };
+
+    #[test]
+    fn helper_is_added_once_and_never_against_the_user() {
+        let both = "['ubuntu-dock@ubuntu.com', 'notch@hanifmuhd.github.io']";
+        assert_eq!(enable_helper("@as []", "@as []").as_deref(), Some("['notch@hanifmuhd.github.io']"));
+        assert_eq!(enable_helper("['ubuntu-dock@ubuntu.com']\n", "@as []").as_deref(), Some(both));
+        assert_eq!(enable_helper(both, "@as []"), None);
+        assert_eq!(enable_helper("@as []", "['notch@hanifmuhd.github.io']"), None); // turned off by the user
+    }
 
     #[test]
     fn exact_cover_true() {

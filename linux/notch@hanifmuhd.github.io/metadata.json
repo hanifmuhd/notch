@@ -1,0 +1,7 @@
+{
+  "uuid": "notch@hanifmuhd.github.io",
+  "name": "Notch full screen",
+  "description": "Hides Notch while an app is full screen on its screen, and shows it again after.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "url": "https://github.com/hanifmuhd/notch"
+}
