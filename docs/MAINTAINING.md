@@ -44,7 +44,7 @@ cargo tauri build --bundles deb
 cp target/release/bundle/deb/Notch_X.Y.Z_amd64.deb /tmp/Notch-amd64.deb
 ```
 
-Sign it on Windows with the same key and command as the installer, decode `Notch-amd64.deb.sig` to `Notch-amd64.deb.minisig` the same way, and attach both with the Windows files. `latest_release_is_signed` checks both installers. The package puts the program at `/usr/bin/claude-notch` and the GNOME extension (from `linux/`) under `/usr/share/gnome-shell/extensions/`.
+Sign it on Windows with the same key and command as the installer, decode `Notch-amd64.deb.sig` to `Notch-amd64.deb.minisig` the same way, and attach both with the Windows files. `latest_release_is_signed` checks both installers. Known limit: between the signature check and the password prompt, the .deb waits in the user's own cache folder, so software already running as that user could swap it; other users cannot. The package puts the program at `/usr/bin/claude-notch` and the GNOME extension (from `linux/`) under `/usr/share/gnome-shell/extensions/`.
 
 The app was called Claude Notch until 1.7.0. Its installer removes an old "Claude Notch" copy first and keeps the settings, which live under the unchanged app ID `com.hanifmuhd.claudenotch`.
 
