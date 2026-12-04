@@ -16,6 +16,7 @@ tauri-plugin-single-instance = "2"
 chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = "0.10"
 serde = { version = "1", features = ["derive"] }
+minisign-verify = "0.2" # checks the update installer's signature (signed updates)
 serde_json = { version = "1", features = ["preserve_order"] }
 
 # Win32 calls for full-screen detection, focus and show/hide; same version tauri already pulls in.

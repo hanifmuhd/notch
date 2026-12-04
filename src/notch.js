@@ -941,7 +941,8 @@ updateBtn.addEventListener('click', async () => {
   } catch (e) {
     console.error('install_update', e);
     installing = false;
-    setUpdate('Update failed. Try again', false);
+    // an installer that is not the owner's signed one is refused, not worth retrying at once
+    setUpdate(String(e).includes('signature') ? 'Update blocked: not signed by Notch' : 'Update failed. Try again', false);
   }
 });
 checkUpdate();

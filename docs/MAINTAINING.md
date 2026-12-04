@@ -22,6 +22,21 @@ cp /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe
 gh release create vX.Y.Z /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe --title "Notch X.Y.Z" --notes "What changed"
 ```
 
+**Sign every release (since 1.12.15).** The Update button installs only an installer signed with the owner's key, so attach its signature too, as `Notch-setup.exe.minisig`. The secret key lives outside the repo at `C:\Users\hanif\.notch-signing\notch.key` (no password); its public half is `PUBLIC_KEY` in `src-tauri/src/update.rs`. Keep a backup of the key: without it no later update can install. From PowerShell:
+
+```
+cargo tauri signer sign --private-key-path C:\Users\hanif\.notch-signing\notch.key "--password=" <path>\Notch-setup.exe
+```
+
+That writes `Notch-setup.exe.sig` (base64); decode it to the plain minisign text and attach it with the installers:
+
+```
+base64 -d Notch-setup.exe.sig > /tmp/Notch-setup.exe.minisig
+gh release create vX.Y.Z /tmp/Notch-setup.exe /tmp/ClaudeNotch-setup.exe /tmp/Notch-setup.exe.minisig --title "Notch X.Y.Z" --notes "What changed"
+```
+
+Then check what GitHub serves: `cargo test latest_release_is_signed -- --ignored` (from `src-tauri`). A release without it leaves everyone on 1.12.15 or later unable to update ("Update blocked: not signed by Notch"); attach the file to fix it. Copies before 1.12.15 do not check.
+
 The app was called Claude Notch until 1.7.0. Its installer removes an old "Claude Notch" copy first and keeps the settings, which live under the unchanged app ID `com.hanifmuhd.claudenotch`.
 
 ## Acceptance checklist
