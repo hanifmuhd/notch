@@ -108,6 +108,11 @@ pub fn cache_path(dir: &Path, zone: &str, month: (i32, u32)) -> PathBuf {
 /// Downloads one month with Windows' curl; the body only when it parses (prayer spec 5.1).
 /// `period=duration` takes any month, so next month can be fetched on the last day of this one.
 pub fn fetch_month(runner: &dyn Runner, zone: &str, (year, month): (i32, u32)) -> Option<String> {
+    if let Some(body) = bundled_month(zone, (year, month)) {
+        return Some(body);
+    }
+    // A Selangor district outside the bundled year: JAKIM's old zone is the closest data.
+    let zone = crate::prayer_zones::old_zone(zone).unwrap_or(zone);
     let first = NaiveDate::from_ymd_opt(year, month, 1)?;
     let last = first.checked_add_months(chrono::Months::new(1))?.pred_opt()?;
     let range = format!("datestart={first}&dateend={last}");
@@ -116,6 +121,26 @@ pub fn fetch_month(runner: &dyn Runner, zone: &str, (year, month): (i32, u32)) -
         .run(crate::source::CURL, &["-s", "-f", "-m", "30", "-A", "ClaudeNotch", "-d", &range, &url], std::time::Duration::from_secs(35))
         .ok()?;
     parse_month(&body).map(|_| body)
+}
+
+/// The Selangor Mufti's district times (2027), made by tools/selangor_districts.py.
+const SELANGOR_DISTRICTS: &str = include_str!("../data/selangor-2027.txt");
+
+/// A Selangor district's month from the bundled data, as JAKIM-shaped JSON; None outside it.
+pub fn bundled_month(zone: &str, (year, month): (i32, u32)) -> Option<String> {
+    let prefix = format!("{zone} {year}-{month:02}-");
+    let days: Vec<serde_json::Value> = SELANGOR_DISTRICTS
+        .lines()
+        .filter(|l| l.starts_with(&prefix))
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split(' ').collect();
+            let date = NaiveDate::parse_from_str(f.get(1)?, "%Y-%m-%d").ok()?;
+            let t = |i: usize| f.get(i).map(|x| format!("{x}:00"));
+            Some(serde_json::json!({ "date": date.format("%d-%b-%Y").to_string(),
+                "fajr": t(2)?, "dhuhr": t(3)?, "asr": t(4)?, "maghrib": t(5)?, "isha": t(6)? }))
+        })
+        .collect();
+    (!days.is_empty()).then(|| serde_json::json!({ "status": "OK!", "prayerTime": days }).to_string())
 }
 
 /// This month's and next month's cached days (whatever is on disk), in order.
@@ -370,6 +395,53 @@ mod tests {
         let url = "https://www.e-solat.gov.my/index.php?r=esolatApi/TakwimSolat&period=duration&zone=WLY02";
         assert_eq!(calls[0], format!("{} -s -f -m 30 -A ClaudeNotch -d datestart=2026-12-01&dateend=2026-12-31 {url}", crate::source::CURL));
         assert_eq!(calls[1], format!("{} -s -f -m 30 -A ClaudeNotch -d datestart=2028-02-01&dateend=2028-02-29 {url}", crate::source::CURL));
+    }
+
+    fn kl(y: i32, mo: u32, d: u32, h: u32, m: u32) -> DateTime<Utc> {
+        Kuala_Lumpur.with_ymd_and_hms(y, mo, d, h, m, 0).unwrap().with_timezone(&Utc)
+    }
+
+    #[test]
+    fn district_month_comes_from_the_bundle() {
+        let days = parse_month(&bundled_month("SGRD03", (2027, 1)).unwrap()).unwrap();
+        assert_eq!(days.len(), 31);
+        assert_eq!(days[0].date, NaiveDate::from_ymd_opt(2027, 1, 1).unwrap());
+        assert_eq!(days[0].times[0], kl(2027, 1, 1, 6, 4));
+        assert_eq!(days[0].times[4], kl(2027, 1, 1, 20, 31));
+        assert_eq!(parse_month(&bundled_month("SGRD09", (2027, 2)).unwrap()).unwrap().len(), 28);
+        assert_eq!(parse_month(&bundled_month("SGRD01", (2027, 12)).unwrap()).unwrap().len(), 31);
+    }
+
+    #[test]
+    fn outside_the_bundle_is_none() {
+        assert!(bundled_month("SGRD03", (2026, 12)).is_none());
+        assert!(bundled_month("SGRD03", (2028, 1)).is_none());
+        assert!(bundled_month("SGR01", (2027, 1)).is_none());
+    }
+
+    #[test]
+    fn district_month_needs_no_download() {
+        let r = OneCall(Default::default(), Ok(FIXTURE.to_string()));
+        let body = fetch_month(&r, "SGRD03", (2027, 1)).unwrap();
+        assert_eq!(parse_month(&body).unwrap()[0].date, NaiveDate::from_ymd_opt(2027, 1, 1).unwrap());
+        assert!(r.0.borrow().is_empty());
+    }
+
+    #[test]
+    fn district_falls_back_to_its_old_zone() {
+        // December 2026 (before the data) and January 2028 (after it) come from e-solat.
+        let r = OneCall(Default::default(), Ok(FIXTURE.to_string()));
+        assert_eq!(fetch_month(&r, "SGRD08", (2026, 12)).as_deref(), Some(FIXTURE));
+        assert_eq!(fetch_month(&r, "SGRD03", (2028, 1)).as_deref(), Some(FIXTURE));
+        let calls = r.0.borrow();
+        assert!(calls[0].ends_with("&zone=SGR03"), "{}", calls[0]);
+        assert!(calls[1].ends_with("&zone=SGR01"), "{}", calls[1]);
+    }
+
+    #[test]
+    fn switching_zone_uses_another_cache_file() {
+        let dir = Path::new("C:/x");
+        assert_ne!(cache_path(dir, "SGR01", (2027, 1)), cache_path(dir, "SGRD03", (2027, 1)));
     }
 
     #[test]

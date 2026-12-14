@@ -46,6 +46,16 @@ pub const ZONES: &[(&str, &str)] = &[
     ("SGR01", "Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, S.Alam"),
     ("SGR02", "Kuala Selangor, Sabak Bernam"),
     ("SGR03", "Klang, Kuala Langat"),
+    // Selangor's districts from 2027 (Jabatan Mufti Negeri Selangor); times are bundled, see prayer.rs.
+    ("SGRD01", "Hulu Selangor"),
+    ("SGRD02", "Gombak"),
+    ("SGRD03", "Petaling"),
+    ("SGRD04", "Hulu Langat"),
+    ("SGRD05", "Sepang"),
+    ("SGRD06", "Sabak Bernam"),
+    ("SGRD07", "Kuala Selangor"),
+    ("SGRD08", "Klang"),
+    ("SGRD09", "Kuala Langat"),
     ("SWK01", "Limbang, Lawas, Sundar, Trusan"),
     ("SWK02", "Miri, Niah, Bekenu, Sibuti, Marudi"),
     ("SWK03", "Pandan, Belaga, Suai, Tatau, Sebauh, Bintulu"),
@@ -63,9 +73,41 @@ pub const ZONES: &[(&str, &str)] = &[
     ("WLY02", "Labuan"),
 ];
 
+/// The JAKIM zone a Selangor district belonged to, for months the bundled data does not cover.
+pub fn old_zone(zone: &str) -> Option<&'static str> {
+    match zone {
+        "SGRD01" | "SGRD02" | "SGRD03" | "SGRD04" | "SGRD05" => Some("SGR01"),
+        "SGRD06" | "SGRD07" => Some("SGR02"),
+        "SGRD08" | "SGRD09" => Some("SGR03"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::ZONES;
+
+    #[test]
+    fn districts_map_to_their_old_zone() {
+        use super::old_zone;
+        assert_eq!(old_zone("SGRD01"), Some("SGR01"));
+        assert_eq!(old_zone("SGRD05"), Some("SGR01"));
+        assert_eq!(old_zone("SGRD06"), Some("SGR02"));
+        assert_eq!(old_zone("SGRD07"), Some("SGR02"));
+        assert_eq!(old_zone("SGRD08"), Some("SGR03"));
+        assert_eq!(old_zone("SGRD09"), Some("SGR03"));
+        assert_eq!(old_zone("WLY01"), None);
+        assert_eq!(old_zone("SGR01"), None);
+    }
+
+    #[test]
+    fn nine_districts_listed_after_sgr03() {
+        let i = ZONES.iter().position(|(c, _)| *c == "SGR03").unwrap();
+        let names: Vec<_> = ZONES[i + 1..i + 10].iter().map(|z| *z).collect();
+        assert_eq!(names, [("SGRD01", "Hulu Selangor"), ("SGRD02", "Gombak"), ("SGRD03", "Petaling"),
+            ("SGRD04", "Hulu Langat"), ("SGRD05", "Sepang"), ("SGRD06", "Sabak Bernam"),
+            ("SGRD07", "Kuala Selangor"), ("SGRD08", "Klang"), ("SGRD09", "Kuala Langat")]);
+    }
 
     #[test]
     fn zones_include_wly01() {
