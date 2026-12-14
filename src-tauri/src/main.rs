@@ -8,6 +8,8 @@ mod fullscreen;
 mod history;
 mod hit;
 mod hooks;
+#[cfg(target_os = "macos")]
+mod macos;
 mod media;
 mod monitors;
 mod pace;
@@ -822,15 +824,24 @@ fn set_hit_rects(app: AppHandle, rects: Vec<hit::HitRect>) {
 /// it reach the app below (spec 4, approach A). Polls fast near the window, slowly elsewhere,
 /// and tells the webview when the pointer enters or leaves (it gets no mouseleave once input
 /// is ignored).
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn track_pointer(app: AppHandle) {
-    use windows::Win32::Foundation::POINT;
-    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    #[cfg(windows)]
+    use windows::Win32::{Foundation::POINT, UI::WindowsAndMessaging::GetCursorPos};
     std::thread::spawn(move || {
         let mut inside = false;
         loop {
-            let mut p = POINT::default();
-            let got = unsafe { GetCursorPos(&mut p) }.is_ok();
+            #[cfg(windows)]
+            let (got, p) = {
+                let mut p = POINT::default();
+                (unsafe { GetCursorPos(&mut p) }.is_ok(), p)
+            };
+            // Tauri's pointer position is physical px from the top-left, like the window rect.
+            #[cfg(target_os = "macos")]
+            let (got, p) = match app.cursor_position() {
+                Ok(c) => (true, PhysicalPosition::new(c.x.round() as i32, c.y.round() as i32)),
+                Err(_) => (false, PhysicalPosition::new(0, 0)),
+            };
             let rect = *WINDOW_RECT.lock().unwrap_or_else(|e| e.into_inner());
             let (now_inside, near) = match (got, rect, SHOWN.load(Ordering::Relaxed)) {
                 (true, Some((r, scale)), true) => {
@@ -1342,6 +1353,15 @@ fn main() {
                     let _ = w.set_ignore_cursor_events(true); // until the page reports its shape
                 }
                 std::thread::spawn(enable_gnome_helper);
+            }
+            #[cfg(target_os = "macos")]
+            {
+                let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory); // menu bar icon, no Dock icon
+                if let Some(w) = app.get_webview_window("notch") {
+                    macos::float_above_menu_bar(&w);
+                    let _ = w.set_ignore_cursor_events(true); // until the pointer is over the shape
+                }
+                track_pointer(app.handle().clone());
             }
             Ok(())
         })

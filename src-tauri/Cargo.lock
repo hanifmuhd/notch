@@ -517,6 +517,7 @@ dependencies = [
  "chrono-tz",
  "gtk",
  "minisign-verify",
+ "objc2-app-kit",
  "serde",
  "serde_json",
  "tauri",

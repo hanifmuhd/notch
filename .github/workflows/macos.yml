@@ -49,6 +49,21 @@ jobs:
           name: Notch-dmg
           path: Notch.dmg
 
+      # Best effort: shows where the notch sits on a real macOS screen (the runner has no camera notch).
+      - name: Screenshot of the running app
+        continue-on-error: true
+        run: |
+          open target/universal-apple-darwin/release/bundle/macos/Notch.app
+          sleep 15
+          screencapture -x ../notch.png
+          pkill -x claude-notch || true
+
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('notch.png') != ''
+        with:
+          name: notch-screenshot
+          path: notch.png
+
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
