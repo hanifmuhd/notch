@@ -4,6 +4,8 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
 const $ = (sel) => document.querySelector(sel);
+// The Mac version has no Music, PC or Update (macOS port design).
+const IS_MAC = navigator.platform.startsWith('Mac');
 const notch = $('#notch');
 const pill = $('#pill');
 const panel = $('#panel');
@@ -400,7 +402,7 @@ const tabs = $('#tabs');
 let page = 'usage'; // the page shown, and the one the next open returns to
 
 function renderPages(vm) {
-  const pages = pagesOf(vm, tasksOn);
+  const pages = pagesOf(vm, tasksOn, IS_MAC);
   if (!pages.includes(page)) page = 'usage';
   tabs.hidden = pages.length < 2; // one page needs no names
   for (const t of tabs.querySelectorAll('[role="tab"]')) {
@@ -787,7 +789,7 @@ function setOpen(open) {
   if (open && !isOpen && lastVm) {
     // A prayer alert opens Prayer, a session that waits or finished opens Sessions.
     const reason = reasonFor({ flash, moon, attention: lastVm.attention });
-    page = pageFor({ pages: pagesOf(lastVm, tasksOn), reason, last: page });
+    page = pageFor({ pages: pagesOf(lastVm, tasksOn, IS_MAC), reason, last: page });
     renderPages(lastVm);
   }
   if (open) {
@@ -929,7 +931,7 @@ let installing = false;
 let checkedAt = 0; // a release that came out after the last check would show an old number
 const setUpdate = (text, busy) => { updateBtn.textContent = text; updateBtn.disabled = busy; };
 async function checkUpdate() {
-  if (installing) return;
+  if (installing || IS_MAC) return;
   checkedAt = Date.now();
   updateTo = await invoke('check_update').catch(() => null); // the timed check stays quiet
   if (updateTo) setUpdate(`Update to ${updateTo}`, false);

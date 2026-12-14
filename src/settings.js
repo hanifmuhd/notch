@@ -6,8 +6,8 @@ const { listen } = window.__TAURI__.event;
 const $ = (sel) => document.querySelector(sel);
 const call = (cmd, args) => invoke(cmd, args).catch((e) => console.error(cmd, e));
 
-// Linux has no taskbar, no WSL and no PowerShell: Notch sits at the top and uses this computer's Claude Code.
-if (navigator.platform.startsWith('Linux')) {
+// Linux and the Mac have no taskbar, no WSL and no PowerShell: Notch sits at the top and uses this computer's Claude Code.
+if (!navigator.platform.startsWith('Win')) {
   $('#s-show-in-row').hidden = true;
   $('#s-source-row').hidden = true;
   $('#s-capture-dot').closest('label').hidden = true; // the mic and camera dot reads Windows' privacy log
@@ -274,6 +274,7 @@ taskSwitch.addEventListener('change', async () => {
 // ---------- about: version and updates ----------
 
 const updateBtn = $('#s-update');
+updateBtn.hidden = navigator.platform.startsWith('Mac'); // no updater on the Mac yet: download the new Notch.dmg
 let updateTo = null;
 updateBtn.addEventListener('click', async () => {
   updateBtn.disabled = true;

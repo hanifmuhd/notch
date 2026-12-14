@@ -541,6 +541,9 @@ fn find_update(app: &AppHandle) -> Result<Option<String>, String> {
 
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
+    if cfg!(target_os = "macos") {
+        return Err("Download the new Notch.dmg from GitHub.".into()); // no Mac updater yet
+    }
     // Linux: root installs the file after the password prompt, so it waits in a folder only this
     // user can change, not in the shared /tmp. Windows' temp folder is already per user.
     #[cfg(target_os = "linux")]
