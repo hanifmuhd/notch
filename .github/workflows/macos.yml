@@ -1,0 +1,56 @@
+# Builds and tests Notch for the Mac on GitHub's macOS runner (nobody here has a Mac).
+# On a release tag it attaches Notch.dmg to that release.
+name: macos
+
+on:
+  push:
+    branches: [feature/macos]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # gh release upload on tags
+
+jobs:
+  build:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust targets
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-tauri
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: macos-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: macos-
+
+      - name: tauri-cli
+        run: command -v cargo-tauri || cargo install tauri-cli --version 2.13.0 --locked
+
+      - name: Tests
+        run: cargo test
+
+      - name: Build Notch.dmg (Apple Silicon and Intel)
+        run: |
+          cargo tauri build --target universal-apple-darwin --bundles dmg
+          cp target/universal-apple-darwin/release/bundle/dmg/Notch_*_universal.dmg ../Notch.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Notch-dmg
+          path: Notch.dmg
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" ../Notch.dmg --clobber
