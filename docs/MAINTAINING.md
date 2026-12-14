@@ -45,6 +45,8 @@ cp target/release/bundle/deb/Notch_X.Y.Z_amd64.deb /tmp/Notch-amd64.deb
 
 Sign it on Windows with the same key and command as the installer, decode `Notch-amd64.deb.sig` to `Notch-amd64.deb.minisig` the same way, and attach both with the Windows files. `latest_release_is_signed` checks both installers. Known limit: between the signature check and the password prompt, the .deb waits in the user's own cache folder, so software already running as that user could swap it; other users cannot. The package puts the program at `/usr/bin/claude-notch` and the GNOME extension (from `linux/`) under `/usr/share/gnome-shell/extensions/`.
 
+**Mac (since 1.14.0).** Nothing to build by hand: the `macos` workflow (`.github/workflows/macos.yml`) runs on GitHub's macOS runner for every `v*` tag, tests, builds a universal `Notch.dmg` and attaches it to that release. Create the release first (as above) so the tag exists with its release; then check `gh run list -w macos` and that `Notch.dmg` is on the release. Not signed or notarised by Apple and not minisign-signed: the Mac has no updater yet. The workflow also runs on pushes to `feature/macos` and by hand (`gh workflow run macos --ref <branch>`), leaving the `.dmg` as the run's `Notch-dmg` artifact and a best-effort screenshot as `notch-screenshot`.
+
 The app was called Claude Notch until 1.7.0. Its installer removes an old "Claude Notch" copy first and keeps the settings, which live under the unchanged app ID `com.hanifmuhd.claudenotch`.
 
 ## Acceptance checklist
@@ -159,3 +161,16 @@ Pages and usage history (v1.8)
 63. Open the Music page with nothing playing: it says "Nothing playing". Play a song in YouTube Music in a Chrome tab, then in the installed YouTube Music app, then in the Spotify app (and Apple Music if installed): the Music page shows the song, artist, album picture and the app's name; previous, play/pause and next work; there is no time bar.
 64. Join a call or open Voice Recorder: an amber dot appears right of the lip and the PC page says "Microphone in use · <app>". Open the Camera app: a green dot. Close them: the dots go. Turn "Mic and camera dot" off in Settings: dot and line go at once.
 65. Switch Show in to Taskbar with the mic in use: no dot (Windows shows its own mic icon by the clock).
+
+### Mac (v1.14)
+
+Nobody here has a Mac: a Mac user runs these with the `Notch.dmg` from the release or the workflow artifact.
+
+1. Install as the guide's Mac section says (Applications, Open Anyway): the notch shows at the top middle, over the menu bar; on a MacBook it sits around the camera notch. There is no Dock icon; the menu bar icon shows the Notch menu and tints with a light and a dark menu bar.
+2. Point at the notch: it opens. Click beside it on the menu bar (the clock, Wi-Fi): those still work.
+3. With Claude Code installed and logged in, the Usage page shows the session and week numbers. Log out of Claude Code (`claude auth logout`): Log in opens Terminal, and after logging in the numbers come back.
+4. Open Notch straight from the opened disk image and turn Task alerts on: it says to move Notch to Applications first. From Applications: a Claude Code task that finishes shows a notification and plays the bell; one that asks for permission shows on the Sessions page.
+5. Put an app in full screen (green button): the notch is not shown there; it is back on the normal desktop.
+6. Tabs are Usage, Prayer (when on) and Sessions: no Music, no PC, and no update link in the panel or Settings.
+7. Turn on Start when I log in, restart the Mac: Notch starts.
+
