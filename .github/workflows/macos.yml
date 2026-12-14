@@ -57,24 +57,36 @@ jobs:
           open /tmp/notch-dmg/Notch.app
           sleep 15
           screencapture -x ../notch.png
-          # Where macOS really put the notch: window layer (menu bar is 24) and bounds.
+
+      # The notch must float above the menu bar (layer 24) and start at the top edge.
+      - name: Notch sits over the menu bar
+        run: |
           cat > /tmp/windows.swift <<'SWIFT'
           import CoreGraphics
           let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-          for w in all {
-            let owner = w["kCGWindowOwnerName"] as? String ?? ""
-            let name = w["kCGWindowName"] as? String ?? ""
-            if owner.contains("otch") || name == "Menubar" { print(owner, "|", name, "| layer", w["kCGWindowLayer"] ?? "-", "|", w["kCGWindowBounds"] ?? "-") }
+          var ok = false
+          for w in all where (w["kCGWindowOwnerName"] as? String ?? "") == "Notch" || (w["kCGWindowName"] as? String ?? "") == "Menubar" {
+            let b = w["kCGWindowBounds"] as? [String: Any] ?? [:]
+            let layer = w["kCGWindowLayer"] as? Int ?? -1
+            let y = b["Y"] as? Double ?? -1
+            print(w["kCGWindowOwnerName"] ?? "", "layer", layer, "x", b["X"] ?? "-", "y", y, "w", b["Width"] ?? "-", "h", b["Height"] ?? "-")
+            if (w["kCGWindowOwnerName"] as? String) == "Notch" && layer > 24 && y == 0 { ok = true }
           }
+          if !ok { print("Notch is not over the menu bar"); exit(1) }
           SWIFT
-          swift /tmp/windows.swift || true
-          pkill -x claude-notch || true
+          open /tmp/notch-dmg/Notch.app
+          sleep 5
+          swift /tmp/windows.swift
 
       - uses: actions/upload-artifact@v4
-        if: hashFiles('notch.png') != ''
+        if: always() && hashFiles('notch.png') != ''
         with:
           name: notch-screenshot
           path: notch.png
+
+      - name: Quit Notch
+        if: always()
+        run: pkill -x claude-notch || true
 
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/v')
