@@ -64,11 +64,12 @@ pub fn parse_usage(raw: &str, fetched_at: DateTime<Utc>) -> Result<UsageReading,
 }
 
 /// `rest` is ` 46% used · resets Oct 28, 8pm (Asia/Kuala_Lumpur)`, or ` 0% used` when idle.
+/// Since 2.1.346 a time-passed part sits in between (`· 11m of 5h ·`, `· day 3 of 7 ·`): skipped.
 fn parse_limit(rest: &str, fetched_at: DateTime<Utc>) -> Result<Limit, UsageError> {
     let bad = |s: &str| UsageError::BadTime(s.to_string());
-    let (pct, reset) = match rest.split_once('·') {
-        Some((p, r)) => (p.trim(), Some(r.trim())),
-        None => (rest.trim(), None),
+    let (pct, reset) = match (rest.split_once('·'), rest.rsplit_once('·')) {
+        (Some((p, _)), Some((_, r))) => (p.trim(), Some(r.trim())),
+        _ => (rest.trim(), None),
     };
     let used_pct = pct
         .strip_suffix("% used")
@@ -221,6 +222,20 @@ mod tests {
         let got = parse_usage(&r, t0()).unwrap();
         assert_eq!(got.session, Limit { used_pct: 0.0, resets_at: None });
         assert!(got.week.resets_at.is_some());
+    }
+
+    #[test]
+    fn skips_the_time_passed_part_added_in_2_1_346() {
+        let r = raw(
+            "You are currently using your subscription to power your Claude Code usage\n\n\
+             Current session: 7% used · 11m of 5h · resets Dec 14, 3:50pm (Asia/Kuala_Lumpur)\n\
+             Current week (all models): 9% used · day 3 of 7 · resets Dec 19, 10am (Asia/Kuala_Lumpur)",
+        );
+        let got = parse_usage(&r, at("2026-12-14T11:01:00+08:00")).unwrap();
+        assert_eq!(got.session.used_pct, 7.0);
+        assert_eq!(got.session.resets_at, Some(at("2026-12-14T15:50:00+08:00")));
+        assert_eq!(got.week.used_pct, 9.0);
+        assert_eq!(got.week.resets_at, Some(at("2026-12-19T10:00:00+08:00")));
     }
 
     #[test]
