@@ -32,6 +32,8 @@ const TOWN_FOR: &[(&str, &str)] = &[
     ("SWK09", "Lawas"),
     ("TRG02", "Jerteh"),
     ("TRG03", "Kuala Berang"),
+    ("SGRD01", "Kuala Kubu Bharu"),
+    ("SGRD09", "Banting"),
 ];
 
 /// Towns to try for a zone, best first: a set town if it has one, then each place in its list
@@ -162,6 +164,9 @@ mod tests {
         assert_eq!(towns_of("SBH04", "Bandar Tawau, Balong")[..2], ["Tawau", "Balong"]);
         assert_eq!(towns_of("PRK05", "Kg Gajah, Teluk Intan")[0], "Kampung Gajah");
         assert_eq!(towns_of("SGR01", "Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, S.Alam")[5], "Shah Alam");
+        // The geocoder finds no town called "Hulu Selangor" or "Kuala Langat" (districts).
+        assert_eq!(towns_of("SGRD01", "Hulu Selangor")[0], "Kuala Kubu Bharu");
+        assert_eq!(towns_of("SGRD09", "Kuala Langat")[0], "Banting");
     }
 
     #[test]
