@@ -8,7 +8,7 @@ use crate::pace::{elapsed_pct, runs_out_at, SESSION_WINDOW, WEEK_WINDOW};
 use crate::settings::Settings;
 use crate::source::Source;
 use crate::usage::{Limit, UsageReading};
-use chrono::{DateTime, Duration, Local, Utc};
+use chrono::{DateTime, Datelike, Duration, Local, Utc};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -154,6 +154,8 @@ pub struct PrayerView {
     pub progress_pct: f64,
     /// Today's five prayers: (name, "HH:MM" Malaysia time, "past" | "next" | "later").
     pub times: Vec<(String, String, &'static str)>,
+    /// A line under the title, e.g. telling Selangor users on an old zone to choose a district.
+    pub note: Option<String>,
 }
 
 /// A banner the notch shows for a while (prayer time or reminder).
@@ -167,9 +169,12 @@ pub struct Banner {
     pub kind: &'static str,
 }
 
-pub fn prayer_view(days: &[Day], now: DateTime<Local>, place: &str) -> PrayerView {
+pub fn prayer_view(days: &[Day], now: DateTime<Local>, place: &str, zone: &str) -> PrayerView {
     use chrono_tz::Asia::Kuala_Lumpur;
     let now_utc = now.with_timezone(&Utc);
+    // From 2027 Selangor sets times per district; the old zones are only close.
+    let note = (matches!(zone, "SGR01" | "SGR02" | "SGR03") && now_utc.with_timezone(&Kuala_Lumpur).year() >= 2027)
+        .then(|| "Selangor uses districts from 2027. Choose yours in Settings.".to_string());
     let hm = |t: DateTime<Utc>| t.with_timezone(&Kuala_Lumpur).format("%H:%M").to_string();
     let empty = PrayerView {
         place: place.into(),
@@ -179,6 +184,7 @@ pub fn prayer_view(days: &[Day], now: DateTime<Local>, place: &str) -> PrayerVie
         next_in: String::new(),
         progress_pct: 0.0,
         times: Vec::new(),
+        note: note.clone(),
     };
     let (Some(day), Some((next_p, next_t))) = (prayer::today(days, now_utc), prayer::next(days, now_utc)) else {
         return empty;
@@ -203,6 +209,7 @@ pub fn prayer_view(days: &[Day], now: DateTime<Local>, place: &str) -> PrayerVie
         next_in: span_text(now, next_t),
         progress_pct,
         times,
+        note,
     }
 }
 
@@ -637,7 +644,7 @@ mod tests {
 
     #[test]
     fn prayer_view_next_and_progress() {
-        let v = prayer_view(&prayer_days(), my_local(4, 18, 0), "Kuala Lumpur, Putrajaya");
+        let v = prayer_view(&prayer_days(), my_local(4, 18, 0), "Kuala Lumpur, Putrajaya", "WLY01");
         assert!(!v.unavailable);
         assert_eq!((v.next_name.as_str(), v.next_time.as_str(), v.next_in.as_str()), ("Maghrib", "18:58", "in 58m"));
         // 16:20 -> 18:58 is 158 min; at 18:00, 100 min have passed.
@@ -646,9 +653,28 @@ mod tests {
         assert_eq!(states, [("Subuh", "05:48", "past"), ("Zohor", "13:00", "past"), ("Asar", "16:20", "past"), ("Maghrib", "18:58", "next"), ("Isyak", "20:09", "later")]);
     }
 
+    fn my_at(y: i32, mo: u32, d: u32, h: u32, m: u32) -> DateTime<Local> {
+        use chrono_tz::Asia::Kuala_Lumpur;
+        Kuala_Lumpur.with_ymd_and_hms(y, mo, d, h, m, 0).unwrap().with_timezone(&Local)
+    }
+
+    #[test]
+    fn old_zone_note_from_2027() {
+        let note = Some("Selangor uses districts from 2027. Choose yours in Settings.".to_string());
+        assert_eq!(prayer_view(&[], my_at(2027, 1, 1, 0, 0), "x", "SGR01").note, note);
+        assert_eq!(prayer_view(&prayer_days(), my_at(2027, 6, 1, 8, 0), "x", "SGR03").note, note);
+    }
+
+    #[test]
+    fn no_note_in_2026_or_for_districts() {
+        assert_eq!(prayer_view(&[], my_at(2026, 12, 31, 23, 59), "x", "SGR01").note, None);
+        assert_eq!(prayer_view(&[], my_at(2027, 1, 1, 8, 0), "x", "SGRD03").note, None);
+        assert_eq!(prayer_view(&[], my_at(2027, 1, 1, 8, 0), "x", "WLY01").note, None);
+    }
+
     #[test]
     fn prayer_view_unavailable() {
-        let v = prayer_view(&[], my_local(4, 18, 0), "Kuala Lumpur, Putrajaya");
+        let v = prayer_view(&[], my_local(4, 18, 0), "Kuala Lumpur, Putrajaya", "WLY01");
         assert!(v.unavailable);
         assert!(v.times.is_empty());
         assert_eq!(v.place, "Kuala Lumpur, Putrajaya");

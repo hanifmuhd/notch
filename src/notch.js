@@ -379,6 +379,8 @@ function renderPrayer(vm) {
   $('#prayer').hidden = !p;
   if (!p) return;
   $('#prayer-title').textContent = `Prayer · ${p.place}`;
+  $('#prayer-note').textContent = p.note || '';
+  $('#prayer-note').hidden = !p.note;
   $('#prayer-off').hidden = !p.unavailable;
   $('#prayer-body').hidden = p.unavailable;
   if (p.unavailable) return;

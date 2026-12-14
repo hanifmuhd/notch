@@ -183,7 +183,7 @@ impl AppState {
                 .iter()
                 .find(|(c, _)| *c == s.settings.prayer_zone)
                 .map_or(s.settings.prayer_zone.as_str(), |(_, p)| *p);
-            vm.prayer = Some(view::prayer_view(&s.prayer_days, now, place));
+            vm.prayer = Some(view::prayer_view(&s.prayer_days, now, place, &s.settings.prayer_zone));
         }
         vm
     }
