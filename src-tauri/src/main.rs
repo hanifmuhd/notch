@@ -585,9 +585,38 @@ const INSTALL_SH: &str = "curl -fsSL https://claude.ai/install.sh | bash; echo; 
     echo 'Close this window, then press Log in to Claude Code in Notch.'; read -rp 'Press Enter to close this window.'";
 const LOGIN_SH: &str = "claude auth login; echo; read -rp 'Press Enter to close this window.'";
 
+/// Folders to look in for `claude` before PATH: Anthropic's installer's, and on the Mac
+/// Homebrew's, which a Mac app's short PATH lacks.
+fn extra_bins(home: &std::path::Path, mac: bool) -> Vec<std::path::PathBuf> {
+    let mut bins = vec![home.join(".local").join("bin")];
+    if mac {
+        bins.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(std::path::PathBuf::from));
+    }
+    bins
+}
+
+/// A bash script as a Terminal `.command` file, so no quoting passes through AppleScript.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // Mac only, tested everywhere
+fn command_file(script: &str) -> String {
+    format!("#!/bin/bash\n{script}\n")
+}
+
+/// Runs a bash script in a new Terminal window on the Mac. Terminal does not say when the window
+/// closes, so Notch finds the new state on its next refresh.
+#[cfg(target_os = "macos")]
+fn run_in_terminal(app: AppHandle, script: &str) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join("notch-terminal.command");
+    std::fs::write(&file, command_file(script)).map_err(|e| e.to_string())?;
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?;
+    run_in_window(app, "/usr/bin/open", &["-a", "Terminal", &file.to_string_lossy()])
+}
+
 /// Runs a bash script in a new terminal window on Linux. Ubuntu 24.04 has gnome-terminal,
 /// 26.04 Ptyxis. shortcut: a fixed list of terminals, add one if a desktop has none of them.
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn run_in_terminal(app: AppHandle, script: &str) -> Result<(), String> {
     // --wait: gnome-terminal's launcher returns at once otherwise, so Notch would look again too soon
     let terms: [(&str, &[&str]); 5] =
@@ -1219,9 +1248,9 @@ fn main() {
     // Anthropic's installer puts claude.exe here and adds it to PATH, but a Notch started before
     // the install keeps its old PATH: look here first, so a fresh install is found at once.
     if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
-        let bin = std::path::Path::new(&home).join(".local").join("bin");
+        let bins = extra_bins(std::path::Path::new(&home), cfg!(target_os = "macos"));
         let old = std::env::var_os("PATH").unwrap_or_default();
-        if let Ok(path) = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&old))) {
+        if let Ok(path) = std::env::join_paths(bins.into_iter().chain(std::env::split_paths(&old))) {
             std::env::set_var("PATH", path); // before any thread starts
         }
     }
@@ -1380,6 +1409,24 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    #[test]
+    fn mac_also_looks_in_homebrew() {
+        let h = Path::new("/Users/a");
+        assert_eq!(super::extra_bins(h, false), vec![h.join(".local/bin")]);
+        assert_eq!(
+            super::extra_bins(h, true),
+            vec![h.join(".local/bin"), "/opt/homebrew/bin".into(), "/usr/local/bin".into()]
+        );
+    }
+
+    #[test]
+    fn terminal_file_keeps_the_script_as_is() {
+        let s = "echo 'hi'; read -rp 'Press Enter.'";
+        assert_eq!(super::command_file(s), format!("#!/bin/bash\n{s}\n"));
+    }
+
     use super::{due, prayer, prayer_texts, still_showing, view};
     use chrono::{Duration, Utc};
 
