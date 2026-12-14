@@ -123,8 +123,8 @@ pub fn fetch_month(runner: &dyn Runner, zone: &str, (year, month): (i32, u32)) -
     parse_month(&body).map(|_| body)
 }
 
-/// The Selangor Mufti's district times (2027), made by tools/selangor_districts.py.
-const SELANGOR_DISTRICTS: &str = include_str!("../data/selangor-2027.txt");
+/// The Selangor Mufti's district times (2027 on, a year at a time), made by tools/selangor_districts.py.
+const SELANGOR_DISTRICTS: &str = include_str!("../data/selangor-districts.txt");
 
 /// A Selangor district's month from the bundled data, as JAKIM-shaped JSON; None outside it.
 pub fn bundled_month(zone: &str, (year, month): (i32, u32)) -> Option<String> {

@@ -2,6 +2,7 @@
 
 Run once a year until JAKIM e-solat has the districts:
     python -I tools/selangor_districts.py <pdf folder> [<cross-check folder>] <out file>
+Then add the out file's lines to src-tauri/data/selangor-districts.txt (keep last year's until it ends).
 
 PDFs: https://www.muftiselangor.gov.my/takwim-solat/ (one per district). The optional
 cross-check folder holds SGRD0n.json from github.com/waktu-solat/malaysia; differences are
@@ -59,7 +60,8 @@ def main(argv):
         raise SystemExit(__doc__)
     pdfs, out = pathlib.Path(argv[1]), pathlib.Path(argv[-1])
     copy = pathlib.Path(argv[2]) if len(argv) == 4 else None
-    year = [datetime.date(YEAR, 1, 1) + datetime.timedelta(n) for n in range(365)]
+    first = datetime.date(YEAR, 1, 1)
+    year = [first + datetime.timedelta(n) for n in range((datetime.date(YEAR + 1, 1, 1) - first).days)]
     problems, lines, diffs = [], [], 0
     for code, name in DISTRICTS:
         files = [p for p in pdfs.glob("*.pdf") if p.name.upper().startswith(name + "-") or p.stem.upper() == name]
@@ -68,7 +70,7 @@ def main(argv):
             continue
         days = read_pdf(files[0])
         missing = [d for d in year if d not in days]
-        if missing or len(days) != 365:
+        if missing or len(days) != len(year):
             problems.append(f"{code}: {len(days)} days, missing {missing[:5]}")
         for d, t in sorted(days.items()):
             if list(t) != sorted(t) or len(set(t)) != 5:
