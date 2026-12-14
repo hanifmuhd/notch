@@ -57,6 +57,17 @@ jobs:
           open /tmp/notch-dmg/Notch.app
           sleep 15
           screencapture -x ../notch.png
+          # Where macOS really put the notch: window layer (menu bar is 24) and bounds.
+          cat > /tmp/windows.swift <<'SWIFT'
+          import CoreGraphics
+          let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for w in all {
+            let owner = w["kCGWindowOwnerName"] as? String ?? ""
+            let name = w["kCGWindowName"] as? String ?? ""
+            if owner.contains("otch") || name == "Menubar" { print(owner, "|", name, "| layer", w["kCGWindowLayer"] ?? "-", "|", w["kCGWindowBounds"] ?? "-") }
+          }
+          SWIFT
+          swift /tmp/windows.swift || true
           pkill -x claude-notch || true
 
       - uses: actions/upload-artifact@v4
