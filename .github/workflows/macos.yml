@@ -53,7 +53,8 @@ jobs:
       - name: Screenshot of the running app
         continue-on-error: true
         run: |
-          open target/universal-apple-darwin/release/bundle/macos/Notch.app
+          hdiutil attach ../Notch.dmg -nobrowse -mountpoint /tmp/notch-dmg
+          open /tmp/notch-dmg/Notch.app
           sleep 15
           screencapture -x ../notch.png
           pkill -x claude-notch || true
