@@ -8,6 +8,14 @@ pub struct Rect {
     pub h: i32,
 }
 
+/// A screen rect in macOS points. On the Mac tao gives each screen's position and size in that
+/// screen's own scale, so screens with different scales share no space until divided back.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // Mac only, tested everywhere
+pub fn to_points(r: Rect, scale: f64) -> Rect {
+    let p = |v: i32| (f64::from(v) / scale).round() as i32;
+    Rect { x: p(r.x), y: p(r.y), w: p(r.w), h: p(r.h) }
+}
+
 /// Top-left physical origin of a notch `width` physical px wide, centred on the monitor's top edge.
 pub fn notch_origin(monitor: Rect, width: i32) -> (i32, i32) {
     (monitor.x + (monitor.w - width) / 2, monitor.y)
@@ -41,6 +49,13 @@ pub fn pick_monitor<'a>(screens: &'a [(String, Rect, bool)], wanted: Option<&str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mac_screens_in_points() {
+        // A Retina screen (scale 2) beside a 1080p one (scale 1): tao reports each in its own scale.
+        assert_eq!(to_points(Rect { x: 0, y: 0, w: 3024, h: 1964 }, 2.0), Rect { x: 0, y: 0, w: 1512, h: 982 });
+        assert_eq!(to_points(Rect { x: 1512, y: -200, w: 1920, h: 1080 }, 1.0), Rect { x: 1512, y: -200, w: 1920, h: 1080 });
+    }
 
     const M0: Rect = Rect { x: 0, y: 0, w: 1920, h: 1080 };
 
