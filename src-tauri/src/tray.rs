@@ -42,7 +42,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         }
     });
-    if let Some(icon) = app.default_window_icon() {
+    // The Mac menu bar wants a black-and-clear template, which macOS tints for light and dark bars.
+    if cfg!(target_os = "macos") {
+        builder = builder.icon(tauri::include_image!("./icons/tray-template.png")).icon_as_template(true);
+    } else if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }
     let icon = builder.build(app)?;
