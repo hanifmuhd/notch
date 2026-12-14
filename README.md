@@ -18,7 +18,7 @@ The notch appears when the install ends, and it updates itself from then on.
 
 **Mac** (new, not yet tried on a real Mac): download **[Notch.dmg](https://github.com/hanifmuhd/notch/releases/latest/download/Notch.dmg)**, drag Notch into Applications and open it from there. macOS will say it cannot check the developer: open System Settings > Privacy & Security and click **Open Anyway**. Details in the [guide](docs/GUIDE.md#mac).
 
-Needs Windows 10 or 11 (or Ubuntu) and [Claude Code](https://docs.claude.com/en/docs/claude-code/setup) installed and logged in, on Windows or in WSL. Notch never reads your Claude login: it only asks the `claude` command for your usage.
+Needs Windows 10 or 11, Ubuntu or a Mac, and [Claude Code](https://docs.claude.com/en/docs/claude-code/setup) installed and logged in (on Windows, in WSL, or on the Mac or Ubuntu itself). Notch never reads your Claude login: it only asks the `claude` command for your usage.
 
 More: [full guide](docs/GUIDE.md) (settings, privacy, uninstall) · [maintainer notes](docs/MAINTAINING.md).
 
