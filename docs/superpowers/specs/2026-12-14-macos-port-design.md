@@ -64,9 +64,9 @@ builds from WSL, so the Mac build runs on GitHub's Macs, and the friend is the f
   Mac the notch window's level is raised above the menu bar (status-window level) and it joins
   all Spaces as a stationary window that is not a full-screen auxiliary. macOS then leaves it out
   of full-screen Spaces, which gives the full-screen hide with no polling.
-- **Camera notch.** The screen's top safe-area inset tells whether there is a camera notch; the
-  notch is centred on the screen's middle at y = 0 either way, and its resting height matches the
-  menu bar height so it reads as part of the hardware notch.
+- **Camera notch.** The notch is centred on the screen's middle at y = 0, which is where a
+  MacBook's camera notch is, so no notch detection is needed. Its resting size stays as on Windows;
+  tuning it to the menu bar height waits for the friend's screenshot.
 - **Click-through.** As on Windows: the window ignores the mouse until the pointer is over the
   shape the page reports; a small loop reads the pointer position (Tauri's cross-platform
   cursor position) and switches it. Same fast/slow polling as Windows.
