@@ -19,6 +19,8 @@ jobs:
         working-directory: src-tauri
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # build scripts never see the token
 
       - name: Rust targets
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -44,6 +46,13 @@ jobs:
           cargo tauri build --target universal-apple-darwin --bundles dmg
           cp target/universal-apple-darwin/release/bundle/dmg/Notch_*_universal.dmg ../Notch.dmg
 
+      # Apple Silicon runs only signed apps; ad-hoc signing must seal the whole bundle.
+      - name: Notch.app is ad-hoc signed
+        run: |
+          hdiutil attach ../Notch.dmg -nobrowse -mountpoint /tmp/notch-dmg
+          codesign --verify --deep --strict -vv /tmp/notch-dmg/Notch.app
+          codesign -dv /tmp/notch-dmg/Notch.app 2>&1 | grep -E "Signature=adhoc|Sealed Resources"
+
       - uses: actions/upload-artifact@v4
         with:
           name: Notch-dmg
@@ -53,7 +62,6 @@ jobs:
       - name: Screenshot of the running app
         continue-on-error: true
         run: |
-          hdiutil attach ../Notch.dmg -nobrowse -mountpoint /tmp/notch-dmg
           open /tmp/notch-dmg/Notch.app
           sleep 15
           screencapture -x ../notch.png

@@ -37,6 +37,7 @@
         "uninstallerIcon": "icons/icon.ico" } },
     "shortDescription": "Your Claude Code limits in a small notch at the top of the screen",
     "longDescription": "Shows your Claude Code session and week limits, alerts when a Claude Code session needs you or finishes, and optional prayer times, music and PC stats. It reads your usage only through the claude command.",
+    "macOS": { "signingIdentity": "-" },
     "linux": {
       "deb": {
         "depends": ["curl", "pkexec"],
