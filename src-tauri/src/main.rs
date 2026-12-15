@@ -1069,6 +1069,23 @@ fn media_control(action: String) -> Result<(), String> {
     media::control(&action)
 }
 
+/// The song and its lyric line, asked every 2 s while lyrics are on and the panel is closed
+/// (lyrics design). None when lyrics are off or nothing plays.
+#[tauri::command(async)]
+fn lyrics_now(app: AppHandle, state: State<AppState>) -> Option<lyrics::LyricsNow> {
+    if !state.settings().lyrics_on {
+        return None;
+    }
+    let dir = app.path().app_config_dir().ok()?;
+    lyrics::now(&SystemRunner, &dir)
+}
+
+/// The timed lines, asked by the page only when `lines_id` changes.
+#[tauri::command(async)]
+fn lyrics_lines() -> Vec<lyrics::Line> {
+    lyrics::lines()
+}
+
 /// The album picture, asked by the page only when `art_id` changes.
 #[tauri::command(async)]
 fn media_art() -> Option<String> {
@@ -1262,6 +1279,8 @@ fn main() {
             media_control,
             move_notch,
             media_art,
+            lyrics_now,
+            lyrics_lines,
             list_distros,
             install_claude,
             login_claude,

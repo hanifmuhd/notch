@@ -123,6 +123,10 @@ pub struct Settings {
     /// The mic/camera dot beside the lip and its line on the PC page (now playing design).
     #[serde(deserialize_with = "or_on")]
     pub capture_dot: bool,
+    /// Lyrics at the notch (lyrics design): off by default, as it sends song names to LRCLIB.
+    pub lyrics_on: bool,
+    /// How dark the box behind the lyrics is, 0..=90 in steps of 5 (% black).
+    pub lyrics_bg: u8,
 }
 
 impl Default for Settings {
@@ -153,6 +157,8 @@ impl Default for Settings {
             weather_on: true,
             low_battery: true,
             capture_dot: true,
+            lyrics_on: false,
+            lyrics_bg: 40,
         }
     }
 }
@@ -198,6 +204,7 @@ pub fn clamp(mut s: Settings) -> Settings {
     if !cfg!(windows) {
         s.show_in = ShowIn::Top; // Linux has no taskbar to sit in
     }
+    s.lyrics_bg = ((s.lyrics_bg.min(90) + 2) / 5 * 5).min(90);
     s.shift_top = s.shift_top.clamp(-10_000, 10_000);
     s.shift_taskbar = s.shift_taskbar.clamp(-10_000, 10_000);
     // the name goes to `wsl.exe -d`: one that looks like an option is not a distro
@@ -211,6 +218,19 @@ pub fn clamp(mut s: Settings) -> Settings {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn lyrics_settings_default_off_40() {
+        let d = Settings::default();
+        assert!(!d.lyrics_on);
+        assert_eq!(d.lyrics_bg, 40);
+    }
+
+    #[test]
+    fn lyrics_bg_clamped() {
+        let bg = |v| clamp(Settings { lyrics_bg: v, ..Settings::default() }).lyrics_bg;
+        assert_eq!((bg(95), bg(255), bg(42), bg(43), bg(0), bg(90)), (90, 90, 40, 45, 0, 90));
+    }
 
     #[test]
     fn clamp_keeps_shifts_and_distro_sane() {
@@ -282,6 +302,8 @@ mod tests {
             weather_on: true,
             low_battery: true,
             capture_dot: false,
+            lyrics_on: true,
+            lyrics_bg: 65,
         };
         save(&path, &s).unwrap();
         assert_eq!(load(&path), s);

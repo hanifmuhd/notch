@@ -82,9 +82,9 @@ fn timed(found: Option<Found>) -> Option<Vec<Line>> {
 }
 
 /// Timed lines for a song from LRCLIB: the exact match by length first, then a search by title
-/// and artist (a player that gives no length, or a length LRCLIB does not have). None when no
-/// result has timed lines.
-pub fn lrclib(runner: &dyn Runner, s: &Song) -> Option<Vec<Line>> {
+/// and artist (a player that gives no length, or a length LRCLIB does not have). Ok(None) when no
+/// result has timed lines; Err when LRCLIB could not be reached, so the miss is not kept.
+pub fn lrclib(runner: &dyn Runner, s: &Song) -> Result<Option<Vec<Line>>, ()> {
     let ask = |endpoint: &str, with_len: bool| -> Option<String> {
         let mut params = vec![format!("track_name={}", s.title.trim()), format!("artist_name={}", s.artist.trim())];
         if !s.album.trim().is_empty() {
@@ -102,12 +102,13 @@ pub fn lrclib(runner: &dyn Runner, s: &Song) -> Option<Vec<Line>> {
         runner.run(CURL, &args, Duration::from_secs(12)).ok()
     };
     if s.len_ms.is_some() {
+        // a song LRCLIB does not have answers 404, which curl -f reports as a failure: not an error here
         if let Some(lines) = ask("get", true).and_then(|b| timed(serde_json::from_str(&b).ok())) {
-            return Some(lines);
+            return Ok(Some(lines));
         }
     }
-    let list: Vec<Found> = serde_json::from_str(&ask("search", false)?).ok()?;
-    list.into_iter().find_map(|f| timed(Some(f)))
+    let list: Vec<Found> = serde_json::from_str(&ask("search", false).ok_or(())?).map_err(|_| ())?;
+    Ok(list.into_iter().find_map(|f| timed(Some(f))))
 }
 
 /// A "none found" is asked again after this long: lyrics get added to LRCLIB over time.
@@ -148,6 +149,89 @@ impl Cache {
     pub fn save(&self, path: &Path) -> io::Result<()> {
         crate::settings::write_atomic(path, &serde_json::to_string(self).map_err(io::Error::other)?)
     }
+}
+
+/// The lines the page shows: the song they belong to and an id that changes with them, so the
+/// page asks for them only when the id changes (like the album picture's `art_id`).
+#[derive(Default)]
+pub struct Current {
+    song: String,
+    pub lines: Vec<Line>,
+    id: u32,
+}
+
+impl Current {
+    /// Takes a song's lines (None: none found yet) and gives their id; 0 means no lines.
+    pub fn set(&mut self, song: &str, lines: Option<Vec<Line>>) -> u32 {
+        let Some(lines) = lines else {
+            self.song.clear();
+            self.lines.clear();
+            return 0;
+        };
+        if self.id == 0 || self.song != song || self.lines != lines {
+            self.id = self.id.wrapping_add(1).max(1);
+            self.song = song.to_string();
+            self.lines = lines;
+        }
+        self.id
+    }
+}
+
+/// What the page needs every tick: the song, whether it plays, where it is when the player says
+/// (None: the page counts from the song's start), and which lines go with it.
+#[derive(Serialize, Debug)]
+pub struct LyricsNow {
+    pub song: String,
+    pub playing: bool,
+    pub pos_ms: Option<u64>,
+    pub lines_id: u32,
+}
+
+static CURRENT: std::sync::Mutex<Option<Current>> = std::sync::Mutex::new(None);
+static CACHE: std::sync::Mutex<Option<Cache>> = std::sync::Mutex::new(None);
+
+/// A song's lines from the cache file (`dir/lyrics-cache.json`), else from LRCLIB, kept.
+fn lookup(runner: &dyn Runner, dir: &Path, song: &Song) -> Option<Vec<Line>> {
+    let key = song_key(song);
+    let path = dir.join("lyrics-cache.json");
+    let now_s = chrono::Utc::now().timestamp();
+    {
+        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(hit) = cache.get_or_insert_with(|| Cache::load(&path)).get(&key, now_s) {
+            return hit;
+        }
+    }
+    let found = lrclib(runner, song).ok()?; // unreachable: asked again on the next tick
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let cache = cache.get_or_insert_with(|| Cache::load(&path));
+    cache.put(key, found.clone(), now_s);
+    let _ = cache.save(&path);
+    found
+}
+
+/// The playing song and its lyrics: Noctis when its Local API says it plays (its own lines and
+/// exact position), otherwise the player Windows or MPRIS reports, with lines from LRCLIB.
+pub fn now(runner: &dyn Runner, dir: &Path) -> Option<LyricsNow> {
+    let (song, playing, pos_ms, lines) = match crate::noctis::now().filter(|(n, _)| n.playing) {
+        Some((n, lines)) => {
+            let song = Song { title: &n.title, artist: &n.artist, album: &n.album, len_ms: n.len_ms };
+            let lines = lines.or_else(|| lookup(runner, dir, &song));
+            (song_key(&song), true, Some(n.pos_ms), lines)
+        }
+        None => {
+            let m = crate::media::now()?;
+            let song = Song { title: &m.title, artist: &m.artist, album: &m.album, len_ms: m.len_ms };
+            let lines = lookup(runner, dir, &song);
+            (song_key(&song), m.playing, m.pos_ms, lines)
+        }
+    };
+    let lines_id = CURRENT.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Current::default).set(&song, lines);
+    Some(LyricsNow { song, playing, pos_ms, lines_id })
+}
+
+/// The lines of the last `now()`.
+pub fn lines() -> Vec<Line> {
+    CURRENT.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|c| c.lines.clone()).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -197,14 +281,14 @@ mod tests {
     fn lrclib_args_encode_title() {
         let r = replies(&[r#"{"syncedLyrics":"[00:01.00]x"}"#]);
         let song = Song { title: "Rock & Roll #1", artist: "Siti Nurhaliza", album: "", len_ms: Some(201_400) };
-        assert_eq!(lrclib(&r, &song), Some(vec![l(1000, "x")]));
+        assert_eq!(lrclib(&r, &song), Ok(Some(vec![l(1000, "x")])));
         let call = r.0.borrow()[0].clone();
         assert_eq!(
             call,
             format!("{} -s|-f|-m|10|-A|ClaudeNotch|-G|--data-urlencode|track_name=Rock & Roll #1|--data-urlencode|artist_name=Siti Nurhaliza|--data-urlencode|duration=201|https://lrclib.net/api/get", crate::source::CURL)
         );
         let r = replies(&[r#"{"syncedLyrics":"[00:01.00]x"}"#]);
-        lrclib(&r, &Song { album: "Live", ..song });
+        let _ = lrclib(&r, &Song { album: "Live", ..song });
         assert!(r.0.borrow()[0].contains("|--data-urlencode|album_name=Live|"));
     }
 
@@ -212,21 +296,40 @@ mod tests {
     fn lrclib_falls_back_to_search() {
         let r = replies(&[r#"{"syncedLyrics":null}"#, r#"[{"syncedLyrics":null},{"syncedLyrics":"[00:01.00]x"}]"#]);
         let song = Song { title: "T", artist: "A", album: "", len_ms: Some(1000) };
-        assert_eq!(lrclib(&r, &song), Some(vec![l(1000, "x")]));
+        assert_eq!(lrclib(&r, &song), Ok(Some(vec![l(1000, "x")])));
         assert!(r.0.borrow()[1].ends_with("|https://lrclib.net/api/search"));
     }
 
     #[test]
     fn lrclib_miss_on_get_error_then_search() {
         let r = Replies(RefCell::default(), RefCell::new(vec![Err(RunError::Exit(22, String::new(), String::new())), Ok("[]".into())]));
-        assert_eq!(lrclib(&r, &Song { title: "T", artist: "A", album: "", len_ms: Some(1000) }), None);
+        assert_eq!(lrclib(&r, &Song { title: "T", artist: "A", album: "", len_ms: Some(1000) }), Ok(None));
         assert_eq!(r.0.borrow().len(), 2);
+    }
+
+    #[test]
+    fn lrclib_unreachable_is_not_none_found() {
+        let r = Replies(RefCell::default(), RefCell::new(vec![Err(RunError::Exit(6, String::new(), String::new()))]));
+        assert!(lrclib(&r, &Song { title: "T", artist: "A", album: "", len_ms: None }).is_err());
+    }
+
+    #[test]
+    fn current_bumps_id_only_when_lines_change() {
+        let mut c = Current::default();
+        assert_eq!(c.set("s", None), 0);
+        let a = c.set("s", Some(vec![l(0, "a")]));
+        assert!(a > 0);
+        assert_eq!(c.set("s", Some(vec![l(0, "a")])), a);
+        let b = c.set("t", Some(vec![l(0, "a")]));
+        assert!(b > a);
+        assert_eq!(c.set("t", None), 0);
+        assert_eq!(c.lines, Vec::<Line>::new());
     }
 
     #[test]
     fn lrclib_without_length_searches_only() {
         let r = replies(&[r#"[{"syncedLyrics":"[00:02.00]y"}]"#]);
-        assert_eq!(lrclib(&r, &Song { title: "T", artist: "A", album: "", len_ms: None }), Some(vec![l(2000, "y")]));
+        assert_eq!(lrclib(&r, &Song { title: "T", artist: "A", album: "", len_ms: None }), Ok(Some(vec![l(2000, "y")])));
         let calls = r.0.borrow();
         assert_eq!(calls.len(), 1);
         assert!(calls[0].ends_with("|https://lrclib.net/api/search") && !calls[0].contains("duration="));

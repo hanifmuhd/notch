@@ -1,0 +1,25 @@
+// The lyric line under the notch (lyrics design): which line plays, and the clock the page
+// keeps between the 2 s answers. Pure functions; tested by tests/lyrics.test.js.
+
+/** The index of the last line that has started by `ms`; -1 before the first. */
+function lineAt(lines, ms) {
+  let i = -1;
+  while (i + 1 < lines.length && lines[i + 1].ms <= ms) i++;
+  return i;
+}
+
+/** The clock after an answer `{ song, playing, pos_ms }` at `now`: the player's position when it
+ *  gives one; else a new song starts from 0 and the same song keeps counting (frozen while paused). */
+function clockNext(prev, answer, now) {
+  const base = answer.pos_ms != null ? answer.pos_ms
+    : prev && prev.song === answer.song ? clockMs(prev, now)
+      : 0;
+  return { song: answer.song, base, at: now, playing: !!answer.playing };
+}
+
+/** Where the song is at `now`, in ms. */
+function clockMs(clock, now) {
+  return clock.base + (clock.playing ? now - clock.at : 0);
+}
+
+if (typeof module !== 'undefined') module.exports = { lineAt, clockNext, clockMs };
