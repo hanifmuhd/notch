@@ -8,6 +8,7 @@ mod fullscreen;
 mod history;
 mod hit;
 mod hooks;
+mod lyrics;
 mod media;
 mod monitors;
 mod pace;

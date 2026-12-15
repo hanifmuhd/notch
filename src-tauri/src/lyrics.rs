@@ -1,0 +1,263 @@
+//! Lyrics at the notch (lyrics design): timed lines from LRCLIB (lrclib.net, free, no key)
+//! through curl, kept per song on disk. Only the title, artist, album and length leave the PC.
+
+use crate::source::{Runner, CURL};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::io;
+use std::path::Path;
+use std::time::Duration;
+
+/// One timed line: when it starts, in ms from the song's start. An empty text marks a pause.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Line {
+    pub ms: u64,
+    pub text: String,
+}
+
+/// `[mm:ss.xx]` or `[mm:ss]` in ms; None for tags such as `[ar:Name]`.
+fn stamp(tag: &str) -> Option<u64> {
+    let (m, s) = tag.split_once(':')?;
+    let m: u64 = m.trim().parse().ok()?;
+    let (whole, frac) = s.split_once('.').unwrap_or((s, ""));
+    let whole: u64 = whole.trim().parse().ok()?;
+    if whole >= 60 || !frac.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    // ".5" is 500 ms, ".50" 500, ".500" 500
+    let frac_ms = format!("{frac:0<3}").get(..3)?.parse::<u64>().ok()?;
+    Some((m * 60 + whole) * 1000 + frac_ms)
+}
+
+/// LRC text in timed lines, sorted. A line with several stamps repeats; `[offset:+n]` moves every
+/// line n ms earlier (the LRC rule); other tags and untimed lines are skipped.
+pub fn parse_lrc(lrc: &str) -> Vec<Line> {
+    let mut offset: i64 = 0;
+    let mut out = Vec::new();
+    for raw in lrc.lines() {
+        let mut rest = raw.trim();
+        let mut stamps = Vec::new();
+        while let Some(after) = rest.strip_prefix('[') {
+            let Some((tag, tail)) = after.split_once(']') else { break };
+            if let Some(ms) = stamp(tag) {
+                stamps.push(ms);
+            } else if let Some(v) = tag.strip_prefix("offset:") {
+                offset = v.trim().parse().unwrap_or(0);
+            }
+            rest = tail;
+        }
+        let text = rest.trim();
+        for ms in stamps {
+            out.push(Line { ms: (ms as i64 - offset).max(0) as u64, text: text.to_string() });
+        }
+    }
+    out.sort_by_key(|l| l.ms);
+    out
+}
+
+/// What is asked of LRCLIB: the player's own words, and the length when the player gives it.
+#[derive(Clone, Copy)]
+pub struct Song<'a> {
+    pub title: &'a str,
+    pub artist: &'a str,
+    pub album: &'a str,
+    pub len_ms: Option<u64>,
+}
+
+/// The cache key: the same song from any player, whatever its capitals.
+pub fn song_key(s: &Song) -> String {
+    let len = s.len_ms.map(|ms| (ms / 1000).to_string()).unwrap_or_default();
+    format!("{}\n{}\n{len}", s.title.trim().to_lowercase(), s.artist.trim().to_lowercase())
+}
+
+#[derive(Deserialize)]
+struct Found {
+    #[serde(rename = "syncedLyrics")]
+    synced: Option<String>,
+}
+
+fn timed(found: Option<Found>) -> Option<Vec<Line>> {
+    let lines = parse_lrc(&found?.synced?);
+    (!lines.is_empty()).then_some(lines)
+}
+
+/// Timed lines for a song from LRCLIB: the exact match by length first, then a search by title
+/// and artist (a player that gives no length, or a length LRCLIB does not have). None when no
+/// result has timed lines.
+pub fn lrclib(runner: &dyn Runner, s: &Song) -> Option<Vec<Line>> {
+    let ask = |endpoint: &str, with_len: bool| -> Option<String> {
+        let mut params = vec![format!("track_name={}", s.title.trim()), format!("artist_name={}", s.artist.trim())];
+        if !s.album.trim().is_empty() {
+            params.push(format!("album_name={}", s.album.trim()));
+        }
+        if let (true, Some(ms)) = (with_len, s.len_ms) {
+            params.push(format!("duration={}", ms / 1000));
+        }
+        let url = format!("https://lrclib.net/api/{endpoint}");
+        let mut args = vec!["-s", "-f", "-m", "10", "-A", "ClaudeNotch", "-G"];
+        for p in &params {
+            args.extend(["--data-urlencode", p.as_str()]);
+        }
+        args.push(&url);
+        runner.run(CURL, &args, Duration::from_secs(12)).ok()
+    };
+    if s.len_ms.is_some() {
+        if let Some(lines) = ask("get", true).and_then(|b| timed(serde_json::from_str(&b).ok())) {
+            return Some(lines);
+        }
+    }
+    let list: Vec<Found> = serde_json::from_str(&ask("search", false)?).ok()?;
+    list.into_iter().find_map(|f| timed(Some(f)))
+}
+
+/// A "none found" is asked again after this long: lyrics get added to LRCLIB over time.
+const RETRY_NONE_S: i64 = 86_400;
+/// Songs kept, as Navi does; the oldest goes first.
+const KEEP: usize = 400;
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Entry {
+    at: i64,
+    lines: Option<Vec<Line>>,
+}
+
+/// Each song's lines (or "none found") with when they were fetched, in `lyrics-cache.json`.
+#[derive(Serialize, Deserialize, Default)]
+pub struct Cache(HashMap<String, Entry>);
+
+impl Cache {
+    /// A missing or broken file is an empty cache.
+    pub fn load(path: &Path) -> Cache {
+        std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    /// Some(lines or None) when known; None when not cached or a "none found" is old enough to ask again.
+    pub fn get(&self, key: &str, now_s: i64) -> Option<Option<Vec<Line>>> {
+        let e = self.0.get(key)?;
+        (e.lines.is_some() || now_s - e.at < RETRY_NONE_S).then(|| e.lines.clone())
+    }
+
+    pub fn put(&mut self, key: String, lines: Option<Vec<Line>>, now_s: i64) {
+        self.0.insert(key, Entry { at: now_s, lines });
+        while self.0.len() > KEEP {
+            let Some(oldest) = self.0.iter().min_by_key(|(_, e)| e.at).map(|(k, _)| k.clone()) else { break };
+            self.0.remove(&oldest);
+        }
+    }
+
+    pub fn save(&self, path: &Path) -> io::Result<()> {
+        crate::settings::write_atomic(path, &serde_json::to_string(self).map_err(io::Error::other)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::source::{Runner, RunError};
+    use std::cell::RefCell;
+
+    fn l(ms: u64, text: &str) -> Line {
+        Line { ms, text: text.into() }
+    }
+
+    #[test]
+    fn parse_lrc_basic() {
+        assert_eq!(parse_lrc("[00:01.50]a\n[00:03.00] b"), vec![l(1500, "a"), l(3000, "b")]);
+    }
+
+    #[test]
+    fn parse_lrc_multi_stamp() {
+        assert_eq!(parse_lrc("[00:12.00][01:30.00]chorus\n[00:20.00]v"), vec![l(12_000, "chorus"), l(20_000, "v"), l(90_000, "chorus")]);
+    }
+
+    #[test]
+    fn parse_lrc_offset_and_tags() {
+        assert_eq!(parse_lrc("[ar:X]\n[offset:500]\n[00:01.00]a"), vec![l(500, "a")]);
+        assert_eq!(parse_lrc("[00:01.00]\n\n[00:02.00]b"), vec![l(1000, ""), l(2000, "b")]);
+    }
+
+    #[test]
+    fn parse_lrc_three_digit_fraction() {
+        assert_eq!(parse_lrc("[00:01.234]a\n[1:02]b"), vec![l(1234, "a"), l(62_000, "b")]);
+    }
+
+    /// Answers each call with the next reply, recording the arguments.
+    struct Replies(RefCell<Vec<String>>, RefCell<Vec<Result<String, RunError>>>);
+    impl Runner for Replies {
+        fn run(&self, program: &str, args: &[&str], _t: std::time::Duration) -> Result<String, RunError> {
+            self.0.borrow_mut().push(format!("{program} {}", args.join("|")));
+            self.1.borrow_mut().remove(0)
+        }
+    }
+    fn replies(r: &[&str]) -> Replies {
+        Replies(RefCell::default(), RefCell::new(r.iter().map(|s| Ok(s.to_string())).collect()))
+    }
+
+    #[test]
+    fn lrclib_args_encode_title() {
+        let r = replies(&[r#"{"syncedLyrics":"[00:01.00]x"}"#]);
+        let song = Song { title: "Rock & Roll #1", artist: "Siti Nurhaliza", album: "", len_ms: Some(201_400) };
+        assert_eq!(lrclib(&r, &song), Some(vec![l(1000, "x")]));
+        let call = r.0.borrow()[0].clone();
+        assert_eq!(
+            call,
+            format!("{} -s|-f|-m|10|-A|ClaudeNotch|-G|--data-urlencode|track_name=Rock & Roll #1|--data-urlencode|artist_name=Siti Nurhaliza|--data-urlencode|duration=201|https://lrclib.net/api/get", crate::source::CURL)
+        );
+        let r = replies(&[r#"{"syncedLyrics":"[00:01.00]x"}"#]);
+        lrclib(&r, &Song { album: "Live", ..song });
+        assert!(r.0.borrow()[0].contains("|--data-urlencode|album_name=Live|"));
+    }
+
+    #[test]
+    fn lrclib_falls_back_to_search() {
+        let r = replies(&[r#"{"syncedLyrics":null}"#, r#"[{"syncedLyrics":null},{"syncedLyrics":"[00:01.00]x"}]"#]);
+        let song = Song { title: "T", artist: "A", album: "", len_ms: Some(1000) };
+        assert_eq!(lrclib(&r, &song), Some(vec![l(1000, "x")]));
+        assert!(r.0.borrow()[1].ends_with("|https://lrclib.net/api/search"));
+    }
+
+    #[test]
+    fn lrclib_miss_on_get_error_then_search() {
+        let r = Replies(RefCell::default(), RefCell::new(vec![Err(RunError::Exit(22, String::new(), String::new())), Ok("[]".into())]));
+        assert_eq!(lrclib(&r, &Song { title: "T", artist: "A", album: "", len_ms: Some(1000) }), None);
+        assert_eq!(r.0.borrow().len(), 2);
+    }
+
+    #[test]
+    fn lrclib_without_length_searches_only() {
+        let r = replies(&[r#"[{"syncedLyrics":"[00:02.00]y"}]"#]);
+        assert_eq!(lrclib(&r, &Song { title: "T", artist: "A", album: "", len_ms: None }), Some(vec![l(2000, "y")]));
+        let calls = r.0.borrow();
+        assert_eq!(calls.len(), 1);
+        assert!(calls[0].ends_with("|https://lrclib.net/api/search") && !calls[0].contains("duration="));
+    }
+
+    #[test]
+    fn song_key_ignores_case_and_partial_seconds() {
+        let a = song_key(&Song { title: " Hello ", artist: "ADELE", album: "x", len_ms: Some(295_400) });
+        assert_eq!(a, "hello\nadele\n295");
+        assert_eq!(song_key(&Song { title: "Hello", artist: "Adele", album: "", len_ms: None }), "hello\nadele\n");
+    }
+
+    #[test]
+    fn cache_keeps_400_and_retries_none() {
+        let mut c = Cache::default();
+        for i in 0..401 {
+            c.put(format!("k{i}"), Some(vec![l(0, "a")]), i);
+        }
+        assert_eq!(c.get("k0", 500), None);
+        assert_eq!(c.get("k400", 500), Some(Some(vec![l(0, "a")])));
+        c.put("none".into(), None, 1000);
+        assert_eq!(c.get("none", 1000 + 3600), Some(None));
+        assert_eq!(c.get("none", 1000 + 86_401), None);
+        let dir = std::env::temp_dir().join(format!("notch-lyrics-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("lyrics-cache.json");
+        c.save(&path).unwrap();
+        let back = Cache::load(&path);
+        assert_eq!(back.get("k400", 500), Some(Some(vec![l(0, "a")])));
+        assert_eq!(back.get("none", 1000), Some(None));
+        assert_eq!(Cache::load(&dir.join("missing.json")).get("k400", 0), None);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}
