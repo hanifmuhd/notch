@@ -407,7 +407,7 @@ button { font: inherit; color: inherit; }
 .lyrics { position: absolute; top: 16px; left: 50%; max-width: 440px; padding: 5px 14px 6px; border-radius: 12px; box-sizing: border-box;
   transform: translateX(-50%); background: rgb(0 0 0 / var(--lyrics-bg, .65)); text-align: center; color: var(--ink);
   text-shadow: 0 1px 2px #000c, 0 0 10px #0009; pointer-events: none; opacity: 0; visibility: hidden;
-  transition: opacity 200ms var(--out), visibility 0s linear 200ms, top var(--morph) var(--spring); }
+  transition: opacity 150ms var(--out), visibility 0s linear 150ms, top var(--morph) var(--spring); } /* leaves quicker than it comes */
 .lyrics.is-on { opacity: 1; visibility: visible; transition: opacity 200ms var(--out), top var(--morph) var(--spring); }
 .notch.is-peek ~ .lyrics { top: calc(var(--closed-h) + 16px); } /* under the peek while it shows */
 .lyrics__now, .lyrics__next { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
