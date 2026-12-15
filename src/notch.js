@@ -1031,7 +1031,7 @@ async function followSettings() {
   animateOn = s.animate !== false;
   keepPeek = !!s.keep_peek;
   lyricsOn = !!s.lyrics_on;
-  lyricsEl.style.setProperty('--lyrics-bg', String((s.lyrics_bg ?? 40) / 100));
+  lyricsEl.style.setProperty('--lyrics-bg', String((s.lyrics_bg ?? 65) / 100));
   movable = !!s.movable;
   notch.classList.toggle('is-movable', movable);
   if (!isOpen) setPeek(keepPeek || pointerIn);

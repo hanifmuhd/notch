@@ -30,7 +30,7 @@ While a song plays, the owner wants to follow its lyrics at the top of the scree
 
 - Settings gets a new group **Lyrics** (between PC and About):
   - checkbox **Show lyrics at the notch**, off by default *(Claude's call: turning it on sends song names to LRCLIB)*;
-  - slider **Background**, 0% to 90% in steps of 5, default 40% *(Claude's call)*. 0% = words only, with a soft text shadow;
+  - slider **Background**, 0% to 90% in steps of 5, default 65% *(Claude's call; first 40%, raised on 2026-12-15 because 40% over a white page is 2.5:1, below WCAG AA; 65% is the lowest where both lines pass)*. 0% = words only, with a soft text shadow;
   - hint: "Lyrics come from Noctis when it plays, otherwise from LRCLIB, which gets the song's title and artist. The words never catch the pointer."
 - While a song with timed lyrics plays: the two lines sit centred under the lip (mock: `docs/design/lyrics/floating.html`, `floating.png`). Current line 14 px bold cream; next line 12 px, cream at 80%. Lines that are too long end in "…". On a line change, the lines swap with a short fade (none with reduced motion).
 - Hovering the lip still opens the notch as today. While the notch peeks (grows on hover), the lyrics slide down to sit under the peek. While the panel is open, the lyrics hide *(Claude's call, accepted)*.

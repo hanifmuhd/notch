@@ -158,7 +158,7 @@ impl Default for Settings {
             low_battery: true,
             capture_dot: true,
             lyrics_on: false,
-            lyrics_bg: 40,
+            lyrics_bg: 65,
         }
     }
 }
@@ -220,10 +220,10 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn lyrics_settings_default_off_40() {
+    fn lyrics_settings_default_off_65() {
         let d = Settings::default();
         assert!(!d.lyrics_on);
-        assert_eq!(d.lyrics_bg, 40);
+        assert_eq!(d.lyrics_bg, 65); // the lowest that passes AA for both lines over a white page
     }
 
     #[test]
