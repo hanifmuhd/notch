@@ -138,7 +138,7 @@ pub fn countdown_text(now: DateTime<Local>, resets_at: Option<DateTime<Utc>>) ->
     match minutes_left(now, r) {
         m if m <= 0 => "now".into(),
         m if m < 60 => format!("{m}m"),
-        m => format!("{}:{:02}", m / 60, m % 60),
+        m => format!("{}h {}m", m / 60, m % 60), // "1:32" read like a time of day
     }
 }
 
@@ -472,7 +472,7 @@ mod tests {
         let mut r = reading(100.0, 100.0, now);
         r.session.resets_at = Some(utc(now) + Duration::minutes(80));
         let vm = build(Some(&r), true, Some(&Source::Local), &Settings::default(), false, now);
-        assert_eq!(vm.pill_text.as_deref(), Some("back in 1:20"));
+        assert_eq!(vm.pill_text.as_deref(), Some("back in 1h 20m"));
     }
 
     #[test]
@@ -604,12 +604,12 @@ mod tests {
     #[test]
     fn countdown_formats() {
         let now = local(28, 10, 0);
-        assert_eq!(countdown_text(now, Some(utc(now) + Duration::minutes(92))), "1:32");
+        assert_eq!(countdown_text(now, Some(utc(now) + Duration::minutes(92))), "1h 32m");
         assert_eq!(countdown_text(now, Some(utc(now) + Duration::minutes(45))), "45m");
         assert_eq!(countdown_text(now, Some(utc(now) + Duration::seconds(30))), "1m");
         assert_eq!(countdown_text(now, Some(utc(now) - Duration::minutes(1))), "now");
         assert_eq!(countdown_text(now, None), "ready");
-        assert_eq!(countdown_text(now, Some(utc(now) + Duration::minutes(600))), "10:00");
+        assert_eq!(countdown_text(now, Some(utc(now) + Duration::minutes(600))), "10h 0m");
     }
 
     #[test]
@@ -625,7 +625,7 @@ mod tests {
     fn limit_view_carries_countdown() {
         let now = local(28, 10, 0);
         let lv = limit_view(&Limit { used_pct: 68.0, resets_at: Some(utc(now) + Duration::minutes(92)) }, 90, SESSION_WINDOW, now);
-        assert_eq!(lv.countdown_text, "1:32");
+        assert_eq!(lv.countdown_text, "1h 32m");
         assert_eq!(lv.span_text, "in 1h 32m");
         let idle = limit_view(&Limit { used_pct: 0.0, resets_at: None }, 90, SESSION_WINDOW, now);
         assert_eq!(idle.countdown_text, "ready");
