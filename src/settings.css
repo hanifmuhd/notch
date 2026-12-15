@@ -23,6 +23,9 @@ button { font: inherit; color: inherit; }
 .group h1 { margin: 0 0 14px; font-size: 20px; font-weight: 700; }
 .group > * + * { margin-top: 8px; }
 .group > .setting__hint { margin-top: 10px; }
+/* A hint belongs to the control above it: tucked under it, with more room before the next one. */
+.group > .check + .setting__hint { margin-top: -2px; }
+.group > .setting__hint + .check, .group > .setting__hint + .setting { margin-top: 16px; }
 
 .link-btn { padding: 4px 0; background: none; border: 0; text-align: left; cursor: pointer; text-decoration: underline 1px var(--week); text-underline-offset: 4px; }
 .link-btn:hover { color: var(--week); }
