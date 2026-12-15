@@ -400,6 +400,21 @@ button { font: inherit; color: inherit; }
 
 
 
+/* ---------- lyrics under the notch (lyrics design) ----------
+   Two lines under the lip: the one sung now and the next. Never in the hit rectangles, so the
+   pointer goes straight through to the app below. The box's darkness is the Lyrics > Background
+   setting; the shadow keeps the words readable at 0% over a white page. */
+.lyrics { position: absolute; top: 16px; left: 50%; max-width: 440px; padding: 5px 14px 6px; border-radius: 12px; box-sizing: border-box;
+  transform: translateX(-50%); background: rgb(0 0 0 / var(--lyrics-bg, .4)); text-align: center; color: var(--ink);
+  text-shadow: 0 1px 2px #000c, 0 0 10px #0009; pointer-events: none; opacity: 0; visibility: hidden;
+  transition: opacity 200ms var(--out), visibility 0s linear 200ms, top var(--morph) var(--spring); }
+.lyrics.is-on { opacity: 1; visibility: visible; transition: opacity 200ms var(--out), top var(--morph) var(--spring); }
+.notch.is-peek ~ .lyrics { top: calc(var(--closed-h) + 16px); } /* under the peek while it shows */
+.lyrics__now, .lyrics__next { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lyrics__now { font-size: 14px; font-weight: 700; line-height: 20px; }
+.lyrics__next { font-size: 12px; font-weight: 500; line-height: 17px; color: #f3f1eecc; }
+.lyrics__next:empty { display: none; }
+
 /* ---------- reduced motion: no spring, no blur, no breathing ---------- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -413,6 +428,7 @@ button { font: inherit; color: inherit; }
   .is-playing .np__wave i:nth-child(even) { transform: scaleY(.9); }
   .np__wave i { transition: none; }
   .cap { transition: none; }
+  .lyrics, .lyrics.is-on { transition: none; }
   .tabs__lip, .tab { transition: none; }
   .icon-btn[aria-busy="true"] svg { animation: none; }
 }

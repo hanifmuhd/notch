@@ -467,6 +467,8 @@ function asker(cmd, render) {
 const pcTick = asker('pc_stats', renderPc);
 const musicTick = asker('media_now', (m) => renderMedia(m));
 let musicTimer = null;
+const lyricsTick = asker('lyrics_now', (a) => renderLyrics(a));
+let lyricsTimer = null;
 
 /** Asks Windows every 2 s while the PC or Music page is open, and not at all otherwise. */
 function syncAsks() {
@@ -486,6 +488,58 @@ function syncAsks() {
     clearInterval(musicTimer);
     musicTimer = null;
   }
+  const lyr = lyricsWanted();
+  if (lyr && !lyricsTimer) {
+    lyricsTick();
+    lyricsTimer = setInterval(lyricsTick, 2000);
+  } else if (!lyr && lyricsTimer) {
+    clearInterval(lyricsTimer);
+    lyricsTimer = null;
+  }
+  showLine();
+}
+
+// ---------- Lyrics under the notch (lyrics design) ----------
+
+const lyricsEl = $('#lyrics');
+let lyricsOn = false; // the Lyrics > Show lyrics switch
+let lyricsAnswer = null; // the last { song, playing, pos_ms, lines_id }, or null
+let lyricsClock = null;
+let lyricsLines = [];
+let lyricsId = 0;
+let lineTimer = null;
+let lineShown = '';
+
+/** Asked only while the words could show: switch on, notch shown, at the top, panel closed. */
+const lyricsWanted = () => lyricsOn && shown && !isOpen && isTop();
+
+async function renderLyrics(a) {
+  lyricsAnswer = a;
+  lyricsClock = a ? clockNext(lyricsClock, a, Date.now()) : null;
+  const id = a ? a.lines_id : 0;
+  if (id !== lyricsId) {
+    lyricsId = id;
+    lyricsLines = id ? await invoke('lyrics_lines').catch(() => []) : [];
+  }
+  showLine();
+}
+
+/** Puts the line sung now and the next one under the notch, and wakes at the next line's start. */
+function showLine() {
+  clearTimeout(lineTimer);
+  const a = lyricsAnswer;
+  const ms = a && lyricsClock ? clockMs(lyricsClock, Date.now()) : 0;
+  const i = lyricsWanted() && a && a.playing ? lineAt(lyricsLines, ms) : -1;
+  const now = i >= 0 ? lyricsLines[i].text : '';
+  lyricsEl.classList.toggle('is-on', !!now); // a pause in the song (an empty line) hides the box too
+  if (now && now + i !== lineShown) {
+    lineShown = now + i;
+    lyricsEl.firstElementChild.textContent = now;
+    lyricsEl.lastElementChild.textContent = (lyricsLines[i + 1] || {}).text || '';
+    if (!reduced()) lyricsEl.firstElementChild.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+  }
+  const next = a && a.playing ? lyricsLines[i + 1] : null;
+  if (next && lyricsWanted()) lineTimer = setTimeout(showLine, Math.max(50, next.ms - ms));
 }
 
 // ---------- Now playing (now playing design) ----------
@@ -972,6 +1026,8 @@ async function followSettings() {
   notch.style.setProperty('--prayer-glow', `var(--glow-${s.prayer_glow || 'green'})`);
   animateOn = s.animate !== false;
   keepPeek = !!s.keep_peek;
+  lyricsOn = !!s.lyrics_on;
+  lyricsEl.style.setProperty('--lyrics-bg', String((s.lyrics_bg ?? 40) / 100));
   movable = !!s.movable;
   notch.classList.toggle('is-movable', movable);
   if (!isOpen) setPeek(keepPeek || pointerIn);
@@ -980,6 +1036,7 @@ async function followSettings() {
   // the Sessions page (and the page you were on) does not vanish while WSL answers.
   invoke('get_task_alerts').then((t) => { tasksOn = !!t.on; if (lastVm) render(lastVm); }).catch(() => {});
   reportHits();
+  syncAsks(); // lyrics on or off, or the notch moved to the taskbar
 }
 
 // ---------- sound: bells and the azan, one at a time; the prayer sound wins ----------
@@ -1115,7 +1172,7 @@ function takeFlash(vm) {
   await listen('pointer', (e) => { if (e.payload) hoverIn(); else hoverOut(); });
   await listen('back', () => playAlert('needs')); // a full limit has reset
   await listen('finished', () => playAlert('finished')); // Claude finished a reply of a minute or more
-  const onShown = (on) => { shown = on !== false; if (lastVm) renderLip(lastVm); };
+  const onShown = (on) => { shown = on !== false; if (lastVm) renderLip(lastVm); syncAsks(); };
   await listen('notch-shown', (e) => onShown(e.payload));
   onShown(await call('notch_shown'));
   // Any save (settings window or tray) may move the notch.
