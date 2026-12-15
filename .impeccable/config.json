@@ -29,6 +29,24 @@
         ],
         "createdAt": "2026-12-02T09:52:58.589Z",
         "reason": "Claude: mockup has only single-line text at 1.4 body leading; the real panel gets its own check in task 2"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/design/lyrics/mock.html"
+        ],
+        "createdAt": "2026-12-15T23:39:58.570031Z",
+        "reason": "Claude: lyrics option-comparison mockup; option B is drawn faint on purpose to show the rejected look (shipped box defaults to 65%, AA over white)"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/lyrics/mock.html"
+        ],
+        "createdAt": "2026-12-15T23:39:58.570031Z",
+        "reason": "Claude: lyrics option-comparison mockup only; the shipped .lyrics box has 5px 14px padding checked in renders"
       }
     ]
   }
