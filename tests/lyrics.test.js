@@ -48,3 +48,13 @@ test('clock_goes_stale_without_answers', () => {
   assert.equal(isFresh(c, 6001), false);
   assert.equal(isFresh(null, 0), false);
 });
+
+test('status_text_names_cause_and_next_step', () => {
+  const { statusText } = require('../src/lyrics.js');
+  assert.equal(statusText(null), 'Nothing is playing.');
+  assert.equal(statusText({ status: 'found' }), 'Showing timed lyrics for the playing song.');
+  assert.equal(statusText({ status: 'looking' }), 'Looking up lyrics for the playing song…');
+  assert.match(statusText({ status: 'none' }), /^No timed lyrics found for this song\./);
+  assert.match(statusText({ status: 'offline' }), /LRCLIB.*a minute/);
+  assert.match(statusText({ status: 'paused' }), /paused/);
+});

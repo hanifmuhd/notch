@@ -31,6 +31,7 @@ function showGroup(name) {
     $(`#g-${b.dataset.group}`).hidden = !on;
   }
   if (name === 'claude') loadTaskAlerts();
+  lyricsStatus();
 }
 for (const b of navItems) b.addEventListener('click', () => showGroup(b.dataset.group));
 document.addEventListener('keydown', (e) => {
@@ -106,6 +107,7 @@ function renderSettings(screens) {
   $('#s-lyrics').checked = settings.lyrics_on;
   $('#s-lyrics-bg').value = settings.lyrics_bg;
   $('#s-lyrics-bg-out').textContent = settings.lyrics_bg + '%';
+  lyricsStatus(); // after a load or a save, so the line follows the switch
   for (const key of ['session', 'week']) {
     $(`#t-${key}`).value = settings[key + '_threshold'];
     $(`[data-out="${key}"]`).textContent = settings[key + '_threshold'] + '%';
@@ -146,6 +148,22 @@ for (const name of ['claude_glow', 'prayer_glow']) {
   for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.addEventListener('change', () => save({ [name]: r.value }));
 }
 $('#s-lyrics').addEventListener('change', (e) => save({ lyrics_on: e.target.checked }));
+
+// What the playing song's lyrics are doing, asked every 3 s while the Lyrics group shows and is on.
+let lyricsTimer = null;
+function lyricsStatus() {
+  const out = $('#s-lyrics-status');
+  const on = !$('#g-lyrics').hidden && $('#s-lyrics').checked;
+  out.hidden = !on;
+  clearInterval(lyricsTimer);
+  if (!on) return;
+  const ask = () => invoke('lyrics_now').then((a) => {
+    const text = statusText(a);
+    if (out.textContent !== text) out.textContent = text; // the same words are not spoken again
+  }).catch(() => {});
+  ask();
+  lyricsTimer = setInterval(ask, 3000);
+}
 $('#s-lyrics-bg').addEventListener('input', (e) => { $('#s-lyrics-bg-out').textContent = e.target.value + '%'; });
 $('#s-lyrics-bg').addEventListener('change', (e) => save({ lyrics_bg: Number(e.target.value) }));
 for (const input of document.querySelectorAll('[data-threshold]')) {

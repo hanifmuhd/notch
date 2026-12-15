@@ -185,6 +185,8 @@ pub struct LyricsNow {
     pub playing: bool,
     pub pos_ms: Option<u64>,
     pub lines_id: u32,
+    /// What Settings tells the owner: "found", "looking", "none", "offline" or "paused".
+    pub status: &'static str,
 }
 
 static CURRENT: std::sync::Mutex<Option<Current>> = std::sync::Mutex::new(None);
@@ -217,14 +219,27 @@ pub struct Lookups {
     failed: HashMap<String, i64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Begin {
+    /// Start a lookup now.
+    Now,
+    Running,
+    /// LRCLIB was not reached a moment ago; wait out the backoff.
+    Failed,
+}
+
 impl Lookups {
-    /// True when a lookup for `key` should start now (none running, no recent failure).
-    pub fn start(&mut self, key: &str, now_s: i64) -> bool {
-        if self.running.contains(key) || self.failed.get(key).is_some_and(|&at| now_s - at < BACKOFF_S) {
-            return false;
+    /// Whether a lookup for `key` starts now; one runs at a time, none right after a failure.
+    pub fn begin(&mut self, key: &str, now_s: i64) -> Begin {
+        if self.running.contains(key) {
+            return Begin::Running;
+        }
+        if self.failed.get(key).is_some_and(|&at| now_s - at < BACKOFF_S) {
+            return Begin::Failed;
         }
         self.failed.remove(key);
-        self.running.insert(key.to_string())
+        self.running.insert(key.to_string());
+        Begin::Now
     }
 
     pub fn done(&mut self, key: &str, reached: bool, now_s: i64) {
@@ -248,14 +263,29 @@ pub fn fetch_into(runner: &dyn Runner, cache: &std::sync::Mutex<Option<Cache>>, 
 /// A song's lines from the cache (`dir/lyrics-cache.json`). On a miss, and only when `ask` is
 /// true, LRCLIB is asked on another thread so the tick answers at once; a later tick finds the
 /// lines in the cache.
-fn lookup(dir: &Path, song: &Owned, ask: bool) -> Option<Vec<Line>> {
+/// The status for a cache answer (`hit`) or, on a miss, for what the lookup did (None: not asked).
+fn status(hit: Option<&Option<Vec<Line>>>, begin: Option<Begin>) -> &'static str {
+    match (hit, begin) {
+        (Some(Some(_)), _) => "found",
+        (Some(None), _) => "none",
+        (None, None) => "paused",
+        (None, Some(Begin::Failed)) => "offline",
+        (None, Some(_)) => "looking",
+    }
+}
+
+fn lookup(dir: &Path, song: &Owned, ask: bool) -> (Option<Vec<Line>>, &'static str) {
     let key = song_key(&song.as_song());
     let path = dir.join("lyrics-cache.json");
     let now_s = chrono::Utc::now().timestamp();
     if let Some(hit) = CACHE.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| Cache::load(&path)).get(&key, now_s) {
-        return hit;
+        return (hit.clone(), status(Some(&hit), None));
     }
-    if ask && LOOKUPS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Lookups::default).start(&key, now_s) {
+    if !ask {
+        return (None, status(None, None));
+    }
+    let begin = LOOKUPS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Lookups::default).begin(&key, now_s);
+    if begin == Begin::Now {
         let song = song.clone();
         std::thread::spawn(move || {
             let reached = fetch_into(&crate::source::SystemRunner, &CACHE, &path, &song, now_s);
@@ -263,7 +293,7 @@ fn lookup(dir: &Path, song: &Owned, ask: bool) -> Option<Vec<Line>> {
             LOOKUPS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Lookups::default).done(&key, reached, end);
         });
     }
-    None
+    (None, status(None, Some(begin)))
 }
 
 /// The playing song and its lyrics: Noctis when its Local API says it plays (its own lines and
@@ -271,11 +301,16 @@ fn lookup(dir: &Path, song: &Owned, ask: bool) -> Option<Vec<Line>> {
 /// Windows or MPRIS reports, with lines from LRCLIB. A paused song is only looked up in the cache,
 /// so nothing is sent for a song nobody is playing.
 pub fn now(dir: &Path) -> Option<LyricsNow> {
-    let (song, playing, pos_ms, lines) = match crate::noctis::now().filter(|(n, _, _)| n.playing) {
+    let (song, playing, pos_ms, (lines, status)) = match crate::noctis::now().filter(|(n, _, _)| n.playing) {
         Some((n, lines, waiting)) => {
             let song = Owned { title: n.title, artist: n.artist, album: n.album, len_ms: n.len_ms };
-            let lines = lines.or_else(|| lookup(dir, &song, !waiting));
-            (song, true, Some(n.pos_ms), lines)
+            let found = match lines {
+                Some(l) => (Some(l), "found"),
+                // Noctis is still finding them: only the cache meanwhile.
+                None if waiting => (lookup(dir, &song, false).0, "looking"),
+                None => lookup(dir, &song, true),
+            };
+            (song, true, Some(n.pos_ms), found)
         }
         None => {
             let m = crate::media::now()?;
@@ -285,8 +320,9 @@ pub fn now(dir: &Path) -> Option<LyricsNow> {
         }
     };
     let key = song_key(&song.as_song());
+    let status = if lines.is_some() { "found" } else { status };
     let lines_id = CURRENT.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Current::default).set(&key, lines);
-    Some(LyricsNow { song: key, playing, pos_ms, lines_id })
+    Some(LyricsNow { song: key, playing, pos_ms, lines_id, status })
 }
 
 /// The lines of the last `now()`.
@@ -376,14 +412,34 @@ mod tests {
     #[test]
     fn lookups_one_at_a_time_and_back_off_after_failure() {
         let mut q = Lookups::default();
-        assert!(q.start("k", 0));
-        assert!(!q.start("k", 1)); // still running
+        assert_eq!(q.begin("k", 0), Begin::Now);
+        assert_ne!(q.begin("k", 1), Begin::Now); // still running
         q.done("k", false, 1);
-        assert!(!q.start("k", 30)); // failed a moment ago
-        assert!(q.start("k", 62));
+        assert_ne!(q.begin("k", 30), Begin::Now); // failed a moment ago
+        assert_eq!(q.begin("k", 62), Begin::Now);
         q.done("k", true, 62);
-        assert!(q.start("k", 63));
-        assert!(q.start("other", 63));
+        assert_eq!(q.begin("k", 63), Begin::Now);
+        assert_eq!(q.begin("other", 63), Begin::Now);
+    }
+
+    #[test]
+    fn lookups_say_looking_then_offline_after_failure() {
+        let mut q = Lookups::default();
+        assert_eq!(q.begin("k", 0), Begin::Now);
+        assert_eq!(q.begin("k", 1), Begin::Running);
+        q.done("k", false, 1);
+        assert_eq!(q.begin("k", 30), Begin::Failed);
+        assert_eq!(q.begin("k", 62), Begin::Now);
+    }
+
+    #[test]
+    fn status_names_what_settings_shows() {
+        assert_eq!(status(Some(&Some(vec![l(0, "x")])), None), "found");
+        assert_eq!(status(Some(&None), None), "none");
+        assert_eq!(status(None, None), "paused");
+        assert_eq!(status(None, Some(Begin::Now)), "looking");
+        assert_eq!(status(None, Some(Begin::Running)), "looking");
+        assert_eq!(status(None, Some(Begin::Failed)), "offline");
     }
 
     #[test]

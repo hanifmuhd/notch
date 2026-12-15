@@ -28,4 +28,16 @@ function isFresh(clock, now) {
   return !!clock && now - clock.at <= 5000;
 }
 
-if (typeof module !== 'undefined') module.exports = { lineAt, clockNext, clockMs, isFresh };
+/** What Settings says about the playing song's lyrics, from a `lyrics_now` answer (null: nothing plays). */
+function statusText(answer) {
+  if (!answer) return 'Nothing is playing.';
+  return {
+    found: 'Showing timed lyrics for the playing song.',
+    looking: 'Looking up lyrics for the playing song…',
+    none: 'No timed lyrics found for this song. Not every song has them.',
+    offline: "Couldn't reach LRCLIB. Trying again in a minute.",
+    paused: 'The song is paused. Lyrics are looked up once it plays.',
+  }[answer.status] || '';
+}
+
+if (typeof module !== 'undefined') module.exports = { lineAt, clockNext, clockMs, isFresh, statusText };
