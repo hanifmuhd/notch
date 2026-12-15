@@ -985,6 +985,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 $('#open-settings').addEventListener('click', () => call('open_settings'));
+// Lyrics on or off from the Music page, without a trip to Settings; the save comes back as settings-changed.
+$('#pc-lyrics').addEventListener('click', async () => {
+  const st = await call('get_settings');
+  if (st) await invoke('save_settings', { settings: { ...st, lyrics_on: !st.lyrics_on } }).catch((e) => console.error('save_settings', e));
+});
 $('#refresh').addEventListener('click', () => call('refresh_now'));
 $('#install').addEventListener('click', () => call('install_claude'));
 $('#login').addEventListener('click', () => call('login_claude'));
@@ -1042,6 +1047,7 @@ async function followSettings() {
   animateOn = s.animate !== false;
   keepPeek = !!s.keep_peek;
   lyricsOn = !!s.lyrics_on;
+  $('#pc-lyrics').setAttribute('aria-pressed', String(!!s.lyrics_on));
   lyricsEl.style.setProperty('--lyrics-bg', String((s.lyrics_bg ?? 65) / 100));
   movable = !!s.movable;
   notch.classList.toggle('is-movable', movable);

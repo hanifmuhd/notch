@@ -245,6 +245,11 @@ button { font: inherit; color: inherit; }
 .np__btn--play { background: var(--ink); color: var(--black); }
 .np__btn--play:hover { background: #fff; }
 .np__btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+.np__lyr { margin-left: auto; height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--hover); color: var(--ink-muted);
+  font: 600 12.5px var(--font); cursor: pointer; transition: background-color 120ms var(--out), color 120ms var(--out); }
+.np__lyr:hover { background: var(--hover-strong); color: var(--ink); }
+.np__lyr[aria-pressed="true"] { background: var(--cream); color: var(--black); } /* on, like a chosen segment in Settings */
+.np__lyr:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .np__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sessions__none, .music__none { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
 .sessions__none[hidden], .music__none[hidden] { display: none; }
