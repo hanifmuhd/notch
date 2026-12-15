@@ -25,6 +25,13 @@
   --white-15: #ffffff26;
   --white-12: #ffffff1f;
   --art: #1c1c1e;
+  /* type scale: six sizes, each one a job */
+  --fs-xs: 11px;  /* chart axis, tiny labels */
+  --fs-s: 12px;   /* hints, secondary lines */
+  --fs-m: 13px;   /* body rows, tabs */
+  --fs-l: 15px;   /* numbers you read first, the sung lyric */
+  --fs-xl: 20px;  /* page titles, prayer time, temperature */
+  --fs-xxl: 26px; /* the usage dial */
   /* semantic: surfaces and lines */
   --track-strong: var(--white-24); /* lip track, scrollbars */
   --line-strong: var(--white-20);

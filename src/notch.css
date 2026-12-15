@@ -27,7 +27,7 @@
 
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
 html { -webkit-font-smoothing: antialiased; }
-body { color: var(--ink); font-family: var(--font); font-size: 13px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+body { color: var(--ink); font-family: var(--font); font-size: var(--fs-m); line-height: 1.4; font-variant-numeric: tabular-nums; }
 button { font: inherit; color: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
@@ -47,7 +47,7 @@ button { font: inherit; color: inherit; }
   position: relative; display: flex; align-items: center; justify-content: space-between; gap: 18px;
   min-width: 196px; height: var(--closed-h); padding: 0 14px; box-sizing: border-box;
   background: var(--surface); border: 0; border-radius: 0 0 var(--closed-r) var(--closed-r);
-  font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  font-size: var(--fs-m); font-weight: 700; white-space: nowrap; cursor: pointer;
   transition: opacity 180ms var(--out), box-shadow 600ms;
 }
 .pill:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
@@ -56,7 +56,7 @@ button { font: inherit; color: inherit; }
 .ear { display: inline-flex; align-items: center; gap: 7px; }
 .ear__pct.is-alert, .ear__count.is-alert { color: var(--alert); }
 .ear__pct.is-full, .ear__count.is-full { color: var(--danger); }
-.ear__week { font-size: 12px; font-weight: 700; color: var(--week); margin-left: 6px; }
+.ear__week { font-size: var(--fs-s); font-weight: 700; color: var(--week); margin-left: 6px; }
 .ear__week.is-alert { color: var(--alert); }
 .ear__week.is-full { color: var(--danger); }
 .ear__count { color: var(--ink-muted); font-weight: 600; }
@@ -115,10 +115,10 @@ button { font: inherit; color: inherit; }
 .dial[hidden] { display: none; }
 .dial__ring { position: absolute; inset: 0; }
 .dial__mid { position: relative; display: flex; flex-direction: column; align-items: center; }
-.dial__pct { font-size: 26px; font-weight: 700; line-height: 1; letter-spacing: -.01em; }
+.dial__pct { font-size: var(--fs-xxl); font-weight: 700; line-height: 1; letter-spacing: -.01em; }
 .dial__pct.is-alert { color: var(--alert); }
 .dial__pct.is-full { color: var(--danger); }
-.dial__sub { margin-top: 4px; font-size: 11px; font-weight: 600; color: var(--ink-muted); }
+.dial__sub { margin-top: 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-muted); }
 
 /* Usage page (usage history spec 5.5): small rings beside the two lines, then the week */
 .usage-top { display: flex; align-items: center; gap: 14px; }
@@ -127,7 +127,7 @@ button { font: inherit; color: inherit; }
 .usage-top .lines { margin-top: 0; flex: 1; min-width: 0; }
 .hist { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .hist[hidden] { display: none; }
-.hist__say { margin: 0 0 8px; font-size: 13px; font-weight: 600; text-wrap: pretty; }
+.hist__say { margin: 0 0 8px; font-size: var(--fs-m); font-weight: 600; text-wrap: pretty; }
 .hist__say.is-ok b { color: var(--week); }
 .hist__say.is-alert { color: var(--alert); }
 .hist__say.is-full { color: var(--danger); }
@@ -139,18 +139,18 @@ button { font: inherit; color: inherit; }
 .hist__bar.is-today { fill-opacity: .55; } /* the day isn't over */
 .hist__bar.is-off { fill: none; stroke: var(--week); stroke-width: 1.5; stroke-dasharray: 3 2; } /* holds days with no reading: not one heavy day */
 .hist__future { fill: none; stroke: var(--line-strong); stroke-dasharray: 3 3; }
-.hist__axis { fill: var(--ink-muted); font: 600 11px var(--font); }
+.hist__axis { fill: var(--ink-muted); font: 600 var(--fs-xs) var(--font); }
 .hist__axis.is-today { fill: var(--ink); }
-.hist__axis.is-off { fill: var(--ink-muted); font-size: 11px; }
+.hist__axis.is-off { fill: var(--ink-muted); font-size: var(--fs-xs); }
 .hist__pace-label { pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
-.hist__peak { fill: var(--ink); font: 700 10.5px var(--font); }
+.hist__peak { fill: var(--ink); font: 700 var(--fs-xs) var(--font); }
 .hist__hit { fill: transparent; }
 /* this session by project: name, a thin bar in the session colour, the share */
 .byproj { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .byproj[hidden] { display: none; }
-.byproj__title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.byproj__title { margin: 0 0 6px; font-size: var(--fs-s); font-weight: 600; color: var(--ink-muted); }
 .byproj__list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.byproj__row { display: grid; grid-template-columns: 96px 1fr 34px; align-items: center; gap: 10px; font-size: 12.5px; }
+.byproj__row { display: grid; grid-template-columns: 96px 1fr 34px; align-items: center; gap: 10px; font-size: var(--fs-m); }
 .byproj__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .byproj__row.is-others .byproj__name { color: var(--ink-muted); }
 .byproj__bar { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
@@ -160,16 +160,16 @@ button { font: inherit; color: inherit; }
 /* one line per limit */
 .lines { margin-top: 14px; display: grid; gap: 6px; }
 .lines[hidden] { display: none; }
-.line { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.line { display: flex; align-items: center; gap: 8px; font-size: var(--fs-m); }
 .line__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .line__dot.is-session { background: var(--session); }
 .line__dot.is-week { background: var(--week); }
 .line__name { color: var(--ink); }
-.line__pct { font-size: 15px; font-weight: 700; } /* the page's main answer */
+.line__pct { font-size: var(--fs-l); font-weight: 700; } /* the page's main answer */
 .line__pct.is-alert { color: var(--alert); }
 .line__pct.is-full { color: var(--danger); }
 .line__when { margin-left: auto; color: var(--ink-muted); text-align: right; } /* a wrapped line still ends at the edge */
-.runs { margin: 0; font-size: 12px; color: var(--alert); }
+.runs { margin: 0; font-size: var(--fs-s); color: var(--alert); }
 
 /* prayer times (prayer spec 5.2): the next prayer, a line since the previous one, today's five */
 /* pages (usage history spec 5.4): the names along the top; the current one in ink, underlined */
@@ -177,7 +177,7 @@ button { font: inherit; color: inherit; }
    that slides to the page you pick (centred tabs design). */
 .tabs { position: relative; display: flex; justify-content: center; gap: 8px; margin: -4px 0 12px; }
 .tabs[hidden] { display: none; }
-.tab { padding: 4px 6px 9px; border: 0; background: none; font: 600 12.5px var(--font); color: var(--ink-faint); cursor: pointer; transition: color 150ms var(--out); }
+.tab { padding: 4px 6px 9px; border: 0; background: none; font: 600 var(--fs-m) var(--font); color: var(--ink-faint); cursor: pointer; transition: color 150ms var(--out); }
 .tab[hidden] { display: none; }
 .tab:hover { color: var(--ink-muted); }
 .tab[aria-selected="true"] { color: var(--ink); }
@@ -191,21 +191,21 @@ button { font: inherit; color: inherit; }
 .pc__sec { margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
 .pc__sec:first-child, .pc__sec[hidden] + .pc__sec { border-top: 0; padding-top: 0; }
 .pc__sec[hidden] { display: none; }
-.pc__row { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 13px; }
+.pc__row { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: var(--fs-m); }
 .pc__row span { color: var(--ink-muted); }
 .pc__bar { height: 4px; margin-top: 6px; border-radius: 2px; background: var(--track); overflow: hidden; }
 .pc__bar i { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
 .pc__bar.is-low i { background: var(--alert); }
 .pc__three { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 8px; }
-.pc__three p { margin: 0; font-size: 12px; color: var(--ink-muted); }
-.pc__three b { display: block; font-size: 15px; color: var(--ink); }
-.pc__k { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.pc__three p { margin: 0; font-size: var(--fs-s); color: var(--ink-muted); }
+.pc__three b { display: block; font-size: var(--fs-l); color: var(--ink); }
+.pc__k { margin: 0 0 4px; font-size: var(--fs-s); font-weight: 600; color: var(--ink-muted); }
 .pc__wx { display: flex; align-items: baseline; gap: 10px; margin: 0 0 2px; }
-.pc__wx b { font-size: 22px; }
-.pc__wx span { font-size: 13px; color: var(--ink-muted); }
-.pc__note { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
+.pc__wx b { font-size: var(--fs-xl); }
+.pc__wx span { font-size: var(--fs-m); color: var(--ink-muted); }
+.pc__note { margin: 0; font-size: var(--fs-m); color: var(--ink-muted); }
 .pc__note[hidden], .pc__wx[hidden], .pc__row[hidden] { display: none; }
-.pc__cap { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; }
+.pc__cap { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: var(--fs-m); }
 .pc__dots { display: flex; gap: 4px; flex: none; margin-top: 5px; } /* centred on the first line when the names wrap */
 .pc__dots i { display: none; width: 8px; height: 8px; border-radius: 50%; }
 .pc__cap.has-mic .pc__mic { display: block; background: var(--cream); } /* white like Windows' own mic sign; amber means "needs you" */
@@ -216,7 +216,7 @@ button { font: inherit; color: inherit; }
 .np__note { width: 26px; height: 26px; color: var(--ink-faint); }
 .np__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .np__art img[hidden] { display: none; }
-.np__title { margin: 1px 0 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np__title { margin: 1px 0 0; font-size: var(--fs-l); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np__k { display: flex; align-items: center; gap: 8px; }
 /* a player's name can be one long id when Windows has no name for it: one line, cut with "…" */
 .np__state { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -235,7 +235,7 @@ button { font: inherit; color: inherit; }
 .notch.is-open .is-playing .np__wave i:nth-child(3) { animation-duration: 1150ms; animation-delay: -350ms; }
 .notch.is-open .is-playing .np__wave i:nth-child(4) { animation-duration: 1050ms; animation-delay: -800ms; }
 @keyframes eq { 0%, 100% { transform: scaleY(.3); } 22% { transform: scaleY(.95); } 45% { transform: scaleY(.5); } 70% { transform: scaleY(1); } }
-.np__artist { margin: 0; font-size: 13px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np__artist { margin: 0; font-size: var(--fs-m); color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np__artist:empty { display: none; }
 .np__btns { display: flex; gap: 6px; margin-top: 8px; }
 .np__btn { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--hover); color: var(--ink); display: grid; place-items: center; cursor: pointer; transition: background-color 120ms var(--out), transform 120ms var(--out); }
@@ -246,36 +246,36 @@ button { font: inherit; color: inherit; }
 .np__btn--play:hover { background: #fff; }
 .np__btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
 .np__lyr { margin-left: auto; height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--hover); color: var(--ink-muted);
-  font: 600 12.5px var(--font); cursor: pointer; transition: background-color 120ms var(--out), color 120ms var(--out); }
+  font: 600 var(--fs-m) var(--font); cursor: pointer; transition: background-color 120ms var(--out), color 120ms var(--out); }
 .np__lyr:hover { background: var(--hover-strong); color: var(--ink); }
 .np__lyr[aria-pressed="true"] { background: var(--cream); color: var(--black); } /* on, like a chosen segment in Settings */
 .np__lyr:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .np__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.sessions__none, .music__none { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
+.sessions__none, .music__none { margin: 0; font-size: var(--fs-m); color: var(--ink-muted); }
 .sessions__none[hidden], .music__none[hidden] { display: none; }
 .prayer { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .prayer[hidden], #prayer-body[hidden] { display: none; }
-.prayer__title { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prayer__off { margin: 0; font-size: 12px; color: var(--ink-muted); }
-.prayer__note { margin: 0 0 6px; font-size: 12px; color: var(--ink-muted); }
+.prayer__title { margin: 0 0 4px; font-size: var(--fs-s); font-weight: 600; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prayer__off { margin: 0; font-size: var(--fs-s); color: var(--ink-muted); }
+.prayer__note { margin: 0 0 6px; font-size: var(--fs-s); color: var(--ink-muted); }
 .prayer__next { display: flex; align-items: baseline; gap: 8px; margin: 0; }
-.prayer__name, .prayer__time { font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
+.prayer__name, .prayer__time { font-size: var(--fs-xl); font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
 .prayer__time { color: var(--week); }
-.prayer__in { margin-left: auto; font-size: 12.5px; color: var(--ink-muted); }
+.prayer__in { margin-left: auto; font-size: var(--fs-m); color: var(--ink-muted); }
 .prayer__bar { height: 3px; margin: 8px 0 10px; border-radius: 2px; background: var(--track); overflow: hidden; }
 .prayer__bar i { display: block; height: 100%; transform: scaleX(0); transform-origin: 0; border-radius: inherit; background: var(--week); transition: transform 600ms var(--out); }
 .prayer__times { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; padding: 0; list-style: none; text-align: center; }
-.prayer__times li { display: flex; flex-direction: column; font-size: 11px; color: var(--ink-muted); }
-.prayer__times b { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.prayer__times li { display: flex; flex-direction: column; font-size: var(--fs-xs); color: var(--ink-muted); }
+.prayer__times b { font-size: var(--fs-m); font-weight: 700; color: var(--ink); }
 .prayer__times .is-past, .prayer__times .is-past b { color: var(--ink-faint); }
 .prayer__times .is-next, .prayer__times .is-next b { color: var(--week); }
 
 /* sessions */
 .sessions { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .sessions[hidden] { display: none; }
-.sessions__title { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.sessions__title { margin: 0 0 4px; font-size: var(--fs-s); font-weight: 600; color: var(--ink-muted); }
 .sessions__list { margin: 0 -6px; padding: 0 6px; /* room for a row's 6 px hover edge, so it never scrolls sideways */ list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--track-strong) transparent; }
-.session { display: flex; align-items: baseline; gap: 12px; min-height: 24px; font-size: 12.5px; }
+.session { display: flex; align-items: baseline; gap: 12px; min-height: 24px; font-size: var(--fs-m); }
 /* a row with a noted window is a button: the whole row brings that window forward (jump spec) */
 .session__jump { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; margin: 0 -6px; padding: 3px 6px;
   border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -291,7 +291,7 @@ button { font: inherit; color: inherit; }
 .session__age { min-width: 3ch; text-align: right; color: var(--ink-muted); }
 
 /* footer */
-.panel__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: var(--ink-muted); }
+.panel__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: var(--fs-s); color: var(--ink-muted); }
 .panel__actions { display: flex; gap: 2px; margin: 0 -10px 0 auto; } /* auto: the gear keeps its corner when the time is hidden */
 /* The time of the last usage reading and its refresh belong to Usage; other pages keep only the gear. */
 .panel__foot [hidden] { display: none; }
@@ -306,11 +306,11 @@ button { font: inherit; color: inherit; }
 .icon-btn[aria-busy="true"] svg { animation: spin 900ms linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.notice { margin: 0 0 6px; font-size: 13px; }
+.notice { margin: 0 0 6px; font-size: var(--fs-m); }
 .notice[hidden] { display: none; }
 .notice__title { margin: 0; }
 .notice__acts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 2px 0 0; }
-.notice__hint { margin: 2px 0 0; font-size: 12px; color: var(--ink-muted); text-wrap: pretty; }
+.notice__hint { margin: 2px 0 0; font-size: var(--fs-s); color: var(--ink-muted); text-wrap: pretty; }
 .link-btn { padding: 4px 0; background: none; border: 0; text-align: left; cursor: pointer; text-decoration: underline 1px var(--week); text-underline-offset: 4px; }
 .link-btn:hover { color: var(--week); }
 .link-btn:disabled { cursor: default; text-decoration: none; color: var(--ink-muted); }
@@ -427,8 +427,8 @@ button { font: inherit; color: inherit; }
 .lyrics.is-on { opacity: 1; visibility: visible; transition: opacity 200ms var(--out), transform var(--morph) var(--spring); }
 .notch.is-peek ~ .lyrics { transform: translate(-50%, var(--closed-h)); } /* under the peek while it shows */
 .lyrics__now, .lyrics__next { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lyrics__now { font-size: 14px; font-weight: 700; line-height: 20px; }
-.lyrics__next { font-size: 12px; font-weight: 500; line-height: 17px; color: var(--ink-soft); }
+.lyrics__now { font-size: var(--fs-l); font-weight: 700; line-height: 20px; }
+.lyrics__next { font-size: var(--fs-s); font-weight: 500; line-height: 17px; color: var(--ink-soft); }
 .lyrics__next:empty { display: none; }
 
 /* ---------- reduced motion: no spring, no blur, no breathing ---------- */
