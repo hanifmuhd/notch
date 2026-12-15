@@ -11,6 +11,7 @@ mod hooks;
 mod lyrics;
 mod media;
 mod monitors;
+mod noctis;
 mod pace;
 mod pc;
 mod placement;
