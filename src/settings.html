@@ -20,7 +20,7 @@
     <button class="nav__item" type="button" data-group="pc">PC</button>
     <button class="nav__item" type="button" data-group="lyrics">Lyrics</button>
     <button class="nav__item" type="button" data-group="about">About</button>
-    <p class="nav__note">Changes save as you make them.</p>
+    <p class="nav__note" id="save-note" role="alert">Changes save as you make them.</p>
   </nav>
 
   <main class="pane">
@@ -57,7 +57,7 @@
       <div class="setting" role="group" aria-labelledby="s-tasks-label" aria-describedby="s-tasks-needs">
         <span class="setting__group" id="s-tasks-label">Task alerts</span>
         <p class="setting__hint" id="s-tasks-needs">From Claude Code on Windows and in WSL, in a terminal or in the Claude app's Code tab. Chats on claude.ai in a browser, or in the Claude app's chat, can't send these alerts.</p>
-        <label class="check"><input type="checkbox" role="switch" id="s-task-alerts" disabled><span>Show when Claude needs you</span></label>
+        <label class="check"><input type="checkbox" id="s-task-alerts" disabled><span>Show when Claude needs you</span></label>
         <p class="setting__hint" id="s-task-hint" hidden></p>
         <label class="check"><input type="checkbox" id="s-task-finished"><span>Also when a task finishes</span></label>
       </div>
@@ -70,7 +70,7 @@
 
     <section class="group" id="g-prayer" aria-labelledby="h-prayer" hidden>
       <h1 id="h-prayer">Prayer</h1>
-      <label class="check"><input type="checkbox" role="switch" id="s-prayer-on"><span>Prayer times</span></label>
+      <label class="check"><input type="checkbox" id="s-prayer-on"><span>Prayer times</span></label>
       <div class="setting__row" data-prayer-only>
         <label for="s-zone">Zone</label>
         <select class="select select--wide" id="s-zone"></select>
@@ -128,6 +128,7 @@
             <label><input type="radio" name="finished_sound" value="bell"><span>Bell</span></label>
             <label><input type="radio" name="finished_sound" value="off"><span>Off</span></label>
           </span>
+          <button class="link-btn" type="button" data-play="bell" id="s-finished-play" aria-label="Play the Claude finishes sound">Play</button>
         </span>
       </div>
       <div class="sound" data-kind="azan">
@@ -176,11 +177,11 @@
       <h1 id="h-lyrics">Lyrics</h1>
       <label class="check"><input type="checkbox" id="s-lyrics" aria-describedby="s-lyrics-hint"><span>Show lyrics at the notch</span></label>
       <p class="setting__hint" id="s-lyrics-status" role="status" hidden></p>
-      <div class="setting">
+      <p class="setting__hint" id="s-lyrics-hint">Lyrics come from Noctis when it plays, otherwise from LRCLIB, which gets the song's title, artist, album and length. The words never catch the pointer.</p>
+      <div class="setting" id="s-lyrics-bg-row">
         <div class="setting__head"><label for="s-lyrics-bg">Background</label><output class="setting__value" for="s-lyrics-bg" id="s-lyrics-bg-out">65%</output></div>
         <input class="range" id="s-lyrics-bg" type="range" min="0" max="90" step="5" value="65">
       </div>
-      <p class="setting__hint" id="s-lyrics-hint">Lyrics come from Noctis when it plays, otherwise from LRCLIB, which gets the song's title, artist, album and length. The words never catch the pointer.</p>
       <p class="setting__hint">For Noctis, turn on Local API in Noctis under Settings,&nbsp;Account&nbsp;&amp;&nbsp;Devices.</p>
     </section>
 

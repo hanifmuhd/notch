@@ -25,6 +25,9 @@ button { font: inherit; color: inherit; }
 .group > .setting__hint { margin-top: 10px; }
 /* A hint belongs to the control above it: tucked under it, with more room before the next one. */
 .group > .check + .setting__hint { margin-top: -2px; }
+.group > .check + .setting__hint, .group > .check + .setting__hint + .setting__hint { padding-left: 24px; } /* under the label, past the box */
+#s-lyrics-status { color: var(--ink); } /* the song's state, not help text */
+#s-lyrics-status.is-error, .nav__note.is-error { color: var(--alert); }
 .group > .setting__hint + .check, .group > .setting__hint + .setting { margin-top: 16px; }
 
 .link-btn { padding: 4px 0; background: none; border: 0; text-align: left; cursor: pointer; text-decoration: underline 1px var(--week); text-underline-offset: 4px; }
@@ -42,7 +45,7 @@ button { font: inherit; color: inherit; }
 
 .setting + .setting { margin-top: 12px; }
 .setting__head { display: flex; justify-content: space-between; align-items: baseline; }
-.setting__head label, .setting__row > label, .setting__row > span:first-child, .setting__group { font-size: 13px; color: var(--ink-muted); }
+.setting__head label, .setting__row > label, .setting__row > span:first-child, .setting__group { font-size: 13px; color: var(--ink); } /* labels in full ink, hints muted */
 .setting__group { display: block; }
 .setting__row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 32px; }
 .setting__value { font-size: 18px; font-weight: 700; }
@@ -74,7 +77,8 @@ button { font: inherit; color: inherit; }
 .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--week); cursor: pointer; }
 .check input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .range { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 30px; margin: 0; background: transparent; cursor: pointer; }
-.range::-webkit-slider-runnable-track { height: 6px; background: var(--track); border-radius: 3px; }
+.range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; /* filled part, then a track that reaches 3:1 on black */
+  background: linear-gradient(to right, var(--week) var(--v, 0%), var(--white-24) var(--v, 0%)); }
 .range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; background: var(--cream); border: 0; border-radius: 50%; }
 .range:focus-visible { outline: none; }
 .range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--focus); outline-offset: 2px; }

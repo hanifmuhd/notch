@@ -107,11 +107,23 @@ function renderSettings(screens) {
   $('#s-lyrics').checked = settings.lyrics_on;
   $('#s-lyrics-bg').value = settings.lyrics_bg;
   $('#s-lyrics-bg-out').textContent = settings.lyrics_bg + '%';
+  $('#s-lyrics-bg-row').hidden = !settings.lyrics_on; // like Prayer: its parts show only while it is on
+  $('#s-finished-play').disabled = settings.finished_sound === 'off';
+  for (const r of document.querySelectorAll('.range')) fillRange(r);
   lyricsStatus(); // after a load or a save, so the line follows the switch
   for (const key of ['session', 'week']) {
     $(`#t-${key}`).value = settings[key + '_threshold'];
     $(`[data-out="${key}"]`).textContent = settings[key + '_threshold'] + '%';
   }
+}
+
+// The note under the nav keeps its promise: it says so when a change did not save.
+const SAVE_NOTE = 'Changes save as you make them.';
+function saveNote(error) {
+  const n = $('#save-note');
+  if (!error && n.textContent === SAVE_NOTE) return; // nothing to take back, nothing to announce
+  n.textContent = error || SAVE_NOTE;
+  n.classList.toggle('is-error', !!error);
 }
 
 async function save(patch) {
@@ -120,10 +132,12 @@ async function save(patch) {
   renderSettings();
   try {
     await invoke('save_settings', { settings });
+    saveNote(null);
   } catch (e) {
     console.error('save_settings', e);
     settings = (await call('get_settings')) || settings;
     renderSettings();
+    saveNote("Couldn't save that change. Try again.");
   }
 }
 
@@ -159,6 +173,7 @@ function lyricsStatus() {
   if (!on) return;
   const ask = () => invoke('lyrics_now').then((a) => {
     const text = statusText(a);
+    out.classList.toggle('is-error', !!a && a.status === 'offline');
     if (out.textContent !== text) out.textContent = text; // the same words are not spoken again
   }).catch(() => {});
   ask();
@@ -254,7 +269,8 @@ for (const box of document.querySelectorAll('.sound')) {
       await loadFiles();
       save({ [SOUND_KEY[kind]]: 'file' });
     } catch (e) {
-      soundError(kind, String(e));
+      console.error('save_sound', e);
+      soundError(kind, "Couldn't store that file. Try another one.");
     }
   });
   box.querySelector('[data-remove]').addEventListener('click', async () => {
@@ -279,9 +295,11 @@ function showTaskAlerts(t, error) {
   taskHint.hidden = !hint;
 }
 
+const CLAUDE_FILE_ERR = "Couldn't change Claude Code's settings file. If you use Claude Code in WSL, check that WSL is running.";
+
 async function loadTaskAlerts() {
   taskSwitch.disabled = true;
-  try { showTaskAlerts(await invoke('get_task_alerts')); } catch (e) { showTaskAlerts(null, String(e)); }
+  try { showTaskAlerts(await invoke('get_task_alerts')); } catch (e) { console.error('get_task_alerts', e); showTaskAlerts(null, CLAUDE_FILE_ERR); }
 }
 
 taskSwitch.addEventListener('change', async () => {
@@ -290,7 +308,8 @@ taskSwitch.addEventListener('change', async () => {
   try { showTaskAlerts(await invoke('set_task_alerts', { on })); } catch (e) {
     taskSwitch.checked = !on;
     taskSwitch.disabled = false;
-    taskHint.textContent = String(e);
+    console.error('set_task_alerts', e);
+    taskHint.textContent = CLAUDE_FILE_ERR;
     taskHint.hidden = false;
   }
 });
@@ -348,3 +367,9 @@ window.__TAURI__.app.getVersion().then((v) => { $('#s-version').textContent = `V
   distros = (await call('list_distros')) || [];
   if (settings) renderSettings();
 })();
+
+// The part of a slider before its thumb is filled, so its value shows at a glance.
+function fillRange(r) {
+  r.style.setProperty('--v', ((r.value - r.min) / (r.max - r.min)) * 100 + '%');
+}
+for (const r of document.querySelectorAll('.range')) r.addEventListener('input', () => fillRange(r));
