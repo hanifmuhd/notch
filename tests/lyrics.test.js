@@ -2,7 +2,7 @@
 // between the 2 s answers. Run: node --test tests/*.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lineAt, clockNext, clockMs } = require('../src/lyrics.js');
+const { lineAt, clockNext, clockMs, isFresh } = require('../src/lyrics.js');
 
 const lines = [{ ms: 1000, text: 'a' }, { ms: 3000, text: 'b' }];
 
@@ -40,4 +40,11 @@ test('clock_resets_on_new_song', () => {
   assert.equal(clockMs(c, 71000), 1000);
   c = clockNext(c, { song: 'u', playing: true, pos_ms: 30000 }, 80000);
   assert.equal(clockMs(c, 80000), 30000);
+});
+
+test('clock_goes_stale_without_answers', () => {
+  const c = clockNext(null, { song: 's', playing: true, pos_ms: 1000 }, 0);
+  assert.equal(isFresh(c, 4000), true);
+  assert.equal(isFresh(c, 6001), false);
+  assert.equal(isFresh(null, 0), false);
 });

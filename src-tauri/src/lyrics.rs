@@ -189,44 +189,104 @@ pub struct LyricsNow {
 
 static CURRENT: std::sync::Mutex<Option<Current>> = std::sync::Mutex::new(None);
 static CACHE: std::sync::Mutex<Option<Cache>> = std::sync::Mutex::new(None);
+static LOOKUPS: std::sync::Mutex<Option<Lookups>> = std::sync::Mutex::new(None);
 
-/// A song's lines from the cache file (`dir/lyrics-cache.json`), else from LRCLIB, kept.
-fn lookup(runner: &dyn Runner, dir: &Path, song: &Song) -> Option<Vec<Line>> {
-    let key = song_key(song);
-    let path = dir.join("lyrics-cache.json");
-    let now_s = chrono::Utc::now().timestamp();
-    {
-        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(hit) = cache.get_or_insert_with(|| Cache::load(&path)).get(&key, now_s) {
-            return hit;
+/// A song's words owned, for a lookup that runs on its own thread.
+#[derive(Clone)]
+pub struct Owned {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub len_ms: Option<u64>,
+}
+
+impl Owned {
+    pub fn as_song(&self) -> Song<'_> {
+        Song { title: &self.title, artist: &self.artist, album: &self.album, len_ms: self.len_ms }
+    }
+}
+
+/// After LRCLIB could not be reached for a song, it is not asked again for this long, so an
+/// offline PC (or an LRCLIB outage) does not start curl on every tick.
+const BACKOFF_S: i64 = 60;
+
+/// Which songs are being looked up now, and when a lookup last failed.
+#[derive(Default)]
+pub struct Lookups {
+    running: std::collections::HashSet<String>,
+    failed: HashMap<String, i64>,
+}
+
+impl Lookups {
+    /// True when a lookup for `key` should start now (none running, no recent failure).
+    pub fn start(&mut self, key: &str, now_s: i64) -> bool {
+        if self.running.contains(key) || self.failed.get(key).is_some_and(|&at| now_s - at < BACKOFF_S) {
+            return false;
+        }
+        self.failed.remove(key);
+        self.running.insert(key.to_string())
+    }
+
+    pub fn done(&mut self, key: &str, reached: bool, now_s: i64) {
+        self.running.remove(key);
+        if !reached {
+            self.failed.insert(key.to_string(), now_s);
         }
     }
-    let found = lrclib(runner, song).ok()?; // unreachable: asked again on the next tick
-    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    let cache = cache.get_or_insert_with(|| Cache::load(&path));
-    cache.put(key, found.clone(), now_s);
-    let _ = cache.save(&path);
-    found
+}
+
+/// Asks LRCLIB and keeps the answer in `cache` and its file; false when LRCLIB was not reached.
+pub fn fetch_into(runner: &dyn Runner, cache: &std::sync::Mutex<Option<Cache>>, path: &Path, song: &Owned, now_s: i64) -> bool {
+    let Ok(found) = lrclib(runner, &song.as_song()) else { return false };
+    let mut cache = cache.lock().unwrap_or_else(|e| e.into_inner());
+    let cache = cache.get_or_insert_with(|| Cache::load(path));
+    cache.put(song_key(&song.as_song()), found, now_s);
+    let _ = cache.save(path);
+    true
+}
+
+/// A song's lines from the cache (`dir/lyrics-cache.json`). On a miss, and only when `ask` is
+/// true, LRCLIB is asked on another thread so the tick answers at once; a later tick finds the
+/// lines in the cache.
+fn lookup(dir: &Path, song: &Owned, ask: bool) -> Option<Vec<Line>> {
+    let key = song_key(&song.as_song());
+    let path = dir.join("lyrics-cache.json");
+    let now_s = chrono::Utc::now().timestamp();
+    if let Some(hit) = CACHE.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| Cache::load(&path)).get(&key, now_s) {
+        return hit;
+    }
+    if ask && LOOKUPS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Lookups::default).start(&key, now_s) {
+        let song = song.clone();
+        std::thread::spawn(move || {
+            let reached = fetch_into(&crate::source::SystemRunner, &CACHE, &path, &song, now_s);
+            let end = chrono::Utc::now().timestamp();
+            LOOKUPS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Lookups::default).done(&key, reached, end);
+        });
+    }
+    None
 }
 
 /// The playing song and its lyrics: Noctis when its Local API says it plays (its own lines and
-/// exact position), otherwise the player Windows or MPRIS reports, with lines from LRCLIB.
-pub fn now(runner: &dyn Runner, dir: &Path) -> Option<LyricsNow> {
-    let (song, playing, pos_ms, lines) = match crate::noctis::now().filter(|(n, _)| n.playing) {
-        Some((n, lines)) => {
-            let song = Song { title: &n.title, artist: &n.artist, album: &n.album, len_ms: n.len_ms };
-            let lines = lines.or_else(|| lookup(runner, dir, &song));
-            (song_key(&song), true, Some(n.pos_ms), lines)
+/// exact position; LRCLIB only once Noctis has had its moment to find them), otherwise the player
+/// Windows or MPRIS reports, with lines from LRCLIB. A paused song is only looked up in the cache,
+/// so nothing is sent for a song nobody is playing.
+pub fn now(dir: &Path) -> Option<LyricsNow> {
+    let (song, playing, pos_ms, lines) = match crate::noctis::now().filter(|(n, _, _)| n.playing) {
+        Some((n, lines, waiting)) => {
+            let song = Owned { title: n.title, artist: n.artist, album: n.album, len_ms: n.len_ms };
+            let lines = lines.or_else(|| lookup(dir, &song, !waiting));
+            (song, true, Some(n.pos_ms), lines)
         }
         None => {
             let m = crate::media::now()?;
-            let song = Song { title: &m.title, artist: &m.artist, album: &m.album, len_ms: m.len_ms };
-            let lines = lookup(runner, dir, &song);
-            (song_key(&song), m.playing, m.pos_ms, lines)
+            let song = Owned { title: m.title, artist: m.artist, album: m.album, len_ms: m.len_ms };
+            let lines = lookup(dir, &song, m.playing);
+            (song, m.playing, m.pos_ms, lines)
         }
     };
-    let lines_id = CURRENT.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Current::default).set(&song, lines);
-    Some(LyricsNow { song, playing, pos_ms, lines_id })
+    let key = song_key(&song.as_song());
+    let lines_id = CURRENT.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Current::default).set(&key, lines);
+    Some(LyricsNow { song: key, playing, pos_ms, lines_id })
 }
 
 /// The lines of the last `now()`.
@@ -311,6 +371,35 @@ mod tests {
     fn lrclib_unreachable_is_not_none_found() {
         let r = Replies(RefCell::default(), RefCell::new(vec![Err(RunError::Exit(6, String::new(), String::new()))]));
         assert!(lrclib(&r, &Song { title: "T", artist: "A", album: "", len_ms: None }).is_err());
+    }
+
+    #[test]
+    fn lookups_one_at_a_time_and_back_off_after_failure() {
+        let mut q = Lookups::default();
+        assert!(q.start("k", 0));
+        assert!(!q.start("k", 1)); // still running
+        q.done("k", false, 1);
+        assert!(!q.start("k", 30)); // failed a moment ago
+        assert!(q.start("k", 62));
+        q.done("k", true, 62);
+        assert!(q.start("k", 63));
+        assert!(q.start("other", 63));
+    }
+
+    #[test]
+    fn fetch_keeps_found_lines_and_skips_unreachable() {
+        let dir = std::env::temp_dir().join(format!("notch-lyrics-fetch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("lyrics-cache.json");
+        let cache = std::sync::Mutex::new(None);
+        let song = Owned { title: "T".into(), artist: "A".into(), album: String::new(), len_ms: None };
+        assert!(fetch_into(&replies(&[r#"[{"syncedLyrics":"[00:01.00]x"}]"#]), &cache, &path, &song, 100));
+        assert_eq!(Cache::load(&path).get(&song_key(&song.as_song()), 100), Some(Some(vec![l(1000, "x")])));
+        let other = Owned { title: "U".into(), ..song };
+        let down = Replies(RefCell::default(), RefCell::new(vec![Err(RunError::Timeout)]));
+        assert!(!fetch_into(&down, &cache, &path, &other, 100));
+        assert_eq!(Cache::load(&path).get(&song_key(&other.as_song()), 100), None);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

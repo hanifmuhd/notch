@@ -22,4 +22,10 @@ function clockMs(clock, now) {
   return clock.base + (clock.playing ? now - clock.at : 0);
 }
 
-if (typeof module !== 'undefined') module.exports = { lineAt, clockNext, clockMs };
+/** Answers come every 2 s: a clock not refreshed for 5 s (the panel was open, the notch hidden,
+ *  Notch busy) may belong to another song, so the words wait for the next answer. */
+function isFresh(clock, now) {
+  return !!clock && now - clock.at <= 5000;
+}
+
+if (typeof module !== 'undefined') module.exports = { lineAt, clockNext, clockMs, isFresh };

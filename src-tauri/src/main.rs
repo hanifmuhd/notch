@@ -1077,7 +1077,7 @@ fn lyrics_now(app: AppHandle, state: State<AppState>) -> Option<lyrics::LyricsNo
         return None;
     }
     let dir = app.path().app_config_dir().ok()?;
-    lyrics::now(&SystemRunner, &dir)
+    lyrics::now(&dir)
 }
 
 /// The timed lines, asked by the page only when `lines_id` changes.

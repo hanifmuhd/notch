@@ -45,30 +45,56 @@ pub fn read_api(json: &str) -> Option<Api> {
 /// A body bigger than this is not Noctis.
 const BODY_MAX: u64 = 1 << 20;
 
-/// One GET to Noctis (one request per connection, as its API wants); the body only on 200.
+/// Longest a whole request may take, so no process on that port can hold the lyrics tick.
+const DEADLINE: Duration = Duration::from_millis(1500);
+
+/// One GET to Noctis (one request per connection, as its API wants); the body only on 200. Stops
+/// reading once the body's `Content-Length` has arrived, in case the connection stays open.
 pub fn get(api: &Api, path: &str) -> Option<String> {
+    let end = Instant::now() + DEADLINE;
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, api.port));
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).ok()?;
-    s.set_read_timeout(Some(Duration::from_secs(1))).ok()?;
     s.set_write_timeout(Some(Duration::from_secs(1))).ok()?;
-    let req = format!("GET /api/v1{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {}\r\nConnection: close\r\n\r\n", api.token);
+    let req = format!("GET /api/v1{path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\nConnection: close\r\n\r\n", api.port, api.token);
     s.write_all(req.as_bytes()).ok()?;
     let mut raw = Vec::new();
-    s.take(BODY_MAX).read_to_end(&mut raw).ok()?;
+    let mut buf = [0u8; 8192];
+    loop {
+        let left = end.checked_duration_since(Instant::now()).filter(|d| !d.is_zero())?;
+        s.set_read_timeout(Some(left)).ok()?;
+        let n = s.read(&mut buf).ok()?;
+        raw.extend_from_slice(&buf[..n]);
+        if raw.len() as u64 > BODY_MAX {
+            return None;
+        }
+        if n == 0 || body_done(&raw) {
+            break;
+        }
+    }
     let text = String::from_utf8(raw).ok()?;
     let (head, body) = text.split_once("\r\n\r\n")?;
     let status = head.lines().next()?;
     if status.split_whitespace().nth(1) != Some("200") || head.to_ascii_lowercase().contains("transfer-encoding: chunked") {
         return None;
     }
-    let len = head.lines().find_map(|l| {
-        let (k, v) = l.split_once(':')?;
-        k.trim().eq_ignore_ascii_case("content-length").then(|| v.trim().parse::<usize>().ok()).flatten()
-    });
-    Some(match len {
+    Some(match content_length(head) {
         Some(n) => body.get(..n)?.to_string(),
         None => body.to_string(),
     })
+}
+
+fn content_length(head: &str) -> Option<usize> {
+    head.lines().find_map(|l| {
+        let (k, v) = l.split_once(':')?;
+        k.trim().eq_ignore_ascii_case("content-length").then(|| v.trim().parse::<usize>().ok()).flatten()
+    })
+}
+
+/// True once the headers and as many body bytes as `Content-Length` says have arrived.
+fn body_done(raw: &[u8]) -> bool {
+    let Some(at) = raw.windows(4).position(|w| w == b"\r\n\r\n") else { return false };
+    let head = String::from_utf8_lossy(&raw[..at]);
+    content_length(&head).is_some_and(|n| raw.len() >= at + 4 + n)
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -112,8 +138,9 @@ pub fn parse_now(body: &str) -> Option<NoctisNow> {
     })
 }
 
-/// `/lyrics/current`: the timed lines, only when Noctis has synced lyrics for the track.
-pub fn parse_lyrics(body: &str) -> Option<Vec<Line>> {
+/// `/lyrics/current`: the timed lines, only when Noctis has synced lyrics for `track_id` (right
+/// after a change it can still hold the last track's).
+pub fn parse_lyrics(body: &str, track_id: &str) -> Option<Vec<Line>> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct L {
@@ -123,6 +150,8 @@ pub fn parse_lyrics(body: &str) -> Option<Vec<Line>> {
     }
     #[derive(Deserialize)]
     struct Lyrics {
+        #[serde(rename = "trackId")]
+        track_id: Option<String>,
         available: bool,
         #[serde(default)]
         synced: bool,
@@ -131,7 +160,7 @@ pub fn parse_lyrics(body: &str) -> Option<Vec<Line>> {
     }
     let l: Lyrics = serde_json::from_str(body).ok()?;
     let lines: Vec<Line> = l.lines.into_iter().filter_map(|x| Some(Line { ms: x.start_ms?, text: x.text.trim().to_string() })).collect();
-    (l.available && l.synced && !lines.is_empty()).then_some(lines)
+    (l.available && l.synced && l.track_id.as_deref() == Some(track_id) && !lines.is_empty()).then_some(lines)
 }
 
 /// Noctis can find a track's lyrics a moment after it starts: a track without them is asked
@@ -141,20 +170,23 @@ const LATE_LYRICS: Duration = Duration::from_secs(10);
 /// The last track's lyrics: (track id, lines, when first asked).
 static LAST: Mutex<Option<(String, Option<Vec<Line>>, Instant)>> = Mutex::new(None);
 
-/// Noctis's track and its timed lines, or None when the API is off, Noctis is closed or nothing
-/// is loaded. Lyrics are fetched once per track.
-pub fn now() -> Option<(NoctisNow, Option<Vec<Line>>)> {
+/// Noctis's track, its timed lines, and whether Noctis may still find them (its first 10 s);
+/// None when the API is off, Noctis is closed or nothing is loaded. Lines are fetched once per track.
+pub fn now() -> Option<(NoctisNow, Option<Vec<Line>>, bool)> {
     let api = read_api(&std::fs::read_to_string(discovery_path()?).ok()?)?;
     let n = parse_now(&get(&api, "/now-playing")?)?;
-    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-    let known = last.as_ref().filter(|(id, lines, at)| *id == n.track_id && (lines.is_some() || at.elapsed() > LATE_LYRICS));
-    if let Some((_, lines, _)) = known {
-        return Some((n, lines.clone()));
-    }
-    let lines = get(&api, "/lyrics/current").and_then(|b| parse_lyrics(&b));
-    let at = last.as_ref().filter(|(id, _, _)| *id == n.track_id).map_or_else(Instant::now, |l| l.2);
-    *last = Some((n.track_id.clone(), lines.clone(), at));
-    Some((n, lines))
+    let first = {
+        let last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        match last.as_ref().filter(|(id, _, _)| *id == n.track_id) {
+            Some((_, lines, at)) if lines.is_some() || at.elapsed() > LATE_LYRICS => return Some((n, lines.clone(), false)),
+            Some((_, _, at)) => *at,
+            None => Instant::now(),
+        }
+    };
+    let lines = get(&api, "/lyrics/current").and_then(|b| parse_lyrics(&b, &n.track_id));
+    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some((n.track_id.clone(), lines.clone(), first));
+    let waiting = lines.is_none() && first.elapsed() <= LATE_LYRICS;
+    Some((n, lines, waiting))
 }
 
 #[cfg(test)]
@@ -190,9 +222,10 @@ mod tests {
     #[test]
     fn parse_lyrics_synced_only() {
         let two = r#"{"trackId":"t1","available":true,"synced":true,"lines":[{"startMs":1000,"endMs":2000,"text":"a","words":null},{"startMs":null,"text":"x"},{"startMs":2000,"text":"b"}]}"#;
-        assert_eq!(parse_lyrics(two), Some(vec![Line { ms: 1000, text: "a".into() }, Line { ms: 2000, text: "b".into() }]));
-        assert_eq!(parse_lyrics(&two.replace(r#""synced":true"#, r#""synced":false"#)), None);
-        assert_eq!(parse_lyrics(r#"{"trackId":"t1","available":false}"#), None);
+        assert_eq!(parse_lyrics(two, "t1"), Some(vec![Line { ms: 1000, text: "a".into() }, Line { ms: 2000, text: "b".into() }]));
+        assert_eq!(parse_lyrics(&two.replace(r#""synced":true"#, r#""synced":false"#), "t1"), None);
+        assert_eq!(parse_lyrics(r#"{"trackId":"t1","available":false}"#, "t1"), None);
+        assert_eq!(parse_lyrics(two, "t2"), None); // the last track's lines, still held a moment after a change
     }
 
     /// A one-request server on a free port; returns the port and the request it saw.
@@ -216,9 +249,26 @@ mod tests {
         assert_eq!(get(&api, "/status").as_deref(), Some("{}"));
         let req = h.join().unwrap();
         assert!(req.starts_with("GET /api/v1/status HTTP/1.1\r\n"));
-        assert!(req.contains("\r\nHost: 127.0.0.1\r\n"));
+        assert!(req.contains(&format!("\r\nHost: 127.0.0.1:{port}\r\n")));
         assert!(req.contains(&format!("\r\nAuthorization: Bearer {TOKEN}\r\n")));
         assert!(req.contains("\r\nConnection: close\r\n"));
+    }
+
+    #[test]
+    fn get_stops_at_content_length() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let h = std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = s.read(&mut buf).unwrap();
+            s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}").unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(2500)); // keeps the connection open
+        });
+        let t = std::time::Instant::now();
+        assert_eq!(get(&Api { port, token: TOKEN.into() }, "/status").as_deref(), Some("{}"));
+        assert!(t.elapsed() < std::time::Duration::from_millis(600));
+        h.join().unwrap();
     }
 
     #[test]

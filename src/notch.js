@@ -495,6 +495,7 @@ function syncAsks() {
   } else if (!lyr && lyricsTimer) {
     clearInterval(lyricsTimer);
     lyricsTimer = null;
+    lyricsAnswer = lyricsClock = null; // stale by the time the words come back
   }
   showLine();
 }
@@ -518,8 +519,9 @@ async function renderLyrics(a) {
   lyricsClock = a ? clockNext(lyricsClock, a, Date.now()) : null;
   const id = a ? a.lines_id : 0;
   if (id !== lyricsId) {
-    lyricsId = id;
-    lyricsLines = id ? await invoke('lyrics_lines').catch(() => []) : [];
+    // a failed ask leaves the id unchanged, so the next answer asks again
+    const lines = id ? await invoke('lyrics_lines').catch(() => null) : [];
+    if (lines) { lyricsId = id; lyricsLines = lines; }
   }
   showLine();
 }
@@ -528,18 +530,20 @@ async function renderLyrics(a) {
 function showLine() {
   clearTimeout(lineTimer);
   const a = lyricsAnswer;
-  const ms = a && lyricsClock ? clockMs(lyricsClock, Date.now()) : 0;
-  const i = lyricsWanted() && a && a.playing ? lineAt(lyricsLines, ms) : -1;
+  const t = Date.now();
+  const ok = lyricsWanted() && a && a.playing && a.lines_id === lyricsId && isFresh(lyricsClock, t);
+  const ms = ok ? clockMs(lyricsClock, t) : 0;
+  const i = ok ? lineAt(lyricsLines, ms) : -1;
   const now = i >= 0 ? lyricsLines[i].text : '';
   lyricsEl.classList.toggle('is-on', !!now); // a pause in the song (an empty line) hides the box too
-  if (now && now + i !== lineShown) {
-    lineShown = now + i;
+  if (now && `${lyricsId}:${i}` !== lineShown) {
+    lineShown = `${lyricsId}:${i}`;
     lyricsEl.firstElementChild.textContent = now;
     lyricsEl.lastElementChild.textContent = (lyricsLines[i + 1] || {}).text || '';
     if (!reduced()) lyricsEl.firstElementChild.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
   }
-  const next = a && a.playing ? lyricsLines[i + 1] : null;
-  if (next && lyricsWanted()) lineTimer = setTimeout(showLine, Math.max(50, next.ms - ms));
+  const next = ok ? lyricsLines[i + 1] : null;
+  if (next) lineTimer = setTimeout(showLine, Math.max(50, next.ms - ms));
 }
 
 // ---------- Now playing (now playing design) ----------

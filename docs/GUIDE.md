@@ -107,7 +107,7 @@ This session by project reads Claude Code's own log files on your PC (`.claude/p
 
 Weather, when on (Settings, PC), sends a town name from your prayer zone (for example "Gombak") to Open-Meteo (`geocoding-api.open-meteo.com`) once to find its coordinates, then those coordinates to `api.open-meteo.com` every 30 minutes, with Windows' own `curl.exe`. Like any web request, Open-Meteo also sees your IP address; nothing else about you is sent. Battery, CPU, memory and network come from Windows itself and never leave your PC.
 
-Lyrics, when on (Settings, Lyrics), send the playing song's title, artist, album and length to LRCLIB (`lrclib.net`) with `curl`, once per song; the answer is kept in `lyrics-cache.json` in Notch's settings folder (the last 400 songs). When Noctis plays and its Local API is on, Notch asks Noctis on your own PC (`127.0.0.1`) instead, with the key Noctis saves in its folder; nothing about that leaves your PC.
+Lyrics, when on (Settings, Lyrics), send the playing song's title, artist, album and length to LRCLIB (`lrclib.net`) with `curl`, once per song; the answer is kept in `lyrics-cache.json` in Notch's settings folder (the last 400 songs). A paused song is never looked up. When Noctis plays and its Local API is on, Notch asks Noctis on your own PC (`127.0.0.1`) instead, with the key Noctis saves in its folder; LRCLIB is asked for a Noctis song only when Noctis has no timed lyrics for it after 10 seconds.
 
 The Music page and the mic and camera dot come from Windows itself (its media controls and its privacy list of apps that used the microphone or camera) and never leave your PC.
 
