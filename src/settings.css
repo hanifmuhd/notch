@@ -21,6 +21,8 @@ button { font: inherit; color: inherit; }
 .group { max-width: 440px; }
 .group[hidden] { display: none; }
 .group h1 { margin: 0 0 14px; font-size: 20px; font-weight: 700; }
+.group > .group__sub { margin: 28px 0 4px; font-size: 15px; font-weight: 700; } /* a part of a group, e.g. Claude's sounds */
+.group__sub[hidden] { display: none; }
 .group > * + * { margin-top: 8px; }
 .group > .setting__hint { margin-top: 10px; }
 /* A hint belongs to the control above it: tucked under it, with more room before the next one. */

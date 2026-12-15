@@ -15,9 +15,7 @@
     <button class="nav__item" type="button" data-group="display" aria-current="page">Display</button>
     <button class="nav__item" type="button" data-group="claude">Claude</button>
     <button class="nav__item" type="button" data-group="prayer">Prayer</button>
-    <button class="nav__item" type="button" data-group="sounds">Sounds</button>
-    <button class="nav__item" type="button" data-group="alerts">Alert levels</button>
-    <button class="nav__item" type="button" data-group="pc">PC</button>
+    <button class="nav__item" type="button" data-group="system">System</button>
     <button class="nav__item" type="button" data-group="lyrics">Lyrics</button>
     <button class="nav__item" type="button" data-group="about">About</button>
     <p class="nav__note" id="save-note" role="alert">Changes save as you make them.</p>
@@ -66,33 +64,17 @@
         <span class="swatches" role="radiogroup" aria-labelledby="s-claude-glow-label" aria-describedby="s-claude-glow-hint"><label><input type="radio" name="claude_glow" value="amber"><span class="swatch" style="--c: var(--glow-amber)"></span><span class="sr-only">Amber</span></label><label><input type="radio" name="claude_glow" value="green"><span class="swatch" style="--c: var(--glow-green)"></span><span class="sr-only">Green</span></label><label><input type="radio" name="claude_glow" value="teal"><span class="swatch" style="--c: var(--glow-teal)"></span><span class="sr-only">Teal</span></label><label><input type="radio" name="claude_glow" value="blue"><span class="swatch" style="--c: var(--glow-blue)"></span><span class="sr-only">Blue</span></label><label><input type="radio" name="claude_glow" value="purple"><span class="swatch" style="--c: var(--glow-purple)"></span><span class="sr-only">Purple</span></label><label><input type="radio" name="claude_glow" value="pink"><span class="swatch" style="--c: var(--glow-pink)"></span><span class="sr-only">Pink</span></label></span>
       </div>
       <p class="setting__hint" id="s-claude-glow-hint">Under the notch while Claude needs you.</p>
-    </section>
-
-    <section class="group" id="g-prayer" aria-labelledby="h-prayer" hidden>
-      <h1 id="h-prayer">Prayer</h1>
-      <label class="check"><input type="checkbox" id="s-prayer-on"><span>Prayer times</span></label>
-      <div class="setting__row" data-prayer-only>
-        <label for="s-zone">Zone</label>
-        <select class="select select--wide" id="s-zone"></select>
+      <h2 class="group__sub" id="h-alert-levels">Alert levels</h2>
+      <div class="setting">
+        <div class="setting__head"><label for="t-session">Session alert at</label><output class="setting__value" for="t-session" data-out="session">90%</output></div>
+        <input class="range" id="t-session" type="range" min="50" max="99" step="1" value="90" data-threshold="session">
       </div>
-      <div class="setting__row" data-prayer-only>
-        <span id="s-remind-label">Remind before</span>
-        <span class="segmented" role="radiogroup" aria-labelledby="s-remind-label">
-          <label><input type="radio" name="prayer_remind" value="0"><span>Off</span></label>
-          <label><input type="radio" name="prayer_remind" value="5"><span>5m<span class="sr-only">inutes</span></span></label>
-          <label><input type="radio" name="prayer_remind" value="10"><span>10m<span class="sr-only">inutes</span></span></label>
-          <label><input type="radio" name="prayer_remind" value="15"><span>15m<span class="sr-only">inutes</span></span></label>
-        </span>
+      <div class="setting">
+        <div class="setting__head"><label for="t-week">Week alert at</label><output class="setting__value" for="t-week" data-out="week">90%</output></div>
+        <input class="range" id="t-week" type="range" min="50" max="99" step="1" value="90" data-threshold="week">
       </div>
-      <div class="setting__row" data-prayer-only>
-        <span id="s-prayer-glow-label">Glow colour</span>
-        <span class="swatches" role="radiogroup" aria-labelledby="s-prayer-glow-label" aria-describedby="s-prayer-glow-hint"><label><input type="radio" name="prayer_glow" value="amber"><span class="swatch" style="--c: var(--glow-amber)"></span><span class="sr-only">Amber</span></label><label><input type="radio" name="prayer_glow" value="green"><span class="swatch" style="--c: var(--glow-green)"></span><span class="sr-only">Green</span></label><label><input type="radio" name="prayer_glow" value="teal"><span class="swatch" style="--c: var(--glow-teal)"></span><span class="sr-only">Teal</span></label><label><input type="radio" name="prayer_glow" value="blue"><span class="swatch" style="--c: var(--glow-blue)"></span><span class="sr-only">Blue</span></label><label><input type="radio" name="prayer_glow" value="purple"><span class="swatch" style="--c: var(--glow-purple)"></span><span class="sr-only">Purple</span></label><label><input type="radio" name="prayer_glow" value="pink"><span class="swatch" style="--c: var(--glow-pink)"></span><span class="sr-only">Pink</span></label></span>
-      </div>
-      <p class="setting__hint" id="s-prayer-glow-hint" data-prayer-only>Under the notch after a prayer alert, until you open the notch.</p>
-    </section>
-
-    <section class="group" id="g-sounds" aria-labelledby="h-sounds" hidden>
-      <h1 id="h-sounds">Sounds</h1>
+      <p class="setting__hint">Full always alerts at 100%.</p>
+      <h2 class="group__sub" id="h-claude-sounds">Sounds</h2>
       <div class="setting__row">
         <span id="s-bell-label">Bell</span>
         <span class="row-end">
@@ -131,7 +113,32 @@
           <button class="link-btn" type="button" data-play="bell" id="s-finished-play" aria-label="Play the Claude finishes sound">Play</button>
         </span>
       </div>
-      <div class="sound" data-kind="azan">
+      <p class="setting__hint">Your own file: mp3, wav, ogg or m4a, up to 10 MB.</p>
+    </section>
+
+    <section class="group" id="g-prayer" aria-labelledby="h-prayer" hidden>
+      <h1 id="h-prayer">Prayer</h1>
+      <label class="check"><input type="checkbox" id="s-prayer-on"><span>Prayer times</span></label>
+      <div class="setting__row" data-prayer-only>
+        <label for="s-zone">Zone</label>
+        <select class="select select--wide" id="s-zone"></select>
+      </div>
+      <div class="setting__row" data-prayer-only>
+        <span id="s-remind-label">Remind before</span>
+        <span class="segmented" role="radiogroup" aria-labelledby="s-remind-label">
+          <label><input type="radio" name="prayer_remind" value="0"><span>Off</span></label>
+          <label><input type="radio" name="prayer_remind" value="5"><span>5m<span class="sr-only">inutes</span></span></label>
+          <label><input type="radio" name="prayer_remind" value="10"><span>10m<span class="sr-only">inutes</span></span></label>
+          <label><input type="radio" name="prayer_remind" value="15"><span>15m<span class="sr-only">inutes</span></span></label>
+        </span>
+      </div>
+      <div class="setting__row" data-prayer-only>
+        <span id="s-prayer-glow-label">Glow colour</span>
+        <span class="swatches" role="radiogroup" aria-labelledby="s-prayer-glow-label" aria-describedby="s-prayer-glow-hint"><label><input type="radio" name="prayer_glow" value="amber"><span class="swatch" style="--c: var(--glow-amber)"></span><span class="sr-only">Amber</span></label><label><input type="radio" name="prayer_glow" value="green"><span class="swatch" style="--c: var(--glow-green)"></span><span class="sr-only">Green</span></label><label><input type="radio" name="prayer_glow" value="teal"><span class="swatch" style="--c: var(--glow-teal)"></span><span class="sr-only">Teal</span></label><label><input type="radio" name="prayer_glow" value="blue"><span class="swatch" style="--c: var(--glow-blue)"></span><span class="sr-only">Blue</span></label><label><input type="radio" name="prayer_glow" value="purple"><span class="swatch" style="--c: var(--glow-purple)"></span><span class="sr-only">Purple</span></label><label><input type="radio" name="prayer_glow" value="pink"><span class="swatch" style="--c: var(--glow-pink)"></span><span class="sr-only">Pink</span></label></span>
+      </div>
+      <p class="setting__hint" id="s-prayer-glow-hint" data-prayer-only>Under the notch after a prayer alert, until you open the notch.</p>
+      <h2 class="group__sub" id="h-prayer-sound" data-prayer-only>Sound</h2>
+      <div class="sound" data-kind="azan" data-prayer-only>
         <div class="setting__row">
           <span id="s-prayer-sound-label">Prayer time</span>
           <span class="row-end">
@@ -147,30 +154,17 @@
         <p class="setting__hint is-error" role="alert" hidden></p>
         <input class="sr-only" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" tabindex="-1" aria-hidden="true">
       </div>
-      <p class="setting__hint">The reminder before a prayer plays the bell. Your own files: mp3, wav, ogg or m4a, up to 10 MB.</p>
+      <p class="setting__hint" data-prayer-only>The reminder before a prayer plays the bell (Claude, Sounds). Your own file: mp3, wav, ogg or m4a, up to 10 MB.</p>
     </section>
 
-    <section class="group" id="g-alerts" aria-labelledby="h-alerts" hidden>
-      <h1 id="h-alerts">Alert levels</h1>
-      <div class="setting">
-        <div class="setting__head"><label for="t-session">Session alert at</label><output class="setting__value" for="t-session" data-out="session">90%</output></div>
-        <input class="range" id="t-session" type="range" min="50" max="99" step="1" value="90" data-threshold="session">
-      </div>
-      <div class="setting">
-        <div class="setting__head"><label for="t-week">Week alert at</label><output class="setting__value" for="t-week" data-out="week">90%</output></div>
-        <input class="range" id="t-week" type="range" min="50" max="99" step="1" value="90" data-threshold="week">
-      </div>
-      <p class="setting__hint">Full always alerts at 100%.</p>
-    </section>
-
-    <section class="group" id="g-pc" aria-labelledby="h-pc" hidden>
-      <h1 id="h-pc">PC</h1>
+    <section class="group" id="g-system" aria-labelledby="h-system" hidden>
+      <h1 id="h-system">System</h1>
       <label class="check"><input type="checkbox" id="s-weather" aria-describedby="s-weather-hint"><span>Weather</span></label>
       <p class="setting__hint" id="s-weather-hint">For your prayer zone's town. Its name goes to Open-Meteo once to find it, then its location every 30 minutes.</p>
       <label class="check"><input type="checkbox" id="s-low-battery" aria-describedby="s-low-battery-hint"><span>Low battery alert</span></label>
       <p class="setting__hint" id="s-low-battery-hint">A notification at 20% when not plugged in.</p>
       <label class="check"><input type="checkbox" id="s-capture-dot" aria-describedby="s-capture-dot-hint"><span>Mic and camera dot</span></label>
-      <p class="setting__hint" id="s-capture-dot-hint">On the notch and the PC page while an app uses them.</p>
+      <p class="setting__hint" id="s-capture-dot-hint">On the notch and its PC page while an app uses them.</p>
     </section>
 
     <section class="group" id="g-lyrics" aria-labelledby="h-lyrics" hidden>

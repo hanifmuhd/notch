@@ -64,12 +64,10 @@ Notch also runs on Ubuntu 24.04 and newer, on 64-bit Intel or AMD computers (not
 The gear in the panel, or **Settings…** in the tray menu, opens the settings window. Changes are saved as you make them, and Esc closes the window. Groups:
 
 - **Display**: Show in, Show on, Let me move the notch, Always show usage, Animate while Claude works.
-- **Claude**: Get usage from, Start WSL, Show when Claude needs you, Also when a task finishes.
-- **Prayer**: Prayer times, Zone, Remind before, Glow colour.
-- **PC**: Weather, Low battery alert, Mic and camera dot.
+- **Claude**: Get usage from, Start WSL, Show when Claude needs you, Also when a task finishes, Glow colour; **Alert levels** (Session alert at, Week alert at); **Sounds** (the bell, what Claude needs you plays, whether the bell rings when Claude finishes a reply of a minute or more).
+- **Prayer**: Prayer times, Zone, Remind before, Glow colour; **Sound** (what the prayer time plays).
+- **System**: Weather, Low battery alert, Mic and camera dot.
 - **Lyrics**: Show lyrics at the notch, a line saying what the playing song's lyrics are doing (found, looking, none found, LRCLIB unreachable), Background (how dark the box behind the words is, 0% to 90%; shown while lyrics are on).
-- **Sounds**: the bell, what Claude needs you plays, whether the bell rings when Claude finishes a reply of a minute or more, what the prayer time plays.
-- **Alert levels**: Session alert at, Week alert at.
 - **About**: your version, with **Check for updates** (or **Update to x.y.z** when one is out); **Open the guide** (this page) and **What's new** (the release notes) open in your browser.
 
 - **Show in**: Top of screen (default) or Taskbar. In the taskbar the notch is a capsule just left of the tray that opens upward. When the taskbar gets crowded it shrinks to the rings, and when there is no room at all it moves to the top until room returns. An auto-hiding or vertical taskbar uses the top. With two screens, **Show on** picks whose taskbar it sits in.
@@ -105,7 +103,7 @@ The app runs `claude -p --settings '{"disableAllHooks":true}' --output-format js
 
 This session by project reads Claude Code's own log files on your PC (`.claude/projects`, in WSL and in your Windows user folder), only the lines added since its last look, and keeps nothing but each project's token count in memory. It does not store or send any of your prompts or replies.
 
-Weather, when on (Settings, PC), sends a town name from your prayer zone (for example "Gombak") to Open-Meteo (`geocoding-api.open-meteo.com`) once to find its coordinates, then those coordinates to `api.open-meteo.com` every 30 minutes, with Windows' own `curl.exe`. Like any web request, Open-Meteo also sees your IP address; nothing else about you is sent. Battery, CPU, memory and network come from Windows itself and never leave your PC.
+Weather, when on (Settings, System), sends a town name from your prayer zone (for example "Gombak") to Open-Meteo (`geocoding-api.open-meteo.com`) once to find its coordinates, then those coordinates to `api.open-meteo.com` every 30 minutes, with Windows' own `curl.exe`. Like any web request, Open-Meteo also sees your IP address; nothing else about you is sent. Battery, CPU, memory and network come from Windows itself and never leave your PC.
 
 Lyrics, when on (Settings, Lyrics), send the playing song's title, artist, album and length to LRCLIB (`lrclib.net`) with `curl`, once per song; the answer is kept in `lyrics-cache.json` in Notch's settings folder (the last 400 songs). A paused song is never looked up. When Noctis plays and its Local API is on, Notch asks Noctis on your own PC (`127.0.0.1`) instead, with the key Noctis saves in its folder; LRCLIB is asked for a Noctis song only when Noctis has no timed lyrics for it after 10 seconds.
 
