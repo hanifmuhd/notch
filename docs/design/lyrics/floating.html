@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Floating lyrics: background strength and the Settings page</title>
+<link rel="stylesheet" href="../../../src/tokens.css">
+<link rel="stylesheet" href="../../../src/settings.css">
+<style>
+  html, body { height: auto; }
+  body { margin: 0; padding: 32px 40px 40px; background: #1b1c1f; color: var(--ink); font: 13px/1.4 var(--font); }
+  .mock-h { font-size: 20px; margin: 0 0 4px; }
+  .lede { margin: 0 0 22px; color: var(--ink-muted); font-size: 14px; max-width: 900px; }
+  .strength { margin: 0 0 22px; }
+  .strength h2 { font-size: 15px; margin: 0 0 8px; }
+  .pair { display: flex; gap: 20px; }
+  .screen { position: relative; width: 520px; height: 104px; overflow: hidden; border-radius: 6px; }
+  .screen--dark { background: radial-gradient(120% 140% at 30% 0%, #3a3f55, #15161c 70%); }
+  .screen--light { background: #fff; }
+  .screen--light::before { content: ""; position: absolute; left: 24px; right: 24px; top: 62px; height: 8px; border-radius: 4px; background: #e6e8ee; box-shadow: 0 18px 0 #eef0f4; }
+  .screen--light::after { content: ""; position: absolute; left: 24px; top: 44px; width: 180px; height: 10px; border-radius: 5px; background: #c9ccd6; }
+  .lip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 112px; height: 8px; background: var(--surface); border-radius: 0 0 4px 4px; }
+  /* the lines; --bg is the Settings "Background" value (0 = words only) */
+  .ly { position: absolute; z-index: 1; top: 16px; left: 50%; transform: translateX(-50%); max-width: 440px; padding: 5px 14px 6px; border-radius: 12px;
+        background: rgb(0 0 0 / var(--bg)); text-align: center; text-shadow: 0 1px 2px #000c, 0 0 10px #0009; }
+  .ly b { display: block; font-size: 14px; line-height: 20px; white-space: nowrap; }
+  .ly span { display: block; font-size: 12px; line-height: 17px; color: #f3f1eecc; white-space: nowrap; }
+  .tag { position: absolute; right: 12px; bottom: 10px; font-size: 11px; color: #8a8f9c; }
+  /* the pointer passes through: shown over the words, clicking the page below */
+  .cursor { position: absolute; top: 40px; left: 300px; width: 14px; height: 20px; }
+
+  .settings { display: grid; grid-template-columns: 150px 1fr; width: 640px; margin-top: 8px; border-radius: 10px; overflow: hidden; background: var(--surface); }
+  .settings .nav { padding: 18px 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+  .settings main { padding: 18px 24px 22px; }
+</style>
+</head>
+<body>
+<h1 class="mock-h">Floating lyrics</h1>
+<p class="lede">The words float under the lip. The pointer goes straight through them: hovering does nothing and clicks reach the app underneath. Settings sets how dark the box behind the words is, from 0% (words only) up to 90%.</p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ptr" viewBox="0 0 14 20"><path d="M1 1v16l4.2-4 2.6 6 2.4-1-2.6-6H13z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></symbol></svg>
+
+<section class="strength">
+  <h2>Background 0% · words only</h2>
+  <div class="pair">
+    <div class="screen screen--dark" style="--bg:0"><div class="lip"></div><div class="ly"><b>We kept the radio on all night</b><span>and drove until the city lights</span></div><span class="tag">dark screen</span></div>
+    <div class="screen screen--light" style="--bg:0"><div class="lip"></div><div class="ly"><b>We kept the radio on all night</b><span>and drove until the city lights</span></div><span class="tag">light page</span></div>
+  </div>
+</section>
+
+<section class="strength">
+  <h2>Background 40%</h2>
+  <div class="pair">
+    <div class="screen screen--dark" style="--bg:.4"><div class="lip"></div><div class="ly"><b>We kept the radio on all night</b><span>and drove until the city lights</span></div><span class="tag">dark screen</span></div>
+    <div class="screen screen--light" style="--bg:.4"><div class="lip"></div><div class="ly"><b>We kept the radio on all night</b><span>and drove until the city lights</span></div><svg class="cursor"><use href="#ptr"/></svg><span class="tag">light page · pointer passes through</span></div>
+  </div>
+</section>
+
+<section class="strength">
+  <h2>Background 75%</h2>
+  <div class="pair">
+    <div class="screen screen--dark" style="--bg:.75"><div class="lip"></div><div class="ly"><b>We kept the radio on all night</b><span>and drove until the city lights</span></div><span class="tag">dark screen</span></div>
+    <div class="screen screen--light" style="--bg:.75"><div class="lip"></div><div class="ly"><b>We kept the radio on all night</b><span>and drove until the city lights</span></div><span class="tag">light page</span></div>
+  </div>
+</section>
+
+<section class="strength">
+  <h2>Settings · new Lyrics group</h2>
+  <div class="settings">
+    <nav class="nav">
+      <button class="nav__item" type="button">Display</button>
+      <button class="nav__item" type="button">Claude</button>
+      <button class="nav__item" type="button">Prayer</button>
+      <button class="nav__item" type="button">Sounds</button>
+      <button class="nav__item" type="button">Alert levels</button>
+      <button class="nav__item" type="button">PC</button>
+      <button class="nav__item" type="button" aria-current="page">Lyrics</button>
+      <button class="nav__item" type="button">About</button>
+    </nav>
+    <main>
+      <section class="group">
+        <h1>Lyrics</h1>
+        <label class="check"><input type="checkbox" checked><span>Show lyrics at the notch</span></label>
+        <div class="setting">
+          <div class="setting__head"><label for="m-bg">Background</label><output class="setting__value" for="m-bg">40%</output></div>
+          <input class="range" id="m-bg" type="range" min="0" max="90" step="5" value="40">
+        </div>
+        <p class="setting__hint">Lyrics come from Noctis when it plays, otherwise from LRCLIB, which gets the song's title and artist. The words never catch the pointer.</p>
+      </section>
+    </main>
+  </div>
+</section>
+</body>
+</html>
