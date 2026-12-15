@@ -79,7 +79,6 @@ let flashTimer;
 let moon = false; // a prayer banner ran out while the notch was closed; a small moon stays until it is opened
 // Top of screen: the amber glow under the lip stays until the panel is opened (tiny notch spec).
 let glowNeeds = false; // a session asked for you
-let glowNoData = false; // logged out, no Claude Code, or no numbers
 let glowWas = false;
 let animateOn = true; // the "Animate while Claude works" switch
 let movable = false; // the "Let me move the notch" switch
@@ -126,6 +125,10 @@ function renderPill(vm) {
     left.append(pillRing(vm));
     if (s.level !== 'normal') left.append(icon('i-alert', 'icon ' + LEVEL[s.level])); // not colour alone (WCAG 1.4.1)
     left.append(el('span', 'ear__pct ' + LEVEL[s.level], s.value_text));
+    if (vm.mode === 'top') { // the week in its ring's blue; the taskbar capsule has no room
+      const w = vm.week;
+      left.append(el('span', 'ear__week ' + LEVEL[w.level], w.value_text)); // the pill's label says "week"
+    }
     if (vm.pill === 'full' && vm.pill_text) right.append(el('span', 'ear__count is-full', vm.pill_text));
     else if (vm.pill === 'stale') right.append(el('span', 'ear__muted', vm.updated_text.replace(/^As of /, 'as of ')));
     else right.append(el('span', 'ear__count', s.countdown_text));
@@ -164,7 +167,8 @@ function sessionsSaid(vm) {
 
 function renderLip(vm) {
   const l = lineOf(vm);
-  lip.hidden = l.hidden;
+  lip.hidden = false;
+  lip.classList.toggle('is-none', l.hidden); // no numbers: a dashed line, not the amber glow (that means "needs you")
   lipFill.style.setProperty('--fill', l.pct / 100);
   lipFill.className = 'lip__fill ' + LEVEL[l.level] + (l.stale ? ' is-stale' : '');
   setWorking(shown && !l.hidden && !!vm.pod && vm.pod.status === 'working'); // top and taskbar
@@ -861,7 +865,7 @@ function setOpen(open) {
     stopSound(); // opening the notch is "seen": the sound stops and the moon goes
     if (flash) flash.seen = true;
     if (moon) { moon = false; if (lastVm) renderPill(lastVm); }
-    glowNeeds = glowNoData = false;
+    glowNeeds = false;
     afterPop = null;
   }
   if (open === isOpen) return;
@@ -1123,9 +1127,9 @@ glow.addEventListener('animationend', () => glow.classList.remove('is-blink'));
 setInterval(() => { if (glowWas && animateOn) blink(1); }, 30000);
 
 function setGlow() {
-  const on = !isOpen && (glowNeeds || glowNoData || moon || !!(flash && flash.prayer && !flash.seen));
+  const on = !isOpen && (glowNeeds || moon || !!(flash && flash.prayer && !flash.seen));
   notch.classList.toggle('is-glow', on);
-  notch.dataset.glow = glowNeeds || glowNoData ? 'claude' : 'prayer'; // Claude's wait comes first
+  notch.dataset.glow = glowNeeds ? 'claude' : 'prayer'; // Claude's wait comes first
   if (on && !glowWas) blink(3);
   glowWas = on;
 }
@@ -1133,10 +1137,8 @@ function setGlow() {
 /** After a new view: pop the notch for what changed, and keep the glow for what waits. */
 function popFor(prev, vm) {
   if (!vm.needs) glowNeeds = false; // answered in the terminal: nothing waits any more
-  if (!lineOf(vm).hidden) glowNoData = false;
   const ev = eventOf(prev, vm);
   if (!isOpen && ev === 'needs') glowNeeds = true;
-  if (!isOpen && ev === 'nodata') glowNoData = true;
   if (isTop() && !isOpen && !keepPeek && (ev === 'needs' || ev === 'finished')) afterPop = ev;
   if (isTop() && !isOpen && (ev || vm.banner)) peekUntil(vm.banner ? vm.banner.seconds * 1000 : FLASH_MS);
   setGlow();
