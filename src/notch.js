@@ -107,6 +107,7 @@ function pillRing(vm) {
 }
 
 function renderPill(vm) {
+  notch.classList.toggle('is-stale', vm.pill === 'stale'); // old numbers look old (greyed when it cannot refresh)
   const left = el('span', 'ear ear--left');
   const right = el('span', 'ear ear--right');
   if (vm.mode === 'taskbar_mini') {
@@ -118,11 +119,13 @@ function renderPill(vm) {
   } else if (!hasNumbers(vm)) {
     const msg = vm.pill === 'no_claude' ? 'Install Claude Code to see your limits'
       : vm.pill === 'logged_out' ? 'Log in to Claude Code' : vm.refreshing ? 'Updating…'
-      : vm.problem ? 'Claude Code gave no reading' : 'Claude usage';
+      : vm.problem ? 'Claude Code gave no reading' : 'No reading yet';
     left.append(el('span', 'ear__muted', msg));
   } else {
     const s = vm.session;
-    left.append(pillRing(vm), el('span', 'ear__pct ' + LEVEL[s.level], s.value_text));
+    left.append(pillRing(vm));
+    if (s.level !== 'normal') left.append(icon('i-alert', 'icon ' + LEVEL[s.level])); // not colour alone (WCAG 1.4.1)
+    left.append(el('span', 'ear__pct ' + LEVEL[s.level], s.value_text));
     if (vm.pill === 'full' && vm.pill_text) right.append(el('span', 'ear__count is-full', vm.pill_text));
     else if (vm.pill === 'stale') right.append(el('span', 'ear__muted', vm.updated_text.replace(/^As of /, 'as of ')));
     else right.append(el('span', 'ear__count', s.countdown_text));
@@ -331,8 +334,9 @@ function renderProjects(vm) {
 
 function renderLine(key, lv) {
   const row = $(`[data-line="${key}"]`);
-  row.querySelector('.line__pct').textContent = lv.value_text;
-  row.querySelector('.line__pct').className = 'line__pct ' + LEVEL[lv.level];
+  const pct = row.querySelector('.line__pct');
+  pct.replaceChildren(...(lv.level === 'normal' ? [] : [icon('i-alert', 'icon ' + LEVEL[lv.level])]), lv.value_text);
+  pct.className = 'line__pct ' + LEVEL[lv.level];
   row.querySelector('.line__when').textContent = lv.span_text || lv.reset_text;
 }
 
@@ -365,8 +369,10 @@ function renderSessions(vm) {
       });
       li.append(row);
     }
+    const name = el('span', 'session__project', project);
+    if (r.can_jump) name.append(icon('i-jump', 'icon session__go')); // says the row opens something
     row.append(
-      el('span', 'session__project', project),
+      name,
       el('span', 'session__status is-' + r.status.replace('_', '-'), label),
       el('span', 'session__age', ageText(r.since_ms)),
     );
@@ -378,7 +384,7 @@ function renderPrayer(vm) {
   const p = vm.prayer;
   $('#prayer').hidden = !p;
   if (!p) return;
-  $('#prayer-title').textContent = `Prayer · ${p.place}`;
+  $('#prayer-title').textContent = p.place; // the tab already says Prayer
   $('#prayer-note').textContent = p.note || '';
   $('#prayer-note').hidden = !p.note;
   $('#prayer-off').hidden = !p.unavailable;
@@ -387,7 +393,7 @@ function renderPrayer(vm) {
   $('#prayer-name').textContent = p.next_name;
   $('#prayer-time').textContent = p.next_time;
   $('#prayer-in').textContent = p.next_in;
-  $('#prayer-bar').style.width = p.progress_pct + '%';
+  $('#prayer-bar').style.transform = `scaleX(${p.progress_pct / 100})`;
   $('#prayer-times').replaceChildren(...p.times.map(([name, time, state]) => {
     const li = el('li', 'is-' + state, name);
     li.append(' ', el('b', null, time)); // the space keeps "Subuh 05:48" two words for screen readers
@@ -446,7 +452,7 @@ function renderPc(v) {
   $('#pc-cpu').textContent = v.cpu == null ? '…' : `${v.cpu}%`;
   $('#pc-mem').textContent = v.memory == null ? '…' : `${v.memory}%`;
   $('#pc-down').textContent = v.down == null ? '…' : `↓ ${perSec(v.down)}`;
-  $('#pc-up').textContent = v.up == null ? 'Network' : `↑ ${perSec(v.up)}`;
+  $('#pc-up').textContent = v.up == null ? '' : `↑ ${perSec(v.up)}`;
   $('#pc-down').parentElement.setAttribute('aria-label', v.down == null ? 'Network: measuring' : `Network: down ${perSec(v.down)}, up ${perSec(v.up)}`);
 }
 
@@ -694,7 +700,7 @@ function render(vm) {
   renderPrayer(vm);
   renderSessions(vm);
   renderPages(vm);
-  $('#updated').textContent = vm.refreshing ? 'Updating…' : vm.pill === 'no_claude' || vm.problem ? '' : vm.updated_text; // the notice says it
+  $('#updated').textContent = vm.refreshing ? 'Updating…' : vm.pill === 'no_claude' || vm.pill === 'logged_out' || vm.problem ? '' : vm.updated_text; // the notice says it
   const refresh = $('#refresh');
   refresh.setAttribute('aria-label', vm.refreshing ? 'Refreshing' : 'Refresh now');
   if (vm.refreshing) refresh.setAttribute('aria-busy', 'true');
@@ -960,7 +966,8 @@ window.addEventListener('blur', () => {
   if (pinned) { pinned = false; setOpen(false); }
 });
 document.addEventListener('keydown', (e) => {
-  if (isOpen && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+  const onTabs = tabs.contains(document.activeElement) || document.activeElement === pill || document.activeElement === document.body;
+  if (isOpen && onTabs && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { // a focused row or button keeps its arrows
     e.preventDefault();
     stepPage(e.key === 'ArrowRight' ? 1 : -1);
     return;

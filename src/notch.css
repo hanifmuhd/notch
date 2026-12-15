@@ -67,6 +67,10 @@ button { font: inherit; color: inherit; }
 .pill.is-quiet { justify-content: center; }
 .icon { width: 14px; height: 14px; flex: none; }
 .icon.is-alert { color: var(--alert); }
+.icon.is-full { color: var(--danger); }
+.line__pct .icon { width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; }
+/* Stale: the numbers grey out until a refresh works (brief: greyed when it cannot refresh). */
+.notch.is-stale .ring, .notch.is-stale .ear__pct, .notch.is-stale .dial, .notch.is-stale .line__pct { opacity: .55; }
 
 /* rings */
 .ring { display: block; flex: none; }
@@ -132,9 +136,9 @@ button { font: inherit; color: inherit; }
 .hist__bar.is-today { fill-opacity: .55; } /* the day isn't over */
 .hist__bar.is-off { fill: none; stroke: var(--week); stroke-width: 1.5; stroke-dasharray: 3 2; } /* holds days with no reading: not one heavy day */
 .hist__future { fill: none; stroke: #ffffff33; stroke-dasharray: 3 3; }
-.hist__axis { fill: var(--ink-muted); font: 600 10.5px var(--font); }
+.hist__axis { fill: var(--ink-muted); font: 600 11px var(--font); }
 .hist__axis.is-today { fill: var(--ink); }
-.hist__axis.is-off { fill: var(--ink-faint); font-size: 9.5px; }
+.hist__axis.is-off { fill: var(--ink-muted); font-size: 11px; }
 .hist__pace-label { pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .hist__peak { fill: var(--ink); font: 700 10.5px var(--font); }
 .hist__hit { fill: transparent; }
@@ -158,7 +162,7 @@ button { font: inherit; color: inherit; }
 .line__dot.is-session { background: var(--session); }
 .line__dot.is-week { background: var(--week); }
 .line__name { color: var(--ink); }
-.line__pct { font-weight: 700; }
+.line__pct { font-size: 15px; font-weight: 700; } /* the page's main answer */
 .line__pct.is-alert { color: var(--alert); }
 .line__pct.is-full { color: var(--danger); }
 .line__when { margin-left: auto; color: var(--ink-muted); text-align: right; } /* a wrapped line still ends at the edge */
@@ -168,13 +172,13 @@ button { font: inherit; color: inherit; }
 /* pages (usage history spec 5.4): the names along the top; the current one in ink, underlined */
 /* Page names, centred; the current one carries a little lip, the notch's own resting shape,
    that slides to the page you pick (centred tabs design). */
-.tabs { position: relative; display: flex; justify-content: center; gap: 20px; margin: -4px 0 12px; }
+.tabs { position: relative; display: flex; justify-content: center; gap: 8px; margin: -4px 0 12px; }
 .tabs[hidden] { display: none; }
-.tab { padding: 4px 0 9px; border: 0; background: none; font: 600 12.5px var(--font); color: var(--ink-faint); cursor: pointer; transition: color 150ms var(--out); }
+.tab { padding: 4px 6px 9px; border: 0; background: none; font: 600 12.5px var(--font); color: var(--ink-faint); cursor: pointer; transition: color 150ms var(--out); }
 .tab[hidden] { display: none; }
 .tab:hover { color: var(--ink-muted); }
 .tab[aria-selected="true"] { color: var(--ink); }
-.tabs__lip { position: absolute; left: 0; bottom: 0; width: 18px; height: 4px; border-radius: 0 0 2px 2px; background: var(--ink); pointer-events: none; transition: transform 300ms var(--spring); }
+.tabs__lip { position: absolute; left: 0; bottom: 0; width: 18px; height: 4px; border-radius: 0 0 2px 2px; background: var(--ink); pointer-events: none; transition: transform 300ms var(--out); }
 .tabs__lip.is-instant { transition: none; }
 .tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .page[hidden] { display: none; }
@@ -251,7 +255,7 @@ button { font: inherit; color: inherit; }
 .prayer__time { color: var(--week); }
 .prayer__in { margin-left: auto; font-size: 12.5px; color: var(--ink-muted); }
 .prayer__bar { height: 3px; margin: 8px 0 10px; border-radius: 2px; background: var(--track); overflow: hidden; }
-.prayer__bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--week); transition: width 600ms var(--out); }
+.prayer__bar i { display: block; height: 100%; transform: scaleX(0); transform-origin: 0; border-radius: inherit; background: var(--week); transition: transform 600ms var(--out); }
 .prayer__times { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; padding: 0; list-style: none; text-align: center; }
 .prayer__times li { display: flex; flex-direction: column; font-size: 11px; color: var(--ink-muted); }
 .prayer__times b { font-size: 12.5px; font-weight: 700; color: var(--ink); }
@@ -270,6 +274,8 @@ button { font: inherit; color: inherit; }
 .session__jump:hover { background: var(--hover); }
 .session__jump:active { background: #ffffff1f; }
 .session__jump:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.session__go { width: 11px; height: 11px; margin-left: 4px; vertical-align: -1px; color: var(--ink-faint); }
+.session__jump:hover .session__go, .session__jump:focus-visible .session__go { color: var(--ink); }
 .session__project { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session__status { color: var(--ink-muted); }
 .session__status.is-needs-you { color: var(--alert); }
@@ -407,9 +413,9 @@ button { font: inherit; color: inherit; }
 .lyrics { position: absolute; top: 16px; left: 50%; max-width: 440px; padding: 5px 14px 6px; border-radius: 12px; box-sizing: border-box;
   transform: translateX(-50%); background: rgb(0 0 0 / var(--lyrics-bg, .65)); text-align: center; color: var(--ink);
   text-shadow: 0 1px 2px #000c, 0 0 10px #0009; pointer-events: none; opacity: 0; visibility: hidden;
-  transition: opacity 150ms var(--out), visibility 0s linear 150ms, top var(--morph) var(--spring); } /* leaves quicker than it comes */
-.lyrics.is-on { opacity: 1; visibility: visible; transition: opacity 200ms var(--out), top var(--morph) var(--spring); }
-.notch.is-peek ~ .lyrics { top: calc(var(--closed-h) + 16px); } /* under the peek while it shows */
+  transition: opacity 150ms var(--out), visibility 0s linear 150ms, transform var(--morph) var(--spring); } /* leaves quicker than it comes */
+.lyrics.is-on { opacity: 1; visibility: visible; transition: opacity 200ms var(--out), transform var(--morph) var(--spring); }
+.notch.is-peek ~ .lyrics { transform: translate(-50%, var(--closed-h)); } /* under the peek while it shows */
 .lyrics__now, .lyrics__next { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lyrics__now { font-size: 14px; font-weight: 700; line-height: 20px; }
 .lyrics__next { font-size: 12px; font-weight: 500; line-height: 17px; color: #f3f1eecc; }
