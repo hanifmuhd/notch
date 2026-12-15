@@ -103,6 +103,9 @@ function renderSettings(screens) {
     for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.checked = r.value === settings[name];
   }
   renderSounds();
+  $('#s-lyrics').checked = settings.lyrics_on;
+  $('#s-lyrics-bg').value = settings.lyrics_bg;
+  $('#s-lyrics-bg-out').textContent = settings.lyrics_bg + '%';
   for (const key of ['session', 'week']) {
     $(`#t-${key}`).value = settings[key + '_threshold'];
     $(`[data-out="${key}"]`).textContent = settings[key + '_threshold'] + '%';
@@ -142,6 +145,9 @@ for (const r of document.querySelectorAll('input[name="prayer_remind"]')) r.addE
 for (const name of ['claude_glow', 'prayer_glow']) {
   for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.addEventListener('change', () => save({ [name]: r.value }));
 }
+$('#s-lyrics').addEventListener('change', (e) => save({ lyrics_on: e.target.checked }));
+$('#s-lyrics-bg').addEventListener('input', (e) => { $('#s-lyrics-bg-out').textContent = e.target.value + '%'; });
+$('#s-lyrics-bg').addEventListener('change', (e) => save({ lyrics_bg: Number(e.target.value) }));
 for (const input of document.querySelectorAll('[data-threshold]')) {
   const key = input.dataset.threshold;
   input.addEventListener('input', () => { $(`[data-out="${key}"]`).textContent = input.value + '%'; });
