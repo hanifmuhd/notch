@@ -117,7 +117,7 @@
             <button class="link-btn" type="button" data-play="needs" aria-label="Play the Claude needs you sound">Play</button>
           </span>
         </div>
-        <div class="file-row"><span class="file-row__name"></span><button class="link-btn" type="button" data-choose>Choose file</button><button class="link-btn" type="button" data-remove>Remove</button></div>
+        <div class="file-row"><span class="file-row__name"></span><button class="link-btn" type="button" data-choose>Choose file</button><button class="link-btn" type="button" data-remove>Remove</button><button class="link-btn" type="button" data-undo hidden>Undo</button></div>
         <p class="setting__hint is-error" role="alert" hidden></p>
         <input class="sr-only" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" tabindex="-1" aria-hidden="true">
       </div>
@@ -143,7 +143,7 @@
             <button class="link-btn" type="button" data-play="azan" aria-label="Play the prayer time sound">Play</button>
           </span>
         </div>
-        <div class="file-row"><span class="file-row__name"></span><button class="link-btn" type="button" data-choose>Choose file</button><button class="link-btn" type="button" data-remove>Remove</button></div>
+        <div class="file-row"><span class="file-row__name"></span><button class="link-btn" type="button" data-choose>Choose file</button><button class="link-btn" type="button" data-remove>Remove</button><button class="link-btn" type="button" data-undo hidden>Undo</button></div>
         <p class="setting__hint is-error" role="alert" hidden></p>
         <input class="sr-only" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" tabindex="-1" aria-hidden="true">
       </div>
@@ -190,6 +190,10 @@
       <div class="setting__row">
         <span id="s-version">Version</span>
         <button class="link-btn" type="button" id="s-update" aria-live="polite">Check for updates</button>
+      </div>
+      <div class="setting__row">
+        <span>Help</span>
+        <span class="row-end"><button class="link-btn" type="button" data-link="help">Open the guide</button><button class="link-btn" type="button" data-link="news">What's new</button></span>
       </div>
       <p class="setting__hint">Copyright © 2026 hanifmuhd. MIT License.</p>
     </section>

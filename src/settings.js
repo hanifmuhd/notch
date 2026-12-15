@@ -198,7 +198,9 @@ let previewUrl = null;
 function renderSounds() {
   for (const box of document.querySelectorAll('.sound')) {
     const kind = box.dataset.kind;
-    box.querySelector('.file-row__name').textContent = files[kind] ? `Your file: ${files[kind]}` : 'No file added yet';
+    if (box.querySelector('[data-undo]').hidden) { // while Undo shows, the line says what was removed
+      box.querySelector('.file-row__name').textContent = files[kind] ? `Your file: ${files[kind]}` : 'No file added yet';
+    }
     box.querySelector('[data-remove]').hidden = !files[kind];
     box.querySelector('[data-play]').disabled = settings && settings[SOUND_KEY[kind]] === 'off';
   }
@@ -273,11 +275,39 @@ for (const box of document.querySelectorAll('.sound')) {
       soundError(kind, "Couldn't store that file. Try another one.");
     }
   });
+  const undoBtn = box.querySelector('[data-undo]');
+  let undo = null; // the removed file, kept in memory for a few seconds
   box.querySelector('[data-remove]').addEventListener('click', async () => {
+    const name = files[kind], choice = settings[SOUND_KEY[kind]];
+    let bytes = null;
+    try { bytes = await invoke('read_sound', { kind }); } catch (e) { console.error('read_sound', e); } // no copy: no Undo
     await call('remove_sound', { kind });
     await loadFiles();
-    if (settings[SOUND_KEY[kind]] === 'file') save({ [SOUND_KEY[kind]]: 'bell' });
-    box.querySelector('[data-choose]').focus(); // the Remove button is gone
+    if (choice === 'file') save({ [SOUND_KEY[kind]]: 'bell' });
+    if (bytes) {
+      clearTimeout(undo && undo.timer);
+      undo = { name, choice, bytes, timer: setTimeout(() => { undo = null; undoBtn.hidden = true; renderSounds(); }, 8000) };
+      box.querySelector('.file-row__name').textContent = `Removed ${name}.`;
+      undoBtn.hidden = false;
+      undoBtn.focus(); // the Remove button is gone
+    } else box.querySelector('[data-choose]').focus();
+  });
+  undoBtn.addEventListener('click', async () => {
+    if (!undo) return;
+    const u = undo;
+    undo = null;
+    clearTimeout(u.timer);
+    undoBtn.hidden = true;
+    renderSounds();
+    try {
+      await invoke('save_sound', new Uint8Array(u.bytes), { headers: { kind, name: encodeURIComponent(u.name) } });
+      await loadFiles();
+      if (u.choice === 'file') save({ [SOUND_KEY[kind]]: 'file' });
+    } catch (e) {
+      console.error('save_sound', e);
+      soundError(kind, "Couldn't put the file back. Choose it again.");
+    }
+    box.querySelector('[data-remove]').focus();
   });
 }
 for (const b of document.querySelectorAll('[data-play]')) b.addEventListener('click', () => play(b.dataset.play));
@@ -373,3 +403,6 @@ function fillRange(r) {
   r.style.setProperty('--v', ((r.value - r.min) / (r.max - r.min)) * 100 + '%');
 }
 for (const r of document.querySelectorAll('.range')) r.addEventListener('input', () => fillRange(r));
+
+// About: the guide and the release notes open in the browser.
+for (const b of document.querySelectorAll('[data-link]')) b.addEventListener('click', () => call('open_link', { which: b.dataset.link }));

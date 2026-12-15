@@ -70,7 +70,7 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 - **Lyrics**: Show lyrics at the notch, a line saying what the playing song's lyrics are doing (found, looking, none found, LRCLIB unreachable), Background (how dark the box behind the words is, 0% to 90%; shown while lyrics are on).
 - **Sounds**: the bell, what Claude needs you plays, whether the bell rings when Claude finishes a reply of a minute or more, what the prayer time plays.
 - **Alert levels**: Session alert at, Week alert at.
-- **About**: your version, with **Check for updates** (or **Update to x.y.z** when one is out).
+- **About**: your version, with **Check for updates** (or **Update to x.y.z** when one is out); **Open the guide** (this page) and **What's new** (the release notes) open in your browser.
 
 - **Show in**: Top of screen (default) or Taskbar. In the taskbar the notch is a capsule just left of the tray that opens upward. When the taskbar gets crowded it shrinks to the rings, and when there is no room at all it moves to the top until room returns. An auto-hiding or vertical taskbar uses the top. With two screens, **Show on** picks whose taskbar it sits in.
 - **Show on**: which screen the notch sits on, by the monitor's own name. If that screen is unplugged, it moves to your main screen.
@@ -84,7 +84,7 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 - **Also when a task finishes**: on by default. Off means only "needs you" alerts.
 - **Prayer times**: off by default. **Zone** is your JAKIM zone (default WLY01, Kuala Lumpur and Putrajaya). From 1 January 2027 Selangor sets prayer times per district, not per zone: pick your district (SGRD01 Hulu Selangor to SGRD09 Kuala Langat) under Selangor. Their 2027 times are the Selangor Mufti's official timetable, built into Notch, so they need no download; until then, and after 2027 until JAKIM lists the districts, a district uses its old zone's times. Someone still on SGR01, SGR02 or SGR03 in 2027 sees "Selangor uses districts from 2027. Choose yours in Settings." on the Prayer page. **Remind before**: Off, 5, 10 (default) or 15 minutes. **Glow colour**: the glow under the notch after a prayer alert (green by default). Zone, Remind before and Glow colour show while Prayer times is on.
 - **Bell**: Chime (default), Ding, Soft or Double. **Play** lets you hear it.
-- **Claude needs you**: Bell (default), My file or Off. **Prayer time**: Bell (default), My azan or Off; the reminder before a prayer plays the bell unless this is Off. **Choose file** takes an mp3, wav, ogg or m4a up to 10 MB and keeps a copy in the app's folder, so moving the original does not matter; **Remove** deletes the copy and goes back to the bell.
+- **Claude needs you**: Bell (default), My file or Off. **Prayer time**: Bell (default), My azan or Off; the reminder before a prayer plays the bell unless this is Off. **Choose file** takes an mp3, wav, ogg or m4a up to 10 MB and keeps a copy in the app's folder, so moving the original does not matter; **Remove** deletes the copy and goes back to the bell; **Undo** shows for 8 seconds and puts it back.
 - **Session alert at** and **Week alert at**: the percentage that triggers an amber warning and one Windows notification, from 50 to 99. At 100 percent it always alerts as full.
 
 ## Tray menu

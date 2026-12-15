@@ -562,6 +562,31 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// The only pages Settings may open: the page names one, so it can never open an address of its own.
+fn link_url(which: &str) -> Option<&'static str> {
+    match which {
+        "help" => Some("https://github.com/hanifmuhd/notch/blob/main/docs/GUIDE.md"),
+        "news" => Some("https://github.com/hanifmuhd/notch/releases"),
+        _ => None,
+    }
+}
+
+/// Opens the guide or the release notes in the default browser (About in Settings).
+#[tauri::command]
+fn open_link(which: String) -> Result<(), String> {
+    let url = link_url(&which).ok_or("unknown link")?;
+    #[cfg(windows)]
+    let mut cmd = std::process::Command::new("explorer.exe");
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("open");
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(url).env_remove("GDK_BACKEND"); // Notch's own XWayland setting; the browser picks its own
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    std::thread::spawn(move || { let _ = child.wait(); }); // reap it
+    Ok(())
+}
+
 /// Runs `program args` in its own console window, so the user sees it; when they close it, Notch
 /// looks for Claude Code again (setup design). Nothing runs without the user's click.
 fn run_in_window(app: AppHandle, program: &str, args: &[&str]) -> Result<(), String> {
@@ -1266,6 +1291,7 @@ fn main() {
             get_zones,
             check_update,
             open_settings,
+            open_link,
             save_sound,
             remove_sound,
             read_sound,
@@ -1383,6 +1409,13 @@ fn main() {
 mod tests {
     use super::{due, prayer, prayer_texts, still_showing, view};
     use chrono::{Duration, Utc};
+
+    #[test]
+    fn open_link_knows_only_its_two_pages() {
+        assert_eq!(super::link_url("help"), Some("https://github.com/hanifmuhd/notch/blob/main/docs/GUIDE.md"));
+        assert_eq!(super::link_url("news"), Some("https://github.com/hanifmuhd/notch/releases"));
+        assert_eq!(super::link_url("https://example.com"), None);
+    }
 
     #[test]
     fn refresh_is_due_after_five_minutes_of_wall_clock() {
