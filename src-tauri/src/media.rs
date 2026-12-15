@@ -16,6 +16,29 @@ pub struct MediaView {
     pub can_prev: bool,
     pub can_toggle: bool,
     pub can_next: bool,
+    /// For lyrics (lyrics design): the album, and where the song is and how long it is; the
+    /// times are None when the player gives no length or its times are not trusted.
+    pub album: String,
+    pub pos_ms: Option<u64>,
+    pub len_ms: Option<u64>,
+}
+
+/// Where the song is now: the player's last reported position plus the time since, while playing.
+pub fn position_ms(pos_ms: u64, since_update_ms: u64, playing: bool, len_ms: u64) -> u64 {
+    let pos = if playing { pos_ms.saturating_add(since_update_ms) } else { pos_ms };
+    pos.min(len_ms)
+}
+
+/// Whether a player's times are the song's. The Apple Music web app (installed from Chrome or
+/// Edge) sends the time of its whole queue as one stream, and a jump freezes it (2026-12-03).
+pub fn timeline_trusted(aumid: &str, app: &str) -> bool {
+    !(aumid.contains("_crx_") && app == "Apple Music")
+}
+
+/// MPRIS times are in µs; never negative.
+#[cfg_attr(windows, allow(dead_code))] // Linux only, tested on both
+pub fn micros_ms(us: i64) -> u64 {
+    (us.max(0) / 1000) as u64
 }
 
 /// The view for a session, or None when it has no title (a page playing with no song details).
@@ -109,6 +132,17 @@ mod win {
         let (title, artist) = (props.Title().ok()?.to_string(), props.Artist().map(|a| a.to_string()).unwrap_or_default());
         let app = app_name(&aumid, display_name(&aumid));
         let art_id = art_for(&aumid, &title, &artist, &props);
+        let (mut pos_ms, mut len_ms) = (None, None);
+        if let Some(t) = s.GetTimelineProperties().ok().filter(|_| timeline_trusted(&aumid, &app)) {
+            let start = t.StartTime().map(|d| d.Duration).unwrap_or(0);
+            let len = ms(t.EndTime().map(|d| d.Duration).unwrap_or(0) - start);
+            if len > 0 {
+                let pos = ms(t.Position().map(|d| d.Duration).unwrap_or(0) - start);
+                let since = ms(now_ticks() - t.LastUpdatedTime().map(|d| d.UniversalTime).unwrap_or_else(|_| now_ticks()));
+                pos_ms = Some(position_ms(pos, since, playing, len));
+                len_ms = Some(len);
+            }
+        }
         let base = MediaView {
             artist,
             app,
@@ -117,9 +151,23 @@ mod win {
             can_prev: c.IsPreviousEnabled().unwrap_or(false),
             can_toggle: c.IsPlayPauseToggleEnabled().unwrap_or(false),
             can_next: c.IsNextEnabled().unwrap_or(false),
+            album: props.AlbumTitle().map(|a| a.to_string()).unwrap_or_default(),
+            pos_ms,
+            len_ms,
             ..MediaView::default()
         };
         view(&title, base)
+    }
+
+    /// 100 ns ticks to ms, never negative.
+    fn ms(ticks: i64) -> u64 {
+        (ticks.max(0) / 10_000) as u64
+    }
+
+    /// Windows' clock (100 ns ticks since 1601), for "how long since the position was reported".
+    fn now_ticks() -> i64 {
+        let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        (unix.as_millis() as i64 + 11_644_473_600_000) * 10_000
     }
 
     /// The last picture found: (song key, picture, its id). Ids start at 1; 0 means "no picture".
@@ -307,6 +355,13 @@ mod win {
             .and_then(|m| m.get_property::<String>("Identity").ok())
             .map(|i| player_name(&i))
             .unwrap_or_else(|| name.trim_start_matches("org.mpris.MediaPlayer2.").to_string());
+        // mpris:length is an i64 by the spec, but some players send a u64
+        let len_ms = meta
+            .get("mpris:length")
+            .and_then(|v| i64::try_from(v.try_clone().ok()?).ok().or_else(|| u64::try_from(v.try_clone().ok()?).ok().map(|u| u as i64)))
+            .map(micros_ms)
+            .filter(|&l| l > 0);
+        let pos_ms = len_ms.and_then(|l| p.get_property::<i64>("Position").ok().map(|us| micros_ms(us).min(l)));
         let base = MediaView {
             art_id: art_for(&name, &title, &artist, &text(&meta, "mpris:artUrl")),
             artist,
@@ -315,6 +370,9 @@ mod win {
             can_prev: flag("CanGoPrevious"),
             can_toggle: flag("CanPause") || flag("CanPlay"),
             can_next: flag("CanGoNext"),
+            album: text(&meta, "xesam:album"),
+            pos_ms,
+            len_ms,
             ..MediaView::default()
         };
         view(&title, base)
@@ -402,6 +460,28 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn position_moves_only_while_playing() {
+        assert_eq!(position_ms(60_000, 1_500, true, 225_000), 61_500);
+        assert_eq!(position_ms(60_000, 1_500, false, 225_000), 60_000);
+        assert_eq!(position_ms(224_000, 5_000, true, 225_000), 225_000);
+    }
+
+    #[test]
+    fn apple_music_web_times_are_not_trusted() {
+        assert!(!timeline_trusted("Chrome._crx_blgdilankhlgpdndahbehalgkh", "Apple Music"));
+        assert!(!timeline_trusted("MSEdge._crx_abc", "Apple Music"));
+        assert!(timeline_trusted("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "Apple Music")); // the Store app
+        assert!(timeline_trusted("Chrome._crx_cinhimbnkkaeohfgghhklpknlkffjgod", "YouTube Music"));
+        assert!(timeline_trusted("Chrome", "Google Chrome"));
+    }
+
+    #[test]
+    fn linux_position_from_micros() {
+        assert_eq!(micros_ms(61_500_000), 61_500);
+        assert_eq!(micros_ms(-5), 0);
+    }
 
     #[test]
     fn follows_the_playing_player_then_a_paused_one() {
