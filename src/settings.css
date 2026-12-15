@@ -17,7 +17,7 @@ button { font: inherit; color: inherit; }
 .nav__item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .nav__note { margin: auto 0 0; padding: 0 12px; font-size: 12px; color: var(--ink-muted); text-wrap: pretty; }
 
-.pane { overflow-y: auto; padding: 22px 32px 28px; scrollbar-width: thin; scrollbar-color: #ffffff3d transparent; }
+.pane { overflow-y: auto; padding: 22px 32px 28px; scrollbar-width: thin; scrollbar-color: var(--track-strong) transparent; }
 .group { max-width: 440px; }
 .group[hidden] { display: none; }
 .group h1 { margin: 0 0 14px; font-size: 20px; font-weight: 700; }
@@ -58,7 +58,7 @@ button { font: inherit; color: inherit; }
 .swatches label { position: relative; cursor: pointer; display: grid; place-items: center; width: 28px; height: 28px; }
 .swatches input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .swatch { width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--black); }
-.swatches label:hover .swatch { box-shadow: 0 0 0 2px var(--black), 0 0 0 4px #ffffff40; }
+.swatches label:hover .swatch { box-shadow: 0 0 0 2px var(--black), 0 0 0 4px var(--track-strong); }
 .swatches input:checked + .swatch { box-shadow: 0 0 0 2px var(--black), 0 0 0 4px var(--cream); }
 .swatches input:focus-visible + .swatch { outline: 2px solid var(--focus); outline-offset: 5px; }
 .segmented { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); }

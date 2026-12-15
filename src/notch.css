@@ -19,7 +19,7 @@
   --lip-w: 112px;
   --lip-h: 8px;
   --lip-r: 4px;
-  --lip-track: #ffffff3d;
+  --lip-track: var(--track-strong);
 }
 
 /* animatable, so the shoulders shrink and grow with the shape instead of jumping */
@@ -104,7 +104,7 @@ button { font: inherit; color: inherit; }
 .panel__inner { position: relative; width: 100%; height: 100%; overflow: hidden; padding: 18px 22px 10px; box-sizing: border-box;
   border-radius: inherit; opacity: 0; filter: blur(6px); transition: opacity 200ms var(--out), filter 200ms var(--out); }
 .panel__inner > [data-view] { width: calc(var(--open-w) - 44px); }
-.notch.is-open .panel__inner { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff3d transparent; opacity: 1; filter: none; transition: opacity 250ms var(--out) 140ms, filter 250ms var(--out) 140ms; }
+.notch.is-open .panel__inner { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--track-strong) transparent; opacity: 1; filter: none; transition: opacity 250ms var(--out) 140ms, filter 250ms var(--out) 140ms; }
 .notch.is-resizing .panel__inner { overflow-y: hidden; } /* no scrollbar while the height springs */
 
 /* dial */
@@ -131,11 +131,11 @@ button { font: inherit; color: inherit; }
 .hist__say.is-new { color: var(--ink-muted); }
 .hist__chart { display: block; overflow: visible; }
 .hist__base { stroke: var(--track); }
-.hist__pace { stroke: #f3f1ee66; stroke-dasharray: 3 4; }
+.hist__pace { stroke: var(--ink-pace); stroke-dasharray: 3 4; }
 .hist__bar { fill: var(--week); }
 .hist__bar.is-today { fill-opacity: .55; } /* the day isn't over */
 .hist__bar.is-off { fill: none; stroke: var(--week); stroke-width: 1.5; stroke-dasharray: 3 2; } /* holds days with no reading: not one heavy day */
-.hist__future { fill: none; stroke: #ffffff33; stroke-dasharray: 3 3; }
+.hist__future { fill: none; stroke: var(--line-strong); stroke-dasharray: 3 3; }
 .hist__axis { fill: var(--ink-muted); font: 600 11px var(--font); }
 .hist__axis.is-today { fill: var(--ink); }
 .hist__axis.is-off { fill: var(--ink-muted); font-size: 11px; }
@@ -191,7 +191,7 @@ button { font: inherit; color: inherit; }
 .pc__row { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 13px; }
 .pc__row span { color: var(--ink-muted); }
 .pc__bar { height: 4px; margin-top: 6px; border-radius: 2px; background: var(--track); overflow: hidden; }
-.pc__bar i { display: block; height: 100%; border-radius: inherit; background: var(--glow-green); }
+.pc__bar i { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
 .pc__bar.is-low i { background: var(--alert); }
 .pc__three { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 8px; }
 .pc__three p { margin: 0; font-size: 12px; color: var(--ink-muted); }
@@ -209,7 +209,7 @@ button { font: inherit; color: inherit; }
 .pc__cap.has-cam .pc__cam { display: block; background: var(--glow-green); }
 /* Now playing (now playing design): the player's picture, song and buttons */
 .np { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; }
-.np__art { position: relative; width: 72px; height: 72px; border-radius: 8px; background: #1c1c1e; display: grid; place-items: center; overflow: hidden; }
+.np__art { position: relative; width: 72px; height: 72px; border-radius: 8px; background: var(--art-bg); display: grid; place-items: center; overflow: hidden; }
 .np__note { width: 26px; height: 26px; color: var(--ink-faint); }
 .np__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .np__art img[hidden] { display: none; }
@@ -237,7 +237,7 @@ button { font: inherit; color: inherit; }
 .np__btns { display: flex; gap: 6px; margin-top: 8px; }
 .np__btn { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--hover); color: var(--ink); display: grid; place-items: center; cursor: pointer; transition: background-color 120ms var(--out), transform 120ms var(--out); }
 .np__btn svg { width: 14px; height: 14px; }
-.np__btn:hover { background: #ffffff26; }
+.np__btn:hover { background: var(--hover-strong); }
 .np__btn:active { transform: scale(.94); }
 .np__btn--play { background: var(--ink); color: var(--black); }
 .np__btn--play:hover { background: #fff; }
@@ -266,13 +266,13 @@ button { font: inherit; color: inherit; }
 .sessions { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .sessions[hidden] { display: none; }
 .sessions__title { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
-.sessions__list { margin: 0 -6px; padding: 0 6px; /* room for a row's 6 px hover edge, so it never scrolls sideways */ list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff3d transparent; }
+.sessions__list { margin: 0 -6px; padding: 0 6px; /* room for a row's 6 px hover edge, so it never scrolls sideways */ list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--track-strong) transparent; }
 .session { display: flex; align-items: baseline; gap: 12px; min-height: 24px; font-size: 12.5px; }
 /* a row with a noted window is a button: the whole row brings that window forward (jump spec) */
 .session__jump { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; margin: 0 -6px; padding: 3px 6px;
   border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .session__jump:hover { background: var(--hover); }
-.session__jump:active { background: #ffffff1f; }
+.session__jump:active { background: var(--press); }
 .session__jump:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .session__go { width: 11px; height: 11px; margin-left: 4px; vertical-align: -1px; color: var(--ink-faint); }
 .session__jump:hover .session__go, .session__jump:focus-visible .session__go { color: var(--ink); }
@@ -369,7 +369,7 @@ button { font: inherit; color: inherit; }
 .notch.is-movable .pill { cursor: grab; } /* Let me move the notch */
 .notch.is-dragging .pill { cursor: grabbing; }
 .notch.is-keep .lip { opacity: 1; background: transparent; }
-.notch.is-keep .lip.is-still { background: #9fb8ff73; }
+.notch.is-keep .lip.is-still { background: var(--week-soft); }
 .notch.is-keep .lip__fill { display: none; }
 .lip__fill { position: absolute; inset: 0; border-radius: inherit; background: var(--session);
   transform-origin: 0 50%; transform: scaleX(var(--fill, 0)); transition: transform 600ms var(--out), background-color 300ms; }
@@ -379,14 +379,14 @@ button { font: inherit; color: inherit; }
 /* the light that runs over the line: Split while Claude works, amber pull-in, cream close on finish.
    Driven by short one-shot animations from notch.js; Split runs every 1.5 s while Claude works. */
 .lip__run { position: absolute; inset: 0; border-radius: inherit; background: var(--week); opacity: 0; will-change: transform, opacity; }
-.lip.is-still { background: #9fb8ff73; } /* working with motion off: the empty part turns blue, the fill keeps showing your use */
+.lip.is-still { background: var(--week-soft); } /* working with motion off: the empty part turns blue, the fill keeps showing your use */
 .notch.is-rest .pill { transform-origin: 50% 0; } /* the finished hop grows down from the edge */
 
 /* ---------- taskbar mode (spec 5.5): a capsule in the taskbar that grows upward ---------- */
 
 /* the window's bottom-right corner sits on the taskbar, just left of the tray */
 .notch[data-mode^="taskbar"] { top: auto; bottom: 8px; left: auto; right: 8px; transform: none; } /* 8 px: CAPSULE_MARGIN, room for the glow */
-.notch[data-mode^="taskbar"] .pill { min-width: 0; max-width: 172px; border-radius: 16px; box-shadow: 0 0 0 1px #ffffff14; }
+.notch[data-mode^="taskbar"] .pill { min-width: 0; max-width: 172px; border-radius: 16px; box-shadow: 0 0 0 1px var(--hover); }
 /* the capsule never grows past the width the taskbar fit was measured for: long text ellipsizes */
 .notch[data-mode^="taskbar"] .pill { padding: 0 10px; gap: 10px; } /* tighter, so "100%  4:59  bell  moon" fits in 172 px */
 .notch[data-mode^="taskbar"] .ear { min-width: 0; gap: 5px; }
@@ -402,7 +402,7 @@ button { font: inherit; color: inherit; }
    middle to both ends. A still shadow scaled by transform, so each frame is composited, not painted. */
 .halo { display: none; }
 .notch[data-mode^="taskbar"] .halo { display: block; position: absolute; inset: 0; border-radius: 16px; pointer-events: none;
-  box-shadow: 0 0 10px 2px #9fb8ffb3; opacity: 0; will-change: transform, opacity; }
+  box-shadow: 0 0 10px 2px var(--week-glow); opacity: 0; will-change: transform, opacity; }
 
 
 
@@ -418,7 +418,7 @@ button { font: inherit; color: inherit; }
 .notch.is-peek ~ .lyrics { transform: translate(-50%, var(--closed-h)); } /* under the peek while it shows */
 .lyrics__now, .lyrics__next { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lyrics__now { font-size: 14px; font-weight: 700; line-height: 20px; }
-.lyrics__next { font-size: 12px; font-weight: 500; line-height: 17px; color: #f3f1eecc; }
+.lyrics__next { font-size: 12px; font-weight: 500; line-height: 17px; color: var(--ink-soft); }
 .lyrics__next:empty { display: none; }
 
 /* ---------- reduced motion: no spring, no blur, no breathing ---------- */

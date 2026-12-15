@@ -20,7 +20,23 @@
   --glow-purple: #a77bff;
   --glow-pink: #ff6faa;
 
-  /* semantic */
+  --white-24: #ffffff3d;
+  --white-20: #ffffff33;
+  --white-15: #ffffff26;
+  --white-12: #ffffff1f;
+  --art: #1c1c1e;
+  /* semantic: surfaces and lines */
+  --track-strong: var(--white-24); /* lip track, scrollbars */
+  --line-strong: var(--white-20);
+  --hover-strong: var(--white-15);
+  --press: var(--white-12);
+  --art-bg: var(--art);
+  --week-soft: color-mix(in srgb, var(--blue) 45%, transparent); /* lip while working, motion off */
+  --week-glow: color-mix(in srgb, var(--blue) 70%, transparent); /* taskbar halo */
+  --ink-soft: color-mix(in srgb, var(--cream) 80%, transparent); /* the next lyric line */
+  --ink-pace: color-mix(in srgb, var(--cream) 40%, transparent); /* the chart's even-pace line */
+  --ok: #2fbf7a; /* battery fine; its own token so a glow swatch change never recolours it */
+  /* semantic: text and states */
   --surface: var(--black);
   --ink: var(--cream);
   --ink-muted: #f3f1eebf;
