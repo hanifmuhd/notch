@@ -213,7 +213,10 @@ button { font: inherit; color: inherit; }
 /* Now playing (now playing design): the player's picture, song and buttons */
 .np { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; }
 .np__art { position: relative; width: 72px; height: 72px; border-radius: 8px; background: var(--art-bg); display: grid; place-items: center; overflow: hidden; }
-.np__note { width: 26px; height: 26px; color: var(--ink-faint); }
+.np__vinyl { width: 64px; height: 64px; } /* no cover: a record, turning while the song plays */
+.np__label { fill: var(--np-tint, var(--week)); }
+.notch.is-open .is-playing .np__art:has(img[hidden]) .np__vinyl { animation: spin 4s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
 .np__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .np__art img[hidden] { display: none; }
 .np__title { margin: 1px 0 0; font-size: var(--fs-l); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -440,6 +443,7 @@ button { font: inherit; color: inherit; }
   .ring__arc, .prayer__bar i { transition: none; }
   .icon-btn:active, .np__btn:active { transform: none; }
   .np__btn { transition: none; transform: none; }
+  .notch.is-open .is-playing .np__art .np__vinyl { animation: none; }
   .notch.is-open .is-playing .np__wave i { animation: none; } /* still, tall bars in colour still say it is playing */
   .is-playing .np__wave i:nth-child(even) { transform: scaleY(.9); }
   .np__wave i { transition: none; }
