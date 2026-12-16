@@ -31,6 +31,8 @@ pub struct Notice {
     pub flash: String,
     /// A finished reply (the page plays the finished bell), not a needs-you.
     pub finished: bool,
+    /// The session it is about: a click on its notification brings that session's window forward.
+    pub session: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -153,12 +155,12 @@ impl Sessions {
         let (status, notice) = match e.kind {
             Kind::NeedsYou(msg) => {
                 let body = if msg.is_empty() { p.clone() } else { format!("{p}: {msg}") };
-                let n = Notice { title: "Claude needs you".into(), body, flash: format!("{p} needs you"), finished: false };
+                let n = Notice { title: "Claude needs you".into(), body, flash: format!("{p} needs you"), finished: false, session: id.clone() };
                 (Status::NeedsYou, Some(n))
             }
             Kind::Finished if finished_on => {
                 let long = self.prompts.get(&id).is_none_or(|t| at - *t >= LONG_REPLY);
-                let n = Notice { title: "Claude finished".into(), body: p.clone(), flash: format!("{p} finished"), finished: true };
+                let n = Notice { title: "Claude finished".into(), body: p.clone(), flash: format!("{p} finished"), finished: true, session: id.clone() };
                 (Status::Finished, long.then_some(n))
             }
             Kind::Finished => return None, // "Also when a task finishes" is off
@@ -324,7 +326,7 @@ mod tests {
         let n = s.apply(ev("a", Kind::Finished), t + Duration::seconds(60), t + Duration::seconds(60), false, true);
         assert_eq!(
             n,
-            Some(Notice { title: "Claude finished".into(), body: "own".into(), flash: "own finished".into(), finished: true })
+            Some(Notice { title: "Claude finished".into(), body: "own".into(), flash: "own finished".into(), finished: true, session: "a".into() })
         );
         // No prompt seen (app started mid-task) counts as long.
         let mut s = Sessions::default();
@@ -338,6 +340,7 @@ mod tests {
         let n = s.apply(ev("a", needs()), t, t, false, true).unwrap();
         assert_eq!(n.title, "Claude needs you");
         assert_eq!(n.flash, "own needs you");
+        assert_eq!(n.session, "a"); // the notification's click jumps to this session
         assert!(n.body.starts_with("own"));
         assert!(n.body.contains('m'));
         assert_eq!(s.apply(ev("a", needs()), t + Duration::seconds(5), t + Duration::seconds(5), false, true), None);

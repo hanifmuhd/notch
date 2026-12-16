@@ -413,8 +413,33 @@ fn scan_events(app: &AppHandle, first: bool) {
         let _ = app.emit("finished", ()); // the page plays the finished bell (finished sound design)
     }
     for n in notices {
-        toast(app, n.title, n.body);
+        session_toast(app, n);
     }
+}
+
+/// A session's notification. On Windows a click on it brings that session's window forward,
+/// like Jump to it; with no window noted for the session it opens the notch, which shows Sessions.
+fn session_toast(app: &AppHandle, n: events::Notice) {
+    #[cfg(windows)]
+    {
+        let (handle, id) = (app.clone(), n.session.clone());
+        let shown = tauri_winrt_notification::Toast::new(&app.config().identifier)
+            .title(&n.title)
+            .text1(&n.body)
+            .on_activated(move |_| {
+                let state = handle.state::<AppState>();
+                match state.session_window(&id).filter(|h| app_state::window_alive(*h)) {
+                    Some(h) => { bring_forward(h); }
+                    None => open_notch(&handle),
+                }
+                Ok(())
+            })
+            .show();
+        if shown.is_ok() {
+            return;
+        }
+    }
+    toast(app, n.title, n.body); // no click action here (Linux), or the toast above failed
 }
 
 #[tauri::command]
@@ -1094,6 +1119,12 @@ fn apply_visibility(app: &AppHandle) {
 #[tauri::command]
 fn jump_session(state: State<AppState>, id: String) -> bool {
     let Some(hwnd) = state.session_window(&id).filter(|h| app_state::window_alive(*h)) else { return false };
+    bring_forward(hwnd)
+}
+
+/// Brings a window to the front, restored if minimised; true if it exists (Windows may still
+/// decline to bring it forward).
+fn bring_forward(hwnd: isize) -> bool {
     #[cfg(windows)]
     {
         use windows::Win32::Foundation::HWND;
