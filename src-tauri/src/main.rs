@@ -926,6 +926,47 @@ fn focus_previous(state: State<AppState>) {
     let _ = state;
 }
 
+/// Opens the panel from the keyboard or the tray: the notch takes the focus so the arrow keys and
+/// Escape work, and the page opens it. Nothing happens while the notch is hidden (off or full screen).
+pub fn open_notch(app: &AppHandle) {
+    if !SHOWN.load(Ordering::Relaxed) {
+        return;
+    }
+    let Some(w) = app.get_webview_window("notch") else { return };
+    #[cfg(windows)]
+    {
+        // Remember the window in use now, not up to 500 ms ago, so Escape goes back to it.
+        use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+        let fg = unsafe { GetForegroundWindow() }.0 as isize;
+        if w.hwnd().is_ok_and(|n| n.0 as isize != fg) && fg != 0 {
+            app.state::<AppState>().set_prev_foreground(fg);
+        }
+    }
+    let _ = w.set_focus();
+    let _ = app.emit_to("notch", "open-notch", ());
+}
+
+/// Ctrl+Alt+N opens the notch from anywhere. A thread of its own owns the hotkey and its message
+/// loop. If another app holds Ctrl+Alt+N, Notch goes without it; the tray's Open notch still works.
+#[cfg(windows)]
+fn register_hotkey(app: AppHandle) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
+    std::thread::spawn(move || {
+        if let Err(e) = unsafe { RegisterHotKey(None, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, u32::from(b'N')) } {
+            eprintln!("hotkey: Ctrl+Alt+N is taken: {e}");
+            return;
+        }
+        let mut msg = MSG::default();
+        while unsafe { GetMessageW(&mut msg, None, 0, 0) }.as_bool() {
+            if msg.message == WM_HOTKEY {
+                let h = app.clone();
+                let _ = app.run_on_main_thread(move || open_notch(&h));
+            }
+        }
+    });
+}
+
 /// Every 500 ms remembers the foreground window unless it is the notch itself.
 #[cfg(windows)]
 fn track_foreground(app: AppHandle) {
@@ -1323,6 +1364,8 @@ fn main() {
             }
             let _ = EVENTS_DIR.set(app.state::<AppState>().events_dir());
             tray::build(app.handle())?;
+            #[cfg(windows)]
+            register_hotkey(app.handle().clone());
             track_events(app.handle().clone());
             track_prayer(app.handle().clone());
             track_pc(app.handle().clone());

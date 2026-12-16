@@ -1196,6 +1196,14 @@ function takeFlash(vm) {
   onShown(await call('notch_shown'));
   // Any save (settings window or tray) may move the notch.
   await listen('settings-changed', followSettings);
+  // Ctrl+Alt+N or the tray's Open notch: open on the chosen page with its tab focused; again closes.
+  await listen('open-notch', () => {
+    if (isOpen) { pinned = false; setOpen(false); call('focus_previous'); return; }
+    pinned = true;
+    setOpen(true);
+    const tab = document.querySelector('.tab[aria-selected="true"]');
+    if (tab) tab.focus();
+  });
   await followSettings(); // first, so a banner that fired before we listened has its sound settings
   const vm = await call('get_view');
   if (vm) {

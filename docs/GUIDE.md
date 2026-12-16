@@ -89,6 +89,7 @@ The gear in the panel, or **Settings…** in the tray menu, opens the settings w
 
 Right-click the tray icon. Its tooltip shows the current numbers.
 
+- **Open notch** (Windows: also **Ctrl+Alt+N** from any app): opens the panel with the keyboard on its tabs; the arrow keys switch pages, Escape closes it and goes back to your app. If another app already uses Ctrl+Alt+N, only the tray item works. On Ubuntu there is no shortcut, since GNOME does not let apps take one.
 - **Hide notch** or **Show notch**
 - **Start with Windows** (off by default)
 - **Settings…**

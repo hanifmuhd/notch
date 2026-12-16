@@ -19,14 +19,17 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     // Default off; the box shows what Windows really has registered.
     let on = app.autolaunch().is_enabled().unwrap_or(false);
     let autostart = CheckMenuItem::with_id(app, "autostart", if cfg!(windows) { "Start with Windows" } else { "Start when I log in" }, true, on, None::<&str>)?;
+    // The shortcut shows beside the item on Windows, where Ctrl+Alt+N works from anywhere.
+    let open = MenuItem::with_id(app, "open", "Open notch", true, if cfg!(windows) { Some("Ctrl+Alt+N") } else { None })?;
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &autostart, &settings, &refresh, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &toggle, &autostart, &settings, &refresh, &PredefinedMenuItem::separator(app)?, &quit])?;
 
     let mut builder = TrayIconBuilder::new().tooltip("Notch").menu(&menu).on_menu_event({
         let autostart = autostart.clone();
         move |app, event| match event.id().as_ref() {
+            "open" => crate::open_notch(app),
             "toggle" => toggle_notch(app),
             "autostart" => switch_autostart(app, &autostart),
             "settings" => {
