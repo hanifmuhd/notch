@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notch redesign mockup 2: pages redesigned</title>
+<link rel="stylesheet" href="/src/tokens.css">
+<style>
+  /* Mockup only (not the app). Real Notch tokens; one new layer colour set. */
+  :root {
+    --layer: #1c1c1e;        /* every item sits on this: the macOS raised surface on black */
+    --layer-hover: #262629;
+    --layer-press: #2e2e32;
+    --layer-on: color-mix(in srgb, var(--blue) 16%, var(--layer)); /* the chosen or current item */
+    --pad: 12px;             /* panel padding; tile radius = panel radius - padding */
+    --tile-r: 18px;
+    --gap: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #3a3f4b; color: var(--ink); font-family: var(--font); font-size: var(--fs-m); line-height: 1.4; font-variant-numeric: tabular-nums; padding: 28px 24px 48px; }
+  .intro { max-width: 1240px; margin: 0 auto 24px; color: #f3f1eecc; }
+  .intro h1 { font-size: var(--fs-xl); color: var(--ink); margin-bottom: 4px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; max-width: 1240px; margin: 0 auto; }
+  .frame { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .frame__name { color: #f3f1eebf; font-size: var(--fs-s); }
+  .screen { width: 400px; padding-top: 0; position: relative; }
+  .screen::before { content: ""; display: block; height: 6px; background: #2b2f38; border-radius: 3px 3px 0 0; } /* the screen's top edge */
+
+  /* ---------- the panel ---------- */
+  .panel { width: 380px; margin: 0 auto; background: var(--black); border-radius: 0 0 30px 30px; padding: 10px var(--pad) var(--pad); box-shadow: 0 18px 40px #0006; }
+  .tabs { display: flex; justify-content: center; gap: 2px; margin-bottom: 10px; }
+  .tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 36px; justify-content: center; padding: 0 10px; border: 0; border-radius: 16px; background: none; color: #f3f1ee99; font: 600 var(--fs-m) var(--font); cursor: pointer; transition: background-color 150ms, color 150ms; }
+  .tab:hover { color: var(--ink); background: var(--layer); }
+  .tab[aria-selected="true"] { background: var(--layer-press); color: var(--ink); padding: 0 12px 0 10px; }
+  .tab span { display: none; }
+  .tab[aria-selected="true"] span { display: inline; }
+  .tab:focus-visible, .tile:focus-visible, .ctl:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .stack { display: flex; flex-direction: column; gap: var(--gap); }
+  .tile { background: var(--layer); border-radius: var(--tile-r); padding: 12px 14px; }
+  button.tile { display: block; width: 100%; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 120ms; }
+  button.tile:hover { background: var(--layer-hover); }
+  button.tile:active { background: var(--layer-press); }
+  .muted { color: var(--ink-muted); }
+  .faint { color: var(--ink-faint); }
+  .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding: 0 4px; color: var(--ink-muted); font-size: var(--fs-s); }
+  .foot .ctl { margin-left: auto; }
+  .ctl { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 16px; background: none; color: var(--ink-muted); cursor: pointer; }
+  .ctl:hover { background: var(--layer); color: var(--ink); }
+  .bar { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; background: var(--ink); }
+  .k { font-size: var(--fs-s); color: var(--ink-muted); }
+
+  /* usage */
+  .use { display: flex; align-items: center; gap: 16px; }
+  .use__rows { flex: 1; display: grid; gap: 4px; }
+  .use__row { display: flex; align-items: baseline; gap: 8px; }
+  .use__row b { font-size: var(--fs-l); }
+  .use__row .when { margin-left: auto; font-size: var(--fs-s); color: var(--ink-muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; }
+  .alert { color: var(--alert); font-size: var(--fs-s); font-weight: 600; }
+  .chart { display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 8px; height: 76px; margin-top: 10px; position: relative; }
+  .chart i { display: block; border-radius: 4px 4px 2px 2px; background: var(--white-15); }
+  .chart i.now { background: var(--blue); }
+  .chart i.future { background: none; border: 1.5px dashed var(--white-20); }
+  .chart::after { content: ""; position: absolute; left: 0; right: 0; bottom: 30%; border-top: 1px dashed var(--ink-pace); }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 6px; text-align: center; font-size: var(--fs-xs); color: var(--ink-muted); }
+  .days .today { color: var(--ink); font-weight: 700; }
+  .proj { display: grid; grid-template-columns: 96px 1fr 36px; align-items: center; gap: 10px; padding: 4px 0; }
+  .proj b { font-weight: 600; }
+  .proj span:last-child { text-align: right; font-weight: 700; }
+
+  /* prayer */
+  .pray__now { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 10px; }
+  .pray__now b { font-size: var(--fs-xl); }
+  .pray__now .t { font-size: var(--fs-xl); font-weight: 700; color: var(--week); }
+  .pray__now .in { margin-left: auto; color: var(--ink-muted); }
+  .bar.week i { background: var(--week); }
+  .times { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .times .tile { padding: 10px 4px; text-align: center; border-radius: 14px; }
+  .times .tile span { display: block; font-size: var(--fs-s); color: var(--ink-muted); }
+  .times .tile b { font-size: var(--fs-m); }
+  .times .past { color: var(--ink-faint); }
+  .times .past span { color: var(--ink-faint); }
+  .times .on { background: var(--layer-on); color: var(--week); }
+  .times .on span { color: var(--week); }
+
+  /* sessions */
+  button.tile.sess { display: flex; align-items: center; gap: 12px; }
+  .sess__txt { flex: 1; min-width: 0; }
+  .sess__txt b { display: block; font-weight: 700; }
+  .sess__txt span { font-size: var(--fs-s); color: var(--ink-muted); }
+  .sess .go { color: var(--ink-muted); }
+  .sess__txt .alert { color: var(--alert); }
+  .empty { display: flex; align-items: center; gap: 12px; color: var(--ink-muted); }
+
+  /* music */
+  .np { display: flex; gap: 14px; align-items: center; }
+  .art { width: 76px; height: 76px; border-radius: 14px; flex: none; background: linear-gradient(140deg, #1f5f52, #0f2d29 60%, #3b6b4d); outline: 1px solid var(--line); outline-offset: -1px; }
+  .np__txt { flex: 1; min-width: 0; }
+  .np__txt b { display: block; font-size: var(--fs-l); }
+  .np__app { font-size: var(--fs-s); color: var(--ink-muted); margin-top: 2px; }
+  .np__time { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--ink-muted); margin-top: 6px; }
+  .np__ctl { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 10px; }
+  .np__ctl .ctl { width: 40px; height: 40px; border-radius: 20px; color: var(--ink); }
+  .np__ctl .play { background: var(--ink); color: var(--black); width: 44px; height: 44px; border-radius: 22px; }
+  .np__ctl .play:hover { background: #fff; color: var(--black); }
+  .np__ctl .icon { width: 20px; height: 20px; }
+  .np__ctl .fill { fill: currentColor; stroke: none; }
+  .lyr { position: absolute; right: 14px; }
+  .lyr[aria-pressed="true"] { color: var(--week); background: var(--layer-on); }
+  .np__ctlwrap { position: relative; }
+
+  /* clipboard */
+  button.tile.clip { display: flex; align-items: flex-start; gap: 10px; }
+  .clip__text { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; font-variant-ligatures: none; }
+  .clip__pic { height: 64px; width: auto; border-radius: 8px; display: block; outline: 1px solid var(--line); outline-offset: -1px; }
+  .clip.is-copied { background: var(--layer-on); }
+  .clip__done { display: inline-flex; align-items: center; gap: 4px; color: var(--week); font-size: var(--fs-s); font-weight: 700; flex: none; }
+  .clip__done .icon { width: 14px; height: 14px; stroke-width: 2.4; }
+  .scrollfade { max-height: 352px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
+
+  /* pc */
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); }
+  .num { font-size: var(--fs-l); font-weight: 700; display: block; }
+  .three .bar { margin-top: 8px; }
+  .batt { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .batt b { font-size: var(--fs-l); }
+  .bar.ok i { background: var(--ok); }
+  .wx { display: flex; align-items: center; gap: 12px; }
+  .wx__t { font-size: var(--fs-xl); font-weight: 700; }
+  .cap { display: flex; align-items: center; gap: 10px; }
+  .cap .dot { background: var(--cream); }
+
+  /* option B for the page names */
+  .tabs--words .tab span { display: inline; }
+  .tabs--words .tab .icon { display: none; }
+  .tabs--words .tab { padding: 0 9px; }
+  .tabs--words .tab[aria-selected="true"] { padding: 0 11px; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* ---------- mockup 2 ---------- */
+  .intro a { color: var(--blue); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+  .w { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .w__k { font-size: var(--fs-s); color: var(--ink-muted); font-weight: 600; }
+  .w__ring { position: relative; width: 76px; height: 76px; margin: 6px 0 4px; }
+  .w__ring svg { width: 100%; height: 100%; }
+  .w__ring .trk { fill: none; stroke: var(--white-12); stroke-width: 7; }
+  .w__ring .val { fill: none; stroke-width: 7; stroke-linecap: round; }
+  .w__ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-xl); font-weight: 800; letter-spacing: -.02em; }
+  .w__ring b small { font-size: var(--fs-s); font-weight: 700; margin-left: 1px; }
+  .w__ring { display: grid; }
+  .w__ring b { display: flex; align-items: center; justify-content: center; }
+  .w__ring.sm { width: 64px; height: 64px; margin: 0 0 6px; }
+  .w__ring.sm b { font-size: var(--fs-l); }
+  .w__sub { font-size: var(--fs-s); color: var(--ink); font-weight: 600; }
+  .w__sub.faint { color: var(--ink-muted); font-weight: 500; }
+  .w__warn { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: var(--fs-s); font-weight: 700; color: var(--alert); }
+  .w__warn .icon, .pace .icon { width: 14px; height: 14px; stroke-width: 2.2; }
+  .pace { display: flex; gap: 6px; align-items: flex-start; color: var(--alert); font-weight: 600; }
+  .pace .icon { margin-top: 2px; }
+  .pace b { font-weight: 800; }
+  .chart2 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 104px; margin-top: 12px; align-items: end; }
+  .chart2 div { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 6px; text-align: center; }
+  .chart2 i { display: block; border-radius: 6px; background: var(--white-15); min-height: 4px; max-height: 70px; }
+  .chart2 i.future { background: none; border: 1.5px dashed var(--white-20); }
+  .chart2 span { font-size: var(--fs-xs); color: var(--ink-muted); }
+  .chart2 .today i { background: var(--blue); }
+  .chart2 .today span { color: var(--ink); font-weight: 700; }
+  .chart2 em { font-style: normal; font-size: var(--fs-xs); font-weight: 800; color: var(--blue); }
+  .proj2 { display: grid; grid-template-columns: 1fr auto; row-gap: 5px; margin-top: 9px; }
+  .proj2 span { font-weight: 600; }
+  .proj2 b { font-weight: 800; }
+  .proj2 .bar { grid-column: 1 / -1; }
+
+  .pr__top { display: flex; align-items: flex-start; justify-content: space-between; }
+  .pr__name { font-size: var(--fs-xxl); font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+  .pr__name span { color: var(--week); margin-left: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--white-12); font-size: var(--fs-s); font-weight: 700; color: var(--ink-muted); white-space: nowrap; }
+  .chip--blue { background: color-mix(in srgb, var(--blue) 18%, transparent); color: var(--blue); }
+  .chip--amber { background: color-mix(in srgb, var(--amber) 20%, transparent); color: var(--amber); }
+  .arc { display: block; width: 100%; height: auto; margin: 8px 0 2px; overflow: visible; }
+  .arc__rest { fill: none; stroke: var(--white-20); stroke-width: 2; stroke-dasharray: 3 5; }
+  .arc__done { fill: none; stroke: var(--blue); stroke-width: 3; stroke-linecap: round; }
+  .m { fill: var(--layer); stroke: var(--white-24); stroke-width: 2; }
+  .m--past { fill: var(--blue); stroke: none; }
+  .m--next { fill: var(--layer); stroke: var(--blue); stroke-width: 2.5; }
+  .sun { fill: #ffd27a; filter: drop-shadow(0 0 6px #ffd27a99); }
+  .pr__times { display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; }
+  .pr__times span { display: block; font-size: var(--fs-xs); color: var(--ink-muted); }
+  .pr__times b { font-size: var(--fs-m); font-weight: 700; }
+  .pr__times .past { opacity: .55; }
+  .pr__times .next span, .pr__times .next b { color: var(--week); }
+  .place { display: flex; align-items: center; gap: 6px; padding: 0 6px; font-size: var(--fs-s); color: var(--ink-muted); }
+  .place .icon { width: 14px; height: 14px; }
+
+  .ss { display: block; }
+  button.tile.ss { display: block; }
+  .ss__main { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ss__main b { font-size: var(--fs-l); font-weight: 800; }
+  .ss__what { display: block; margin-top: 2px; font-size: var(--fs-s); color: var(--ink-muted); }
+  .ss--needs { background: color-mix(in srgb, var(--amber) 13%, var(--layer)); }
+  .ss--needs .ss__what { color: var(--ink); }
+  .jump { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin-top: 10px; padding: 0 12px 0 14px; border: 0; border-radius: 16px; background: var(--amber); color: #1b1203; font: 800 var(--fs-m) var(--font); cursor: pointer; }
+  .jump .icon { width: 16px; height: 16px; stroke-width: 2.4; }
+  .jump:hover { background: #f5b55d; }
+  .live { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .emptyw { display: flex; gap: 12px; align-items: flex-start; padding: 16px; }
+  .emptyw__i { width: 22px; height: 22px; color: var(--ink-muted); margin-top: 1px; }
+  .emptyw b { display: block; font-weight: 700; }
+  .emptyw span { display: block; color: var(--ink-muted); font-size: var(--fs-s); margin-top: 2px; }
+
+  .mu { --tint: #1f5f52; background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 55%, var(--layer)), color-mix(in srgb, var(--tint) 22%, var(--layer)) 70%); padding: 14px; }
+  .mu__top { display: flex; gap: 14px; align-items: center; }
+  .art2 { width: 84px; height: 84px; border-radius: 14px; flex: none; background: linear-gradient(140deg, #2a7a68, #0f2d29 60%, #4c7d5c); box-shadow: 0 8px 20px #0007; outline: 1px solid var(--line); outline-offset: -1px; }
+  .mu__txt { min-width: 0; display: flex; flex-direction: column; }
+  .mu__txt b { font-size: var(--fs-xl); font-weight: 800; letter-spacing: -.01em; }
+  .mu__txt > span { color: var(--ink-muted); font-weight: 600; }
+  .mu__app { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: var(--fs-s); }
+  .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
+  .eq i { width: 2.5px; border-radius: 1px; background: var(--ink); }
+  .eq i:nth-child(1) { height: 60%; } .eq i:nth-child(2) { height: 100%; } .eq i:nth-child(3) { height: 40%; }
+  .mu__lyr { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #0003; }
+  .mu__lyr b { display: block; font-size: var(--fs-l); }
+  .mu__lyr span { display: block; font-size: var(--fs-s); color: var(--ink-soft); }
+  .mu__bar { margin-top: 12px; background: #ffffff2e; }
+  .mu__ctl { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding: 0 4px; }
+  .mu__ctl .ctl { color: var(--ink); }
+  .mu__ctl .big { width: 44px; height: 44px; border-radius: 22px; }
+  .mu__ctl .big .icon { width: 22px; height: 22px; }
+  .mu__ctl .play2 { width: 52px; height: 52px; border-radius: 26px; background: var(--ink); color: var(--black); }
+  .mu__ctl .play2 .icon { width: 22px; height: 22px; }
+  .lyr2[aria-pressed="true"] { background: #ffffff26; }
+
+  button.tile.cb { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  .cb__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .cb__body b, .cb__body span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cb__body b { font-weight: 700; }
+  .cb__body span { font-size: var(--fs-s); color: var(--ink-muted); }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+  .cb__t { flex: none; align-self: flex-start; font-size: var(--fs-xs); color: var(--ink-faint); margin-top: 2px; }
+  .cb.is-copied { background: var(--layer-on); }
+  .cb__done { display: inline-flex; align-items: center; gap: 4px; color: var(--week); font-size: var(--fs-s); font-weight: 800; flex: none; }
+  .cb__done .icon { width: 14px; height: 14px; stroke-width: 2.6; }
+  .cb--pic { align-items: flex-start; }
+  .cb__shot { flex: 1; height: 88px; border-radius: 10px; background: #111214; outline: 1px solid var(--line); outline-offset: -1px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .cb__shot i { display: block; height: 4px; border-radius: 2px; background: #ffffff26; width: 70%; }
+  .cb__shot i:first-child { width: 36%; height: 6px; background: #ffffff40; }
+  .cb__shot i.b { margin-top: auto; width: 60px; height: 12px; background: #9fb8ff66; }
+
+  .bt { display: flex; align-items: center; gap: 14px; }
+  .bt__i { width: 44px; height: 22px; color: var(--ink-muted); }
+  .bt b { font-size: var(--fs-xl); font-weight: 800; margin-right: 8px; }
+  .bt span { color: var(--ink-muted); }
+  .g { display: flex; flex-direction: column; align-items: center; padding: 14px 10px 10px; }
+  .net { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .net__v b { font-size: var(--fs-l); font-weight: 800; margin-right: 8px; }
+  .net__v span { font-size: var(--fs-s); color: var(--ink-muted); }
+  .spark { width: 130px; height: 38px; }
+  .spark path { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .wx2 { display: flex; align-items: center; gap: 12px; }
+  .wx2__i { width: 30px; height: 30px; color: var(--ink-muted); }
+  .wx2__t { font-size: var(--fs-xxl); font-weight: 800; letter-spacing: -.02em; }
+  .wx2__d { display: flex; flex-direction: column; font-size: var(--fs-s); color: var(--ink-muted); }
+  .wx2__d b { color: var(--ink); font-size: var(--fs-m); }
+  .foot span { color: var(--ink-faint); }
+
+  /* ---------- taskbar mode ---------- */
+  .tbsec { width: 100%; max-width: 1240px; margin: 56px auto 0; }
+  .tbsec h2 { font-size: var(--fs-l); margin: 0 0 4px; }
+  .tbsec > p { color: #f3f1eecc; margin-bottom: 16px; }
+  .desk { position: relative; width: 820px; height: 720px; margin: 0 auto; border-radius: 12px; overflow: hidden;
+    background: radial-gradient(120% 90% at 20% 10%, #3c5a6e, #1f2b36 55%, #161c23); }
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: #1f1f1fe6; border-top: 1px solid #ffffff14; display: flex; align-items: center; padding: 0 10px; gap: 6px; }
+  .taskbar .apps { flex: 1; display: flex; justify-content: center; gap: 6px; }
+  .taskbar .app { width: 36px; height: 36px; border-radius: 6px; background: #ffffff10; }
+  .taskbar .app.win { background: linear-gradient(135deg, #4cc2ff, #0078d4); clip-path: inset(9px round 2px); }
+  .taskbar .tray { display: flex; align-items: center; gap: 12px; color: #f3f1eecc; font-size: 12px; line-height: 1.25; text-align: right; }
+  .taskbar .tray .ic { width: 16px; height: 16px; border-radius: 3px; background: #ffffff2a; }
+  .cap2 { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 8px; border-radius: 16px; background: var(--black); color: var(--ink); font-weight: 700; font-size: var(--fs-m); box-shadow: inset 0 0 0 1px #ffffff1f; white-space: nowrap; }
+  .cap2 .r { width: 18px; height: 18px; flex: none; }
+  .cap2 .m { color: var(--ink-muted); font-weight: 600; }
+  .cap2--needs { background: color-mix(in srgb, var(--amber) 22%, var(--black)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 55%, transparent), 0 0 12px color-mix(in srgb, var(--amber) 35%, transparent); color: var(--amber); }
+  .cap2--needs .icon { width: 16px; height: 16px; }
+  .cap2--work { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 55%, transparent), 0 0 12px color-mix(in srgb, var(--blue) 30%, transparent); }
+  .cap2--work .live { color: var(--blue); }
+  .cap2--mini { padding: 0 7px; }
+  .taskbar .cap2 { margin-right: 4px; }
+  .desk .panel.float { position: absolute; right: 150px; bottom: 58px; border-radius: 24px; box-shadow: inset 0 0 0 1px #ffffff1a, 0 24px 60px #000a; padding-top: 12px; }
+  .states { display: flex; flex-wrap: wrap; gap: 16px 28px; justify-content: center; margin: 22px 0 0; }
+  .states figure { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 14px 16px; border-radius: 10px; background: #1f1f1f; }
+  .states figcaption { color: #f3f1eebf; font-size: var(--fs-s); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-usage" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-8 8"/><path d="M12 8a4 4 0 1 1-4 4"/></symbol>
+  <symbol id="i-prayer" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.2 6.2 0 0 0 10 10z"/></symbol>
+  <symbol id="i-sessions" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m7.5 10 3 2-3 2M13 15h3.5"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="3"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M9 11h6M9 15h4"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4v4h-4"/></symbol>
+  <symbol id="i-go" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path class="fill" d="M7 6h2v12H7zM19 6v12l-9-6z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path class="fill" d="M15 6h2v12h-2zM5 6v12l9-6z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path class="fill" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 6h16M4 11h12M4 16h8"/><circle cx="18" cy="17" r="2"/><path d="M20 17V11"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18z"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+</svg>
+<div class="intro">
+  <h1>Notch, layered (mockup 2: the pages redesigned)</h1>
+  <p>Icons kept. Each page is now built from widgets, like a Mac notch app. <a href="./">Mockup 1</a> for comparison. Nothing in the app has changed yet.</p>
+</div>
+<div class="grid">
+
+<!-- USAGE -->
+<div class="frame"><div class="screen"><div class="panel" data-page="usage">
+  <div class="stack">
+    <div class="two">
+      <div class="tile w">
+        <p class="w__k">Session</p>
+        <div class="w__ring"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" class="trk"/><circle cx="36" cy="36" r="30" class="val" stroke="var(--cream)" stroke-dasharray="136 189" transform="rotate(-90 36 36)"/></svg><b>72<small>%</small></b></div>
+        <p class="w__sub">Resets in 1h 34m</p>
+        <p class="w__warn"><svg class="icon"><use href="#i-warn"/></svg>Runs out ~17:16</p>
+      </div>
+      <div class="tile w">
+        <p class="w__k">Week</p>
+        <div class="w__ring"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" class="trk"/><circle cx="36" cy="36" r="30" class="val" stroke="var(--blue)" stroke-dasharray="126 189" transform="rotate(-90 36 36)"/></svg><b>67<small>%</small></b></div>
+        <p class="w__sub">Resets in 2d 18h</p>
+        <p class="w__sub faint">Even pace: 14% a day</p>
+      </div>
+    </div>
+    <div class="tile">
+      <p class="pace"><svg class="icon"><use href="#i-warn"/></svg><span>At this pace the week runs out <b>Fri around 18:08</b>.</span></p>
+      <div class="chart2" aria-hidden="true">
+        <div><i style="height:6%"></i><span>Sat</span></div>
+        <div><i style="height:6%"></i><span>Sun</span></div>
+        <div><i class="future" style="height:100%"></i><span>Mon</span></div>
+        <div><i style="height:48%"></i><span>Tue</span></div>
+        <div class="today"><em>14%</em><i style="height:64%"></i><span>Today</span></div>
+        <div><i class="future" style="height:24%"></i><span>Thu</span></div>
+        <div><i class="future" style="height:24%"></i><span>Fri</span></div>
+      </div>
+    </div>
+    <div class="tile">
+      <p class="k">This session by project</p>
+      <div class="proj2"><span>notch-project</span><b>71%</b><div class="bar"><i style="width:71%"></i></div></div>
+      <div class="proj2"><span>own</span><b>24%</b><div class="bar"><i style="width:24%"></i></div></div>
+      <div class="proj2"><span>sufiahub</span><b>5%</b><div class="bar"><i style="width:5%"></i></div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Updated 15:53</span><button class="ctl" aria-label="Refresh now"><svg class="icon"><use href="#i-refresh"/></svg></button><button class="ctl" style="margin-left:0" aria-label="Settings"><svg class="icon"><use href="#i-gear"/></svg></button></div>
+</div></div><p class="frame__name">Usage: two ring widgets, the pace, the week, projects</p></div>
+
+<!-- PRAYER -->
+<div class="frame"><div class="screen"><div class="panel" data-page="prayer">
+  <div class="stack">
+    <div class="tile">
+      <div class="pr__top"><div><p class="w__k">Next prayer</p><p class="pr__name">Asar <span>16:34</span></p></div><span class="chip chip--blue">in 37m</span></div>
+      <svg class="arc" viewBox="0 0 332 92" aria-hidden="true">
+        <path d="M33 80 Q166 -6 299 80" class="arc__rest"/>
+        <path d="M33 80 Q166 -6 299 80" class="arc__done" pathLength="100" stroke-dasharray="44 100"/>
+        <circle cx="33" cy="80" r="4" class="m m--past"/><circle cx="99.5" cy="47.75" r="4" class="m m--past"/><circle cx="166" cy="37" r="5" class="m m--next"/><circle cx="232.5" cy="47.75" r="4" class="m"/><circle cx="299" cy="80" r="4" class="m"/>
+        <circle cx="154" cy="37.4" r="7" class="sun"/>
+      </svg>
+      <div class="pr__times">
+        <div class="past"><span>Subuh</span><b>05:58</b></div>
+        <div class="past"><span>Zohor</span><b>13:12</b></div>
+        <div class="next"><span>Asar</span><b>16:34</b></div>
+        <div><span>Maghrib</span><b>19:09</b></div>
+        <div><span>Isyak</span><b>20:23</b></div>
+      </div>
+    </div>
+    <p class="place"><svg class="icon"><use href="#i-pin"/></svg>Petaling, JAKIM times</p>
+  </div>
+  <div class="foot"><span></span><button class="ctl" aria-label="Settings"><svg class="icon"><use href="#i-gear"/></svg></button></div>
+</div></div><p class="frame__name">Prayer: the day as an arc, the sun where the day is now</p></div>
+
+<!-- SESSIONS -->
+<div class="frame"><div class="screen"><div class="panel" data-page="sessions">
+  <div class="stack">
+    <div class="tile ss ss--needs">
+      <div class="ss__main"><b>notch-project</b><span class="chip chip--amber">Needs you</span></div>
+      <p class="ss__what">Waiting for your answer · 2m</p>
+      <button class="jump">Jump to it<svg class="icon"><use href="#i-go"/></svg></button>
+    </div>
+    <button class="tile ss">
+      <span class="ss__main"><b>sufiahub</b><span class="chip chip--blue"><i class="live"></i>Working</span></span>
+      <span class="ss__what">6m</span>
+    </button>
+    <button class="tile ss">
+      <span class="ss__main"><b>dompet</b><span class="chip">Finished</span></span>
+      <span class="ss__what">14m ago</span>
+    </button>
+  </div>
+  <div class="foot"><span>3 sessions, 1 needs you</span><button class="ctl" aria-label="Settings"><svg class="icon"><use href="#i-gear"/></svg></button></div>
+</div></div><p class="frame__name">Sessions: the one that needs you stands out, with its own Jump</p></div>
+
+<!-- SESSIONS EMPTY -->
+<div class="frame"><div class="screen"><div class="panel" data-page="sessions">
+  <div class="stack">
+    <div class="tile emptyw">
+      <svg class="icon emptyw__i"><use href="#i-sessions"/></svg>
+      <p><b>No Claude Code sessions right now</b><span>They show here while Claude works or waits for you.</span></p>
+    </div>
+  </div>
+  <div class="foot"><span></span><button class="ctl" aria-label="Settings"><svg class="icon"><use href="#i-gear"/></svg></button></div>
+</div></div><p class="frame__name">Sessions with none open</p></div>
+
+<!-- MUSIC -->
+<div class="frame"><div class="screen"><div class="panel" data-page="music">
+  <div class="stack">
+    <div class="tile mu">
+      <div class="mu__top">
+        <div class="art2" aria-hidden="true"></div>
+        <div class="mu__txt"><b>Di Sini</b><span>Hindia</span><span class="mu__app"><i class="eq" aria-hidden="true"><i></i><i></i><i></i></i>Noctis</span></div>
+      </div>
+      <div class="mu__lyr"><b>Aku berada</b><span>Tak pada tempatnya</span></div>
+      <div class="bar mu__bar"><i style="width:34%"></i></div>
+      <div class="np__time"><span>1:21</span><span>−2:37</span></div>
+      <div class="mu__ctl">
+        <button class="ctl lyr2" aria-pressed="true" aria-label="Lyrics"><svg class="icon"><use href="#i-lyrics"/></svg></button>
+        <button class="ctl big" aria-label="Previous"><svg class="icon"><use href="#i-prev"/></svg></button>
+        <button class="ctl play2" aria-label="Pause"><svg class="icon"><use href="#i-pause"/></svg></button>
+        <button class="ctl big" aria-label="Next"><svg class="icon"><use href="#i-next"/></svg></button>
+        <span style="width:36px"></span>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span></span><button class="ctl" aria-label="Settings"><svg class="icon"><use href="#i-gear"/></svg></button></div>
+</div></div><p class="frame__name">Music: the layer takes the cover's colour; the sung line inside</p></div>
+
+<!-- CLIPBOARD -->
+<div class="frame"><div class="screen"><div class="panel" data-page="clip">
+  <div class="stack scrollfade" style="max-height:392px">
+    <button class="tile cb"><span class="cb__body"><b>tailscale.com</b><span>/download/windows</span></span><span class="cb__t">now</span></button>
+    <button class="tile cb is-copied"><span class="cb__body"><b>tailscale status</b><span>100.80.212.54 mysql-server hanifmuhdm@ linux -</span></span><span class="cb__done"><svg class="icon"><use href="#i-check"/></svg>Copied</span></button>
+    <button class="tile cb cb--pic"><span class="cb__shot" aria-label="Picture" role="img"><i></i><i></i><i></i><i class="b"></i></span><span class="cb__t">5m</span></button>
+    <button class="tile cb"><span class="cb__body"><b class="mono">powershell -NoProfile -Command "Add-Type</b><span class="mono">-AssemblyName Microsoft.VisualBasic; …</span></span><span class="cb__t">12m</span></button>
+    <button class="tile cb"><span class="cb__body"><b>dbadmin</b></span><span class="cb__t">20m</span></button>
+    <button class="tile cb"><span class="cb__body"><b>100.80.212.54</b></span><span class="cb__t">21m</span></button>
+  </div>
+  <div class="foot"><span>Click one, then Ctrl+V to paste</span><button class="ctl" aria-label="Settings"><svg class="icon"><use href="#i-gear"/></svg></button></div>
+</div></div><p class="frame__name">Clipboard: links lead with the site, first line bold, time copied</p></div>
+
+<!-- PC -->
+<div class="frame"><div class="screen"><div class="panel" data-page="pc">
+  <div class="stack">
+    <div class="tile bt">
+      <svg class="bt__i" viewBox="0 0 44 22" aria-hidden="true"><rect x="1" y="1" width="38" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="40.5" y="7" width="2.5" height="8" rx="1" fill="currentColor"/><rect x="4" y="4" width="28" height="14" rx="3" fill="var(--ok)"/></svg>
+      <p><b>84%</b><span>Charging, full in 40m</span></p>
+    </div>
+    <div class="two">
+      <div class="tile g"><div class="w__ring sm"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" class="trk"/><circle cx="36" cy="36" r="30" class="val" stroke="var(--cream)" stroke-dasharray="43 189" transform="rotate(-90 36 36)"/></svg><b>23<small>%</small></b></div><p class="w__k">CPU</p></div>
+      <div class="tile g"><div class="w__ring sm"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" class="trk"/><circle cx="36" cy="36" r="30" class="val" stroke="var(--cream)" stroke-dasharray="115 189" transform="rotate(-90 36 36)"/></svg><b>61<small>%</small></b></div><p class="w__k">Memory</p></div>
+    </div>
+    <div class="tile net">
+      <div><p class="w__k">Network</p><p class="net__v"><b>↓ 1.2 MB/s</b><span>↑ 80 KB/s</span></p></div>
+      <svg class="spark" viewBox="0 0 140 40" aria-hidden="true"><path d="M0 34 L14 30 L28 32 L42 20 L56 24 L70 12 L84 18 L98 8 L112 16 L126 10 L140 14" /></svg>
+    </div>
+    <div class="tile wx2">
+      <svg class="icon wx2__i"><use href="#i-cloud"/></svg>
+      <p class="wx2__t">31°</p>
+      <p class="wx2__d"><b>Petaling Jaya</b><span>Partly cloudy, 24° to 33°</span><span>Rain 40%</span></p>
+    </div>
+    <div class="tile cap"><i class="dot"></i><span>Microphone in use: Zoom</span></div>
+  </div>
+  <div class="foot"><span></span><button class="ctl" aria-label="Settings"><svg class="icon"><use href="#i-gear"/></svg></button></div>
+</div></div><p class="frame__name">PC: battery, CPU and Memory rings, network speed line, weather</p></div>
+
+</div>
+
+<section class="tbsec">
+  <h2>Taskbar mode (Show in: Taskbar)</h2>
+  <p>The same layered pages; the panel floats above the taskbar with all corners round and a thin edge, because here it does not hang from the screen's top. The capsule keeps its jobs, in the new style.</p>
+  <div class="desk">
+    <div class="panel float" data-page="usage">
+  <div class="stack">
+    <div class="two">
+      <div class="tile w">
+        <p class="w__k">Session</p>
+        <div class="w__ring"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" class="trk"/><circle cx="36" cy="36" r="30" class="val" stroke="var(--cream)" stroke-dasharray="136 189" transform="rotate(-90 36 36)"/></svg><b>72<small>%</small></b></div>
+        <p class="w__sub">Resets in 1h 34m</p>
+        <p class="w__warn"><svg class="icon"><use href="#i-warn"/></svg>Runs out ~17:16</p>
+      </div>
+      <div class="tile w">
+        <p class="w__k">Week</p>
+        <div class="w__ring"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" class="trk"/><circle cx="36" cy="36" r="30" class="val" stroke="var(--blue)" stroke-dasharray="126 189" transform="rotate(-90 36 36)"/></svg><b>67<small>%</small></b></div>
+        <p class="w__sub">Resets in 2d 18h</p>
+        <p class="w__sub faint">Even pace: 14% a day</p>
+      </div>
+    </div>
+    <div class="tile">
+      <p class="pace"><svg class="icon"><use href="#i-warn"/></svg><span>At this pace the week runs out <b>Fri around 18:08</b>.</span></p>
+      <div class="chart2" aria-hidden="true">
+        <div><i style="height:6%"></i><span>Sat</span></div>
+        <div><i style="height:6%"></i><span>Sun</span></div>
+        <div><i class="future" style="height:100%"></i><span>Mon</span></div>
+        <div><i style="height:48%"></i><span>Tue</span></div>
+        <div class="today"><em>14%</em><i style="height:64%"></i><span>Today</span></div>
+        <div><i class="future" style="height:24%"></i><span>Thu</span></div>
+        <div><i class="future" style="height:24%"></i><span>Fri</span></div>
+      </div>
+    </div>
+    <div class="tile">
+      <p class="k">This session by project</p>
+      <div class="proj2"><span>notch-project</span><b>71%</b><div class="bar"><i style="width:71%"></i></div></div>
+      <div class="proj2"><span>own</span><b>24%</b><div class="bar"><i style="width:24%"></i></div></div>
+      <div class="proj2"><span>sufiahub</span><b>5%</b><div class="bar"><i style="width:5%"></i></div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Updated 15:53</span><button class="ctl" aria-label="Refresh now"><svg class="icon"><use href="#i-refresh"/></svg></button><button class="ctl" style="margin-left:0" aria-label="Settings"><svg class="icon"><use href="#i-gear"/></svg></button></div>
+
+    </div>
+    <div class="taskbar"><div class="apps"><i class="app win"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i></div>
+      <span class="cap2"><svg class="r" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.5" fill="none" stroke="#ffffff2e" stroke-width="2"/><circle cx="9" cy="9" r="7.5" fill="none" stroke="#f3f1ee" stroke-width="2" stroke-linecap="round" stroke-dasharray="34 47" transform="rotate(-90 9 9)"/><circle cx="9" cy="9" r="3.8" fill="none" stroke="#ffffff2e" stroke-width="2"/><circle cx="9" cy="9" r="3.8" fill="none" stroke="#9fb8ff" stroke-width="2" stroke-linecap="round" stroke-dasharray="16 24" transform="rotate(-90 9 9)"/></svg>72%<span class="m">1h 34m</span></span>
+      <div class="tray"><i class="ic"></i><i class="ic"></i><i class="ic"></i><span>15:57<br>16/12/2026</span></div>
+    </div>
+  </div>
+  <div class="states">
+    <figure><span class="cap2"><svg class="r" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.5" fill="none" stroke="#ffffff2e" stroke-width="2"/><circle cx="9" cy="9" r="7.5" fill="none" stroke="#f3f1ee" stroke-width="2" stroke-linecap="round" stroke-dasharray="34 47" transform="rotate(-90 9 9)"/><circle cx="9" cy="9" r="3.8" fill="none" stroke="#ffffff2e" stroke-width="2"/><circle cx="9" cy="9" r="3.8" fill="none" stroke="#9fb8ff" stroke-width="2" stroke-linecap="round" stroke-dasharray="16 24" transform="rotate(-90 9 9)"/></svg>72%<span class="m">1h 34m</span></span><figcaption>Usual: rings, session %, time to reset</figcaption></figure>
+    <figure><span class="cap2 cap2--needs"><svg class="icon"><use href="#i-warn"/></svg>notch-project needs you</span><figcaption>Needs you: amber layer and edge</figcaption></figure>
+    <figure><span class="cap2 cap2--work"><i class="live"></i>sufiahub working</span><figcaption>Working: blue edge</figcaption></figure>
+    <figure><span class="cap2 cap2--mini"><svg class="r" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.5" fill="none" stroke="#ffffff2e" stroke-width="2"/><circle cx="9" cy="9" r="7.5" fill="none" stroke="#f3f1ee" stroke-width="2" stroke-linecap="round" stroke-dasharray="34 47" transform="rotate(-90 9 9)"/><circle cx="9" cy="9" r="3.8" fill="none" stroke="#ffffff2e" stroke-width="2"/><circle cx="9" cy="9" r="3.8" fill="none" stroke="#9fb8ff" stroke-width="2" stroke-linecap="round" stroke-dasharray="16 24" transform="rotate(-90 9 9)"/></svg></span><figcaption>Tight taskbar: rings only</figcaption></figure>
+  </div>
+</section>
+<script>
+  // mockup only: one tab bar per panel, the panel's own page chosen
+  const P = [['usage', 'Usage'], ['prayer', 'Prayer'], ['sessions', 'Sessions'], ['music', 'Music'], ['clip', 'Clipboard'], ['pc', 'PC']];
+  for (const panel of document.querySelectorAll('.panel[data-page]')) {
+    const bar = document.createElement('div');
+    bar.className = 'tabs'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Pages');
+    bar.innerHTML = P.map(([id, name]) => `<button class="tab" role="tab" aria-selected="${id === panel.dataset.page}" aria-label="${name}"><svg class="icon"><use href="#i-${id}"/></svg><span>${name}</span></button>`).join('');
+    panel.prepend(bar);
+  }
+</script>
+
+</body>
+</html>
