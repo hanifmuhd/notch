@@ -168,3 +168,14 @@ Pages and usage history (v1.8)
 70. With Clipboard history on in Windows, copy three bits of text, open the notch and pick **Clipboard**: they show newest first. Click the second: it shows "Copied"; paste in Notepad with Ctrl+V: that text arrives. Turn Clipboard history off: the page says so. With Prayer and Task alerts on, all six page names fit on one line.
 71. Press **Ctrl+Alt+N** in any app: the panel opens with the page name focused; ← → switch pages; Escape closes it and typing goes back to the app. Tray, **Open notch**: the same.
 72. Play a song whose app gives no album picture: the Music page shows a record that turns while it plays and stops when paused.
+
+### Layered pages (1.13.4)
+
+73. Open each page: every item sits on its own lighter layer; the page icons are along the top and the open one shows its name. Tab and ← → move between them.
+74. Usage: Session and Week rings show the same % as the notch; with the session set to run out before its reset, the Session layer says "Runs out around …" in amber.
+75. Prayer: the arc's markers sit over the five times; the ones passed are blue and the sun sits between the last prayer and the next.
+76. Sessions: make Claude ask permission: that session's layer is amber with **Jump to it**, which brings its window forward; a working session's layer is a button that does the same. No sessions: one layer says so.
+77. Music: the layer takes the cover's colour; the line under the buttons moves with the song. Turn Lyrics on and open the Music page: the sung line shows inside the layer, and none under the notch.
+78. Clipboard: copy a link, a two-line text and a screenshot: the link shows its site in bold, the text its first line, the screenshot its picture; each says how long ago.
+79. PC: battery glyph and %, CPU and Memory rings, and a network line that fills over a minute.
+80. Show in Taskbar: the panel floats above the capsule with round corners and a thin edge; when a session needs you the capsule itself turns amber.

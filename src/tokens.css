@@ -42,6 +42,13 @@
   --week-glow: color-mix(in srgb, var(--blue) 70%, transparent); /* taskbar halo */
   --ink-soft: color-mix(in srgb, var(--cream) 80%, transparent); /* the next lyric line */
   --ink-pace: color-mix(in srgb, var(--cream) 40%, transparent); /* the chart's even-pace line */
+  /* layers (layered notch design): every item sits on a raised surface on the black panel */
+  --layer: var(--art);
+  --layer-hover: #262629;
+  --layer-press: #2e2e32;
+  --layer-on: color-mix(in srgb, var(--blue) 16%, var(--layer)); /* the chosen or just-copied item */
+  --tile-r: 18px; /* panel corner 30 minus its 12 px padding, so the corners nest */
+  --gap: 8px;
   --ok: #2fbf7a; /* battery fine; its own token so a glow swatch change never recolours it */
   /* semantic: text and states */
   --surface: var(--black);

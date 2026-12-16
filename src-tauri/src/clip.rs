@@ -13,6 +13,13 @@ pub struct Clip {
     pub text: String,
     /// A picture (a screenshot, say): the page asks for its preview with `picture`.
     pub pic: bool,
+    /// When it was copied, Unix ms; 0 when Windows gives no time.
+    pub ms: i64,
+}
+
+/// A Windows time (100 ns ticks since 1601) as Unix ms.
+pub fn unix_ms(ticks: i64) -> i64 {
+    if ticks <= 0 { 0 } else { (ticks - 116_444_736_000_000_000) / 10_000 }
 }
 
 /// The preview's size: the picture shrunk (never grown) to fit `max_w` by `max_h`, keeping its shape.
@@ -72,15 +79,16 @@ pub fn history() -> Result<Vec<Clip>, String> {
         let mut seen = std::collections::HashSet::new();
         for item in items()? {
             let (Ok(id), Ok(c)) = (item.Id(), item.Content()) else { continue };
+            let ms = item.Timestamp().map_or(0, |t| unix_ms(t.UniversalTime));
             if c.Contains(&text).unwrap_or(false) {
                 if let Ok(t) = c.GetTextAsync().and_then(|a| a.join()) {
                     let t = preview(&t.to_string());
                     if !t.is_empty() && seen.insert(t.clone()) {
-                        out.push(Clip { id: id.to_string(), text: t, pic: false }); // the same text twice: once
+                        out.push(Clip { id: id.to_string(), text: t, pic: false, ms }); // the same text twice: once
                     }
                 }
             } else if c.Contains(&bitmap).unwrap_or(false) {
-                out.push(Clip { id: id.to_string(), text: String::new(), pic: true });
+                out.push(Clip { id: id.to_string(), text: String::new(), pic: true, ms });
             } // files and other kinds: not shown
             if out.len() == MAX {
                 break;
@@ -148,6 +156,13 @@ pub fn copy(id: String) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_time_becomes_unix_ms() {
+        assert_eq!(super::unix_ms(116_444_736_000_000_000), 0); // 1 Jan 1970
+        assert_eq!(super::unix_ms(133_800_000_000_000_000), 1_735_526_400_000); // 30 Dec 2024 02:40 UTC
+        assert_eq!(super::unix_ms(0), 0); // no time given
+    }
+
     #[test]
     fn fit_shrinks_keeping_shape_and_never_grows() {
         assert_eq!(super::fit(1920, 1080, 672, 144), (256, 144)); // a screenshot: height decides

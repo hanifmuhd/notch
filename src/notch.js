@@ -71,6 +71,18 @@ function ring(vm, size, big = false) {
   return s;
 }
 
+/** One ring with room for a number in its middle (layered notch design): Usage, CPU, Memory. */
+function meter(pct, cls, size, width) {
+  const r = (size - width) / 2, c = 2 * Math.PI * r, mid = size / 2;
+  const s = svgEl('svg', { viewBox: `0 0 ${size} ${size}`, 'aria-hidden': 'true' });
+  s.append(svgEl('circle', { cx: mid, cy: mid, r, class: 'meter__trk', 'stroke-width': width }));
+  if (pct > 0) {
+    s.append(svgEl('circle', { cx: mid, cy: mid, r, class: 'meter__val ' + cls, 'stroke-width': width,
+      'stroke-dasharray': `${(Math.min(pct, 100) / 100) * c} ${c}`, transform: `rotate(-90 ${mid} ${mid})` }));
+  }
+  return s;
+}
+
 // ---------- state ----------
 
 let lastVm = null;
@@ -225,23 +237,30 @@ function playLip(kind) {
 
 // ---------- open panel ----------
 
-function renderDial(vm) {
-  const dial = $('#dial');
+/** Session and Week, each a ring with its % and when it resets (layered notch design). */
+function renderUsage(vm) {
   const show = hasNumbers(vm);
-  $('#dial-wrap').hidden = !show;
+  $('#lines').hidden = !show;
   if (!show) return;
-  dial.replaceChildren(ring(vm, 64));
-  $('#dial-pct').textContent = vm.session.value_text;
-  $('#dial-pct').className = 'dial__pct ' + LEVEL[vm.session.level];
-  const c = vm.session.countdown_text;
-  $('#dial-sub').textContent = vm.pill === 'full' ? (vm.pill_text || '') : c === 'ready' ? 'ready' : c === 'now' ? 'resets now' : `resets in ${c}`;
-  $('#dial-wrap').setAttribute('aria-label',
-    `Session ${vm.session.value_text} used, ${vm.session.reset_text}. Week ${vm.week.value_text} used, ${vm.week.reset_text}.`);
+  for (const [key, lv] of [['session', vm.session], ['week', vm.week]]) {
+    const tile = $(`[data-line="${key}"]`);
+    const lvl = lv.level === 'normal' ? (key === 'week' ? 'is-week' : '') : LEVEL[lv.level];
+    const pct = el('b', LEVEL[lv.level], lv.value_text);
+    tile.querySelector('.w__ring').replaceChildren(meter(lv.level === 'full' ? 100 : lv.used_pct, lvl, 76, 7), pct);
+    const c = lv.countdown_text;
+    tile.querySelector('.w__sub').textContent = key === 'session' && lv.level === 'full' ? (vm.pill_text || '')
+      : c === 'ready' ? 'Ready' : c === 'now' ? 'Resets now' : lv.span_text ? `Resets ${lv.span_text}` : lv.reset_text;
+  }
+  $('[data-line="week"] .w__more').textContent = vm.week.pace_text ? vm.week.pace_text.replace('of time', 'of the week') : '';
+  // the week has its own sentence below, so this one says only the session's
+  const runs = $('#runs');
+  runs.replaceChildren(icon('i-alert'), vm.session.runs_out_text || '');
+  runs.hidden = !vm.session.runs_out_text;
 }
 
 // ---------- the Usage page's week: one bar per day and where the week ends (spec 5.2, 5.3) ----------
 
-const HIST = { w: 296, base: 96, plot: 56, barW: 28 };
+const HIST = { w: 328, base: 96, plot: 56, barW: 28 };
 const EVEN_PACE = 100 / 7;
 const pctText = (p) => `${Math.round(p)}%`;
 
@@ -251,10 +270,12 @@ function renderHistory(vm) {
   if (!h) return;
   const say = $('#hist-say');
   say.className = 'hist__say is-' + h.tone;
+  const words = el('span'); // one flex item, so the highlight stays inside the sentence
   if (h.highlight && h.sentence.includes(h.highlight)) {
     const [before, after] = h.sentence.split(h.highlight);
-    say.replaceChildren(before, el('b', null, h.highlight), after);
-  } else say.textContent = h.sentence;
+    words.append(before, el('b', null, h.highlight), after);
+  } else words.textContent = h.sentence;
+  say.replaceChildren(...(h.tone === 'alert' || h.tone === 'full' ? [icon('i-alert')] : []), words);
   $('#hist-chart').replaceChildren(historyChart(h));
 }
 
@@ -336,14 +357,6 @@ function renderProjects(vm) {
   }));
 }
 
-function renderLine(key, lv) {
-  const row = $(`[data-line="${key}"]`);
-  const pct = row.querySelector('.line__pct');
-  pct.replaceChildren(...(lv.level === 'normal' ? [] : [icon('i-alert', 'icon ' + LEVEL[lv.level])]), lv.value_text);
-  pct.className = 'line__pct ' + LEVEL[lv.level];
-  row.querySelector('.line__when').textContent = lv.span_text || lv.reset_text;
-}
-
 let sessionsKey = '';
 
 function renderSessions(vm) {
@@ -357,38 +370,71 @@ function renderSessions(vm) {
   if (key === sessionsKey) return;
   sessionsKey = key;
   $('#session-list').replaceChildren(...rows.map((r) => {
-    const li = el('li', 'session');
-    const label = { needs_you: 'needs you', working: 'working', finished: 'finished' }[r.status] || r.status;
+    const li = el('li');
+    const label = { needs_you: 'Needs you', working: 'Working', finished: 'Finished' }[r.status] || r.status;
     const project = r.project || 'Claude';
-    // With a window noted for it, the row is a button that brings that window forward (jump spec).
-    const row = r.can_jump ? el('button', 'session__jump') : li;
-    if (r.can_jump) {
-      row.type = 'button';
+    const age = ageText(r.since_ms);
+    const needs = r.status === 'needs_you';
+    const jump = () => call('jump_session', { id: r.id }).then((ok) => {
+      if (ok === false && lastVm) { r.can_jump = false; renderSessions(lastVm); } // the window is gone
+    });
+    // With a window noted for it, the session's layer brings that window forward (jump spec);
+    // the one that needs you gets its own button instead, so the click is plain to see.
+    const whole = r.can_jump && !needs;
+    const tile = el(whole ? 'button' : 'div', 'tile ss is-' + r.status.replace('_', '-'));
+    const chip = el('span', 'chip' + (needs ? ' chip--amber' : r.status === 'working' ? ' chip--blue' : ''));
+    if (r.status === 'working') chip.append(el('i', 'ss__live'));
+    chip.append(label);
+    const name = el('span', 'ss__name', project);
+    if (whole) {
+      tile.type = 'button';
+      name.append(icon('i-jump')); // says the layer opens something
       // starts with what is shown (WCAG 2.5.3), then says what a click does
-      row.setAttribute('aria-label', `${project}, ${label}, ${ageText(r.since_ms)}. Bring its window to the front`);
-      row.addEventListener('click', () => {
-        call('jump_session', { id: r.id }).then((ok) => {
-          if (ok === false && lastVm) { r.can_jump = false; renderSessions(lastVm); } // the window is gone
-        });
-      });
-      li.append(row);
+      tile.setAttribute('aria-label', `${project}, ${label}, ${age}. Bring its window to the front`);
+      tile.addEventListener('click', jump);
     }
-    const name = el('span', 'session__project', project);
-    if (r.can_jump) name.append(icon('i-jump', 'icon session__go')); // says the row opens something
-    row.append(
-      name,
-      el('span', 'session__status is-' + r.status.replace('_', '-'), label),
-      el('span', 'session__age', ageText(r.since_ms)),
-    );
+    const main = el('span', 'ss__main');
+    main.append(name, chip);
+    tile.append(main, el('span', 'ss__age', age === 'now' ? 'Just now' : `${age} ago`));
+    if (r.can_jump && needs) {
+      const go = el('button', 'ss__jump', 'Jump to it');
+      go.type = 'button';
+      go.setAttribute('aria-label', `Jump to it, ${project}`); // starts with the words shown (WCAG 2.5.3)
+      go.append(icon('i-jump'));
+      go.addEventListener('click', jump);
+      tile.append(go);
+    }
+    li.append(tile);
     return li;
   }));
+}
+
+// The day as an arc from Subuh to Isyak (layered notch design): a marker over each time below,
+// filled once it has passed, and a sun where the day is now. 328 is the layer's inner width.
+const ARC = { x0: 32.8, step: 65.6, y: 80, top: -6 };
+function drawArc(p) {
+  const x2 = ARC.x0 + 4 * ARC.step, xc = (ARC.x0 + x2) / 2;
+  const at = (t) => [ARC.x0 + t * (x2 - ARC.x0), (1 - t) ** 2 * ARC.y + 2 * t * (1 - t) * ARC.top + t * t * ARC.y];
+  const next = p.times.findIndex(([, , st]) => st === 'next');
+  // between the prayer before the next one and it; before Subuh at the start; after Isyak at the end
+  const t = next < 0 ? 1 : next === 0 ? 0 : Math.min(Math.max((next - 1 + p.progress_pct / 100) / 4, 0), 1);
+  const [bx, by] = at(t);
+  const q0 = [ARC.x0 + t * (xc - ARC.x0), ARC.y + t * (ARC.top - ARC.y)]; // the arc cut at t (de Casteljau)
+  const svg = $('#prayer-arc');
+  svg.replaceChildren(svgEl('path', { class: 'arc__rest', d: `M${ARC.x0} ${ARC.y} Q${xc} ${ARC.top} ${x2} ${ARC.y}` }));
+  if (t > 0) svg.append(svgEl('path', { class: 'arc__done', d: `M${ARC.x0} ${ARC.y} Q${q0[0]} ${q0[1]} ${bx} ${by}` }));
+  p.times.forEach(([, , st], k) => {
+    const [x, y] = at(k / 4);
+    svg.append(svgEl('circle', { cx: x, cy: y, r: 5, class: 'arc__m is-' + st }));
+  });
+  svg.append(svgEl('circle', { cx: bx, cy: by, r: 7, class: 'arc__sun' }));
 }
 
 function renderPrayer(vm) {
   const p = vm.prayer;
   $('#prayer').hidden = !p;
   if (!p) return;
-  $('#prayer-title').textContent = p.place; // the tab already says Prayer
+  $('#prayer-place').textContent = `${p.place}, JAKIM times`; // the tab already says Prayer
   $('#prayer-note').textContent = p.note || '';
   $('#prayer-note').hidden = !p.note;
   $('#prayer-off').hidden = !p.unavailable;
@@ -397,7 +443,7 @@ function renderPrayer(vm) {
   $('#prayer-name').textContent = p.next_name;
   $('#prayer-time').textContent = p.next_time;
   $('#prayer-in').textContent = p.next_in;
-  $('#prayer-bar').style.transform = `scaleX(${p.progress_pct / 100})`;
+  drawArc(p);
   $('#prayer-times').replaceChildren(...p.times.map(([name, time, state]) => {
     const li = el('li', 'is-' + state, name);
     li.append(' ', el('b', null, time)); // the space keeps "Subuh 05:48" two words for screen readers
@@ -424,20 +470,7 @@ function renderPages(vm) {
   }
   for (const p of document.querySelectorAll('.page')) p.hidden = p.dataset.page !== page;
   $('#updated').hidden = $('#refresh').hidden = page !== 'usage'; // usage's own time and refresh
-  placeTabLip();
   syncAsks();
-}
-
-let lipPage = null; // the page the little lip last marked, while the panel was open
-/** Moves the little lip under the current page name: it slides when the page changes in the open
- *  panel, and jumps when the panel opens or the row first appears (no slide in from the left). */
-function placeTabLip() {
-  const on = tabs.querySelector(`[data-page="${page}"]`);
-  const lipEl = $('#tabs-lip');
-  if (tabs.hidden || !on || on.hidden) { lipPage = null; return; }
-  lipEl.classList.toggle('is-instant', !isOpen || lipPage === null);
-  lipEl.style.transform = `translateX(${on.offsetLeft + on.offsetWidth / 2 - lipEl.offsetWidth / 2}px)`;
-  lipPage = isOpen ? page : null;
 }
 
 // ---------- PC page (PC page design): sampled only while it is open ----------
@@ -445,20 +478,31 @@ function placeTabLip() {
 let pcTimer = null;
 const perSec = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : `${Math.round(b / 1e3)} kB/s`);
 
+const netSeen = []; // the last 30 download speeds (one a 2 s ask): the line on the PC page
 function renderPc(v) {
   const b = v.battery;
   $('#pc-battery').hidden = !b;
   if (b) {
-    $('#pc-batt-pct').textContent = `Battery ${b.pct}%`;
+    $('#pc-batt-pct').textContent = `${b.pct}%`;
     $('#pc-batt-text').textContent = b.text;
     $('#pc-batt-bar').style.width = b.pct + '%';
-    $('#pc-batt-bar').parentElement.classList.toggle('is-low', b.low);
+    $('#pc-battery').classList.toggle('is-low', b.low);
+    $('#pc-battery').setAttribute('aria-label', `Battery ${b.pct}%`);
   }
-  $('#pc-cpu').textContent = v.cpu == null ? '…' : `${v.cpu}%`;
-  $('#pc-mem').textContent = v.memory == null ? '…' : `${v.memory}%`;
+  for (const [id, val] of [['cpu', v.cpu], ['mem', v.memory]]) {
+    $(`#pc-${id}`).textContent = val == null ? '…' : `${val}%`;
+    $(`#pc-${id}-ring`).replaceChildren(meter(val || 0, val >= 90 ? 'is-alert' : 'is-week', 64, 6));
+  }
   $('#pc-down').textContent = v.down == null ? '…' : `↓ ${perSec(v.down)}`;
   $('#pc-up').textContent = v.up == null ? '' : `↑ ${perSec(v.up)}`;
-  $('#pc-down').parentElement.setAttribute('aria-label', v.down == null ? 'Network: measuring' : `Network: down ${perSec(v.down)}, up ${perSec(v.up)}`);
+  $('#pc-down').closest('section').setAttribute('aria-label', v.down == null ? 'Network: measuring' : `Network: down ${perSec(v.down)}, up ${perSec(v.up)}`);
+  if (v.down != null) {
+    netSeen.push(v.down);
+    if (netSeen.length > 30) netSeen.shift();
+  }
+  const top = Math.max(...netSeen, 100e3) * 1.2; // a quiet line stays low, a steady one under the top
+  $('#pc-spark path').setAttribute('d', netSeen.length < 2 ? ''
+    : netSeen.map((d, k) => `${k ? 'L' : 'M'}${(k / 29) * 130} ${36 - (d / top) * 34}`).join(''));
 }
 
 /** One ask at a time (a player that hangs must not pile asks up); an ask made while one runs
@@ -489,17 +533,34 @@ function renderClips(items, why) {
   clipLast = [items, why];
   const ids = new Set((items || []).map((c) => c.id));
   for (const id of clipPics.keys()) if (!ids.has(id)) clipPics.delete(id);
-  const key = JSON.stringify([items, why, clipCopied, [...clipPics].map(([id, u]) => id + !!u)]);
-  if (key === clipKey) return; // unchanged: keep the rows, and the focus on one of them
+  const key = JSON.stringify([items, why, clipCopied, [...clipPics].map(([id, u]) => id + (u === undefined ? '?' : !!u))]); // a preview that failed redraws too
+  if (key === clipKey) { // unchanged: keep the rows, and the focus on one of them; only the ages move on
+    for (const c of items || []) {
+      const t = $('#clip-list').querySelector(`[data-id="${CSS.escape(c.id)}"] .clip__t`);
+      if (t && c.ms) t.textContent = ageText(c.ms);
+    }
+    return;
+  }
   clipKey = key;
   const list = $('#clip-list'), none = $('#clip-none');
   const focused = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   list.replaceChildren(...(items || []).map((c) => {
-    const b = el('button', 'clip' + (c.id === clipCopied ? ' is-copied' : ''));
+    const b = el('button', 'tile clip' + (c.id === clipCopied ? ' is-copied' : ''));
     b.type = 'button';
     b.dataset.id = c.id;
-    b.append(c.pic ? clipPicture(c.id) : el('span', 'clip__text', c.text));
-    if (c.id === clipCopied) b.append(el('span', 'clip__done', 'Copied'));
+    if (c.pic) b.append(clipPicture(c.id));
+    else {
+      const [main, rest] = clipParts(c.text);
+      const body = el('span', 'clip__body');
+      body.append(el('b', null, main));
+      if (rest) body.append(el('span', null, rest));
+      b.append(body);
+    }
+    if (c.id === clipCopied) {
+      const done = el('span', 'clip__done');
+      done.append(icon('i-check'), 'Copied');
+      b.append(done);
+    } else if (c.ms) b.append(el('span', 'clip__t', ageText(c.ms)));
     b.addEventListener('click', () => copyClip(c.id));
     const li = el('li');
     li.append(b);
@@ -563,6 +624,7 @@ function syncAsks() {
   } else if (!pc && pcTimer) {
     clearInterval(pcTimer);
     pcTimer = null;
+    netSeen.length = 0; // the next open starts a fresh line, not one joined across the gap
   }
   const clip = isOpen && page === 'clip';
   if (clip && !clipTimer) {
@@ -604,7 +666,7 @@ let lineTimer = null;
 let lineShown = '';
 
 /** Asked only while the words could show: switch on, notch shown, at the top, panel closed. */
-const lyricsWanted = () => lyricsOn && shown && !isOpen && isTop();
+const lyricsWanted = () => lyricsOn && shown && (isOpen ? page === 'music' : isTop());
 
 async function renderLyrics(a) {
   lyricsAnswer = a;
@@ -645,9 +707,22 @@ function showLine() {
   const i = ok ? lineAt(lyricsLines, ms) : -1;
   const now = i >= 0 ? lyricsLines[i].text : '';
   const gap = ok && !now ? breakAt(lyricsLines, ms) : null; // a long break or the intro: three dots
-  lyricsEl.classList.toggle('is-on', !!(now || gap)); // a short pause or the end hides the box
-  lyricsEl.classList.toggle('is-break', !!gap);
-  const key = now ? `${lyricsId}:${i}` : gap ? `${lyricsId}:b${gap.from}` : '';
+  // the open Music page shows the words in its layer; the closed notch under itself
+  const inPage = isOpen;
+  lyricsEl.classList.toggle('is-on', !inPage && !!(now || gap)); // a short pause or the end hides the box
+  lyricsEl.classList.toggle('is-break', !inPage && !!gap);
+  // In the open Music page the words' layer stays while this song has words, through pauses and
+  // breaks, so the buttons below never move under the pointer; a break shows "…" over the next line.
+  const mu = $('#mu-lyr');
+  const had = mu.hidden;
+  mu.hidden = !(inPage && lyricsWanted() && lyricsLines.length > 0 && !$('#pc-media').hidden);
+  if (had !== mu.hidden && isOpen) fitPanel(); // the words in the layer make it taller
+  if (!mu.hidden) {
+    if (now) mu.firstChild.textContent = now;
+    else if (gap || !mu.firstChild.textContent) mu.firstChild.textContent = '…';
+    if (now || gap) mu.lastChild.textContent = (lyricsLines[i + 1] || {}).text || '';
+  }
+  const key = inPage ? '' : now ? `${lyricsId}:${i}` : gap ? `${lyricsId}:b${gap.from}` : '';
   if (key !== lineShown) {
     lineShown = key; // '' while hidden, so a break shown again after a pause restarts its dots in step
     const upNext = (lyricsLines[i + 1] || {}).text || '';
@@ -681,7 +756,17 @@ function renderMedia(m) {
   if (!m && navigator.platform.startsWith('Linux')) none.textContent = 'Nothing playing. Music from Spotify, or from a browser tab such as YouTube Music, shows here.';
   media = m;
   if (m) {
-    $('#pc-media-state').textContent = `${m.playing ? 'Now playing' : 'Paused'} · ${m.app}`;
+    $('#pc-media-state').textContent = m.playing ? m.app : `Paused · ${m.app}`;
+    // where the song is: from the player's 2 s answer, so it steps rather than glides
+    const known = m.pos_ms != null && m.len_ms > 0;
+    if ($('#mu-pos').hidden === known) { $('#mu-pos').hidden = !known; fitPanel(); }
+    if (known) {
+      const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+      $('#mu-pos i').style.width = `${Math.min(m.pos_ms / m.len_ms, 1) * 100}%`;
+      const [at, left] = $('#mu-pos').querySelectorAll('.mu__time span');
+      at.textContent = mmss(m.pos_ms);
+      left.textContent = '−' + mmss(Math.max(m.len_ms - m.pos_ms, 0));
+    }
     $('#pc-media-title').textContent = m.title;
     $('#pc-media-title').title = m.title;
     $('#pc-media-artist').textContent = m.artist;
@@ -791,16 +876,7 @@ function render(vm) {
   renderLip(vm);
   applyState();
   setGlow();
-  renderDial(vm);
-  const show = hasNumbers(vm);
-  $('#lines').hidden = !show;
-  if (show) {
-    renderLine('session', vm.session);
-    renderLine('week', vm.week);
-  }
-  // say which limit: the week has its own sentence below on the Usage page
-  $('#runs').textContent = vm.session.runs_out_text ? 'Session ' + vm.session.runs_out_text.replace(/^Runs/, 'runs') : '';
-  $('#runs').hidden = !show || !vm.session.runs_out_text;
+  renderUsage(vm);
   $('#notice').hidden = vm.pill !== 'no_claude';
   $('#login-notice').hidden = vm.pill !== 'logged_out';
   $('#problem-notice').hidden = !vm.problem;
@@ -978,7 +1054,6 @@ function setOpen(open) {
   }
   if (open === isOpen) return;
   isOpen = open;
-  if (!open) lipPage = null; // the next open places the little lip without a slide
   syncAsks(); // the PC and Music pages stop asking once the panel closes
   pill.setAttribute('aria-expanded', String(open));
   clearInterval(ageTimer);
