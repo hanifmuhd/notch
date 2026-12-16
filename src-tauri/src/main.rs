@@ -9,6 +9,8 @@ mod history;
 mod hit;
 mod hooks;
 mod lyrics;
+#[cfg(target_os = "macos")]
+mod macos;
 mod media;
 mod monitors;
 mod noctis;
@@ -567,6 +569,9 @@ fn find_update(app: &AppHandle) -> Result<Option<String>, String> {
 
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
+    if cfg!(target_os = "macos") {
+        return Err("Download the new Notch.dmg from GitHub.".into()); // no Mac updater yet
+    }
     // Linux: root installs the file after the password prompt, so it waits in a folder only this
     // user can change, not in the shared /tmp. Windows' temp folder is already per user.
     #[cfg(target_os = "linux")]
@@ -637,9 +642,46 @@ const INSTALL_SH: &str = "curl -fsSL https://claude.ai/install.sh | bash; echo; 
     echo 'Close this window, then press Log in to Claude Code in Notch.'; read -rp 'Press Enter to close this window.'";
 const LOGIN_SH: &str = "claude auth login; echo; read -rp 'Press Enter to close this window.'";
 
+/// Folders to look in for `claude` before PATH: Anthropic's installer's, and on the Mac
+/// Homebrew's, which a Mac app's short PATH lacks.
+fn extra_bins(home: &std::path::Path, mac: bool) -> Vec<std::path::PathBuf> {
+    let mut bins = vec![home.join(".local").join("bin")];
+    if mac {
+        bins.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(std::path::PathBuf::from));
+    }
+    bins
+}
+
+/// A bash script as a Terminal `.command` file, so no quoting passes through AppleScript.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // Mac only, tested everywhere
+fn command_file(script: &str) -> String {
+    format!("#!/bin/bash\n{script}\n")
+}
+
+/// Runs a bash script in a new Terminal window on the Mac. Terminal does not say when the window
+/// closes, so Notch finds the new state on its next refresh.
+#[cfg(target_os = "macos")]
+fn run_in_terminal(app: AppHandle, script: &str) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join("notch-terminal.command");
+    std::fs::write(&file, command_file(script)).map_err(|e| e.to_string())?;
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?;
+    run_in_window(app.clone(), "/usr/bin/open", &["-a", "Terminal", &file.to_string_lossy()])?;
+    // `open` returns at once: look again every 10 s for 3 minutes, so a login shows soon.
+    std::thread::spawn(move || {
+        for _ in 0..18 {
+            std::thread::sleep(Duration::from_secs(10));
+            refresh(&app);
+        }
+    });
+    Ok(())
+}
+
 /// Runs a bash script in a new terminal window on Linux. Ubuntu 24.04 has gnome-terminal,
 /// 26.04 Ptyxis. shortcut: a fixed list of terminals, add one if a desktop has none of them.
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn run_in_terminal(app: AppHandle, script: &str) -> Result<(), String> {
     // --wait: gnome-terminal's launcher returns at once otherwise, so Notch would look again too soon
     let terms: [(&str, &[&str]); 5] =
@@ -702,6 +744,10 @@ fn screens(app: &AppHandle) -> (Vec<(String, Rect, bool)>, Vec<f64>) {
         .map(|m| {
             let (p, s) = (m.position(), m.size());
             let rect = Rect { x: p.x, y: p.y, w: s.width as i32, h: s.height as i32 };
+            // The Mac works in points (scale 1): its screens' physical px are each in their own scale.
+            #[cfg(target_os = "macos")]
+            return ((monitor_id(m), placement::to_points(rect, m.scale_factor()), primary == Some(*p)), 1.0);
+            #[cfg(not(target_os = "macos"))]
             ((monitor_id(m), rect, primary == Some(*p)), m.scale_factor())
         })
         .unzip()
@@ -748,10 +794,21 @@ fn place_window(app: &AppHandle) -> Result<(), String> {
     *PLACED_SHIFT.lock().unwrap_or_else(|e| e.into_inner()) = (f64::from(used) / scale).round() as i32;
     #[cfg(debug_assertions)]
     eprintln!("placed logical={w}x{h} physical={pw}x{ph} origin=({x},{y}) monitor={} scale={scale}", picked.0);
-    win.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
-    win.set_size(PhysicalSize::new(pw as u32, ph as u32)).map_err(|e| e.to_string())?;
-    // Hit-testing is relative to the webview, which can sit inside an invisible window frame.
-    let inner = win.inner_position().map(|p| (p.x, p.y)).unwrap_or((x, y));
+    #[cfg(not(target_os = "macos"))]
+    let inner = {
+        win.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())?;
+        win.set_size(PhysicalSize::new(pw as u32, ph as u32)).map_err(|e| e.to_string())?;
+        // Hit-testing is relative to the webview, which can sit inside an invisible window frame.
+        win.inner_position().map(|p| (p.x, p.y)).unwrap_or((x, y))
+    };
+    // The Mac: points, and the asked rect, since tao moves the window only after this returns
+    // (no frame, so inner and outer are the same).
+    #[cfg(target_os = "macos")]
+    let inner = {
+        win.set_position(tauri::LogicalPosition::new(x, y)).map_err(|e| e.to_string())?;
+        win.set_size(tauri::LogicalSize::new(pw, ph)).map_err(|e| e.to_string())?;
+        (x, y)
+    };
     *WINDOW_RECT.lock().unwrap_or_else(|e| e.into_inner()) = Some((Rect { x: inner.0, y: inner.1, w: pw, h: ph }, scale));
     apply_z_order(app);
     Ok(())
@@ -876,15 +933,27 @@ fn set_hit_rects(app: AppHandle, rects: Vec<hit::HitRect>) {
 /// it reach the app below (spec 4, approach A). Polls fast near the window, slowly elsewhere,
 /// and tells the webview when the pointer enters or leaves (it gets no mouseleave once input
 /// is ignored).
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn track_pointer(app: AppHandle) {
-    use windows::Win32::Foundation::POINT;
-    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    #[cfg(windows)]
+    use windows::Win32::{Foundation::POINT, UI::WindowsAndMessaging::GetCursorPos};
     std::thread::spawn(move || {
         let mut inside = false;
         loop {
-            let mut p = POINT::default();
-            let got = unsafe { GetCursorPos(&mut p) }.is_ok();
+            #[cfg(windows)]
+            let (got, p) = {
+                let mut p = POINT::default();
+                (unsafe { GetCursorPos(&mut p) }.is_ok(), p)
+            };
+            // tao gives the pointer as points times the main screen's scale; the window rect is in points.
+            #[cfg(target_os = "macos")]
+            let (got, p) = match (app.cursor_position(), app.primary_monitor()) {
+                (Ok(c), Ok(Some(m))) => {
+                    let s = m.scale_factor();
+                    (true, PhysicalPosition::new((c.x / s).round() as i32, (c.y / s).round() as i32))
+                }
+                _ => (false, PhysicalPosition::new(0, 0)),
+            };
             let rect = *WINDOW_RECT.lock().unwrap_or_else(|e| e.into_inner());
             let (now_inside, near) = match (got, rect, SHOWN.load(Ordering::Relaxed)) {
                 (true, Some((r, scale)), true) => {
@@ -1058,6 +1127,10 @@ fn keep_above_taskbar(app: AppHandle) {
 /// Always on top ("Stay behind windows" was removed in 1.12.12; an old setting is ignored).
 fn apply_z_order(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("notch") {
+        // Tauri's always-on-top is under the macOS menu bar and would undo the level set there.
+        #[cfg(target_os = "macos")]
+        macos::float_above_menu_bar(&win);
+        #[cfg(not(target_os = "macos"))]
         let _ = win.set_always_on_top(true);
     }
 }
@@ -1359,9 +1432,9 @@ fn main() {
     // Anthropic's installer puts claude.exe here and adds it to PATH, but a Notch started before
     // the install keeps its old PATH: look here first, so a fresh install is found at once.
     if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
-        let bin = std::path::Path::new(&home).join(".local").join("bin");
+        let bins = extra_bins(std::path::Path::new(&home), cfg!(target_os = "macos"));
         let old = std::env::var_os("PATH").unwrap_or_default();
-        if let Ok(path) = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&old))) {
+        if let Ok(path) = std::env::join_paths(bins.into_iter().chain(std::env::split_paths(&old))) {
             std::env::set_var("PATH", path); // before any thread starts
         }
     }
@@ -1502,6 +1575,15 @@ fn main() {
                 }
                 std::thread::spawn(enable_gnome_helper);
             }
+            #[cfg(target_os = "macos")]
+            {
+                let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory); // menu bar icon, no Dock icon
+                if let Some(w) = app.get_webview_window("notch") {
+                    macos::float_above_menu_bar(&w);
+                    let _ = w.set_ignore_cursor_events(true); // until the pointer is over the shape
+                }
+                track_pointer(app.handle().clone());
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -1519,6 +1601,24 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    #[test]
+    fn mac_also_looks_in_homebrew() {
+        let h = Path::new("/Users/a");
+        assert_eq!(super::extra_bins(h, false), vec![h.join(".local/bin")]);
+        assert_eq!(
+            super::extra_bins(h, true),
+            vec![h.join(".local/bin"), "/opt/homebrew/bin".into(), "/usr/local/bin".into()]
+        );
+    }
+
+    #[test]
+    fn terminal_file_keeps_the_script_as_is() {
+        let s = "echo 'hi'; read -rp 'Press Enter.'";
+        assert_eq!(super::command_file(s), format!("#!/bin/bash\n{s}\n"));
+    }
+
     use super::{due, prayer, prayer_texts, still_showing, view};
     use chrono::{Duration, Utc};
 

@@ -53,3 +53,8 @@ test('reason_prayer_only_while_unseen', () => {
   assert.equal(reasonFor({ flash: null, moon: false, attention: 2 }), 'needs');
   assert.equal(reasonFor({ flash: null, moon: false, attention: 0 }), null);
 });
+
+test('mac_has_no_music_or_pc', () => {
+  assert.deepEqual(pagesOf(vm({ prayer: {} }), true, false, true), ['usage', 'prayer', 'sessions']);
+  assert.deepEqual(pagesOf(vm(), false, false, true), ['usage']);
+});

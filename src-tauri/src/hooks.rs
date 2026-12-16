@@ -87,11 +87,21 @@ pub fn run_hook(dir: &Path, input: &mut dyn std::io::Read) -> io::Result<()> {
     std::fs::rename(base.with_extension("tmp"), base.with_extension("json"))
 }
 
+/// False for a Mac app running from a temporary place: straight from the opened .dmg
+/// (/Volumes) or from Downloads, which macOS runs from a random AppTranslocation copy. A hook
+/// pointing there breaks once Notch closes.
+pub fn hookable_exe(exe: &Path) -> bool {
+    !exe.starts_with("/Volumes") && !exe.components().any(|c| c.as_os_str() == "AppTranslocation")
+}
+
 /// The hook object for a target.
 pub fn hook_for(target: &Target, win_events_dir: &Path, runner: &dyn Runner) -> Result<Value, HookError> {
     match target {
         Target::Windows => {
             let exe = std::env::current_exe().map_err(|e| HookError::Io(format!("Couldn't find Notch's program: {e}")))?;
+            if cfg!(target_os = "macos") && !hookable_exe(&exe) {
+                return Err(HookError::Io("Move Notch to your Applications folder first, then turn task alerts on again.".into()));
+            }
             Ok(exe_hook(&exe.to_string_lossy(), &win_events_dir.to_string_lossy()))
         }
         Target::Wsl { distro } => Ok(bash_hook(&wsl_events_dir(distro, win_events_dir, runner)?)),
@@ -460,6 +470,14 @@ mod tests {
         assert!(marker.exists(), "an upgrade's uninstall must let the new version turn them back on");
         assert!(!dir.join("settings.json.notch-backup").exists(), "the backup goes too");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn no_hooks_from_a_temporary_app_path() {
+        assert!(!hookable_exe(Path::new("/private/var/folders/x/T/AppTranslocation/ABC/d/Notch.app/Contents/MacOS/claude-notch")));
+        assert!(!hookable_exe(Path::new("/Volumes/Notch/Notch.app/Contents/MacOS/claude-notch")));
+        assert!(hookable_exe(Path::new("/Applications/Notch.app/Contents/MacOS/claude-notch")));
+        assert!(hookable_exe(Path::new("/usr/bin/claude-notch")));
     }
 
     #[test]

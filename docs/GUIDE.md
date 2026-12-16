@@ -35,6 +35,20 @@ Notch also runs on Ubuntu 24.04 and newer, on 64-bit Intel or AMD computers (not
 
 **Uninstall.** Run `sudo apt remove notch`. It takes Notch's hooks out of each user's Claude Code settings first. Your settings stay in `~/.config/com.hanifmuhd.claudenotch`; delete that folder to remove them too.
 
+## Mac
+
+Notch for Mac is new: it is built and tested by GitHub on its Macs, but has not yet been tried on a real one. It runs on Apple Silicon and Intel Macs.
+
+**Install.** Download `Notch.dmg` from the [latest release](https://github.com/hanifmuhd/notch/releases/latest), open it and drag **Notch** into **Applications**. Open Notch from Applications. The first time, macOS says it cannot check the developer (the app is not signed with an Apple Developer ID): open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**, then open Notch again. Allow notifications when macOS asks, so task alerts can show.
+
+**Open it from Applications.** Opened straight from the disk image or from Downloads, macOS runs Notch from a temporary place, and Notch will not set up task alerts from there: move it to Applications first.
+
+**What differs from Windows.** The notch sits at the top middle of the screen, over the menu bar, which on MacBooks is where the camera notch is. It has no Dock icon: use its menu bar icon. It hides by itself in full-screen apps. Claude Code is the one on this Mac (installed with Anthropic's installer or Homebrew). Install and Log in open Terminal. There is no Music page, no PC page and no mic and camera dot.
+
+**Updates.** The Mac version cannot update itself yet: download the new `Notch.dmg` and drag it into Applications again (choose **Replace**).
+
+**Uninstall.** Turn **Task alerts** off first, so Claude Code is not left with hooks pointing at a deleted app. Then quit Notch from its menu bar icon and drag it from Applications to the Bin. Your settings stay in `~/Library/Application Support/com.hanifmuhd.claudenotch`; delete that folder to remove them too.
+
 ## Using it
 
 - At rest (top of the screen): a small black lip in the middle of the top edge with a thin line as long as your session use. The line turns amber past your alert level and red when you are full (whichever of session or week stops you), and goes half bright when the numbers are old.

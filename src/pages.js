@@ -2,11 +2,13 @@
 // Pure functions; tested by tests/pages.test.js.
 
 /** Usage always; Prayer while prayer times are on; Sessions while Task alerts are on or a row
- *  shows; Music and PC always (music page design, PC page design). */
-function pagesOf(vm, tasksOn, clip) {
+ *  shows; Music and PC always (music page design, PC page design), except on the Mac, which
+ *  has neither (macOS port design). */
+function pagesOf(vm, tasksOn, clip, mac = false) {
   const pages = ['usage'];
   if (vm.prayer) pages.push('prayer');
   if (tasksOn === true || (vm.sessions && vm.sessions.length > 0)) pages.push('sessions');
+  if (mac) return pages;
   pages.push('music');
   if (clip) pages.push('clip'); // Windows' clipboard history; Ubuntu has none
   pages.push('pc');
