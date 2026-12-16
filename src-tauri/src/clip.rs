@@ -9,7 +9,19 @@ pub const MAX: usize = 10;
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Clip {
     pub id: String,
+    /// Empty for a picture.
     pub text: String,
+    /// A picture (a screenshot, say): the page asks for its preview with `picture`.
+    pub pic: bool,
+}
+
+/// The preview's size: the picture shrunk (never grown) to fit `max_w` by `max_h`, keeping its shape.
+pub fn fit(w: u32, h: u32, max_w: u32, max_h: u32) -> (u32, u32) {
+    if w == 0 || h == 0 {
+        return (0, 0);
+    }
+    let s = (f64::from(max_w) / f64::from(w)).min(f64::from(max_h) / f64::from(h)).min(1.0);
+    (((f64::from(w) * s).round() as u32).max(1), ((f64::from(h) * s).round() as u32).max(1))
 }
 
 /// What the page shows of an item: trimmed, at most 300 characters.
@@ -55,23 +67,69 @@ pub fn history() -> Result<Vec<Clip>, String> {
     on_sta(|| {
         use windows::ApplicationModel::DataTransfer::StandardDataFormats;
         let text = StandardDataFormats::Text().map_err(|e| e.to_string())?;
+        let bitmap = StandardDataFormats::Bitmap().map_err(|e| e.to_string())?;
         let mut out = Vec::new();
+        let mut seen = std::collections::HashSet::new();
         for item in items()? {
             let (Ok(id), Ok(c)) = (item.Id(), item.Content()) else { continue };
-            if !c.Contains(&text).unwrap_or(false) {
-                continue; // pictures and files: not in the first version
-            }
-            if let Ok(t) = c.GetTextAsync().and_then(|a| a.join()) {
-                let t = preview(&t.to_string());
-                if !t.is_empty() {
-                    out.push(Clip { id: id.to_string(), text: t });
+            if c.Contains(&text).unwrap_or(false) {
+                if let Ok(t) = c.GetTextAsync().and_then(|a| a.join()) {
+                    let t = preview(&t.to_string());
+                    if !t.is_empty() && seen.insert(t.clone()) {
+                        out.push(Clip { id: id.to_string(), text: t, pic: false }); // the same text twice: once
+                    }
                 }
-            }
+            } else if c.Contains(&bitmap).unwrap_or(false) {
+                out.push(Clip { id: id.to_string(), text: String::new(), pic: true });
+            } // files and other kinds: not shown
             if out.len() == MAX {
                 break;
             }
         }
         Ok(out)
+    })
+}
+
+/// The history picture with `id` as a small PNG `data:` URL (at most 2x the page's 336 by 72),
+/// made on request and kept nowhere.
+#[cfg(windows)]
+pub fn picture(id: String) -> Result<String, String> {
+    on_sta(move || {
+        use windows::Graphics::Imaging::{
+            BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapPixelFormat, BitmapTransform, BitmapInterpolationMode,
+            ColorManagementMode, ExifOrientationMode,
+        };
+        use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
+        let e = |e: windows::core::Error| e.to_string();
+        let item = items()?.into_iter().find(|i| i.Id().is_ok_and(|x| x.to_string() == id)).ok_or("gone")?;
+        let src = item.Content().map_err(e)?.GetBitmapAsync().map_err(e)?.join().map_err(e)?;
+        let stream = src.OpenReadAsync().map_err(e)?.join().map_err(e)?;
+        let dec = BitmapDecoder::CreateAsync(&stream).map_err(e)?.join().map_err(e)?;
+        let (w, h) = fit(dec.OrientedPixelWidth().map_err(e)?, dec.OrientedPixelHeight().map_err(e)?, 672, 144);
+        if w == 0 {
+            return Err("empty".into());
+        }
+        let t = BitmapTransform::new().map_err(e)?;
+        t.SetScaledWidth(w).map_err(e)?;
+        t.SetScaledHeight(h).map_err(e)?;
+        t.SetInterpolationMode(BitmapInterpolationMode::Fant).map_err(e)?;
+        let px = dec
+            .GetPixelDataTransformedAsync(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Premultiplied, &t, ExifOrientationMode::RespectExifOrientation, ColorManagementMode::DoNotColorManage)
+            .map_err(e)?
+            .join()
+            .map_err(e)?
+            .DetachPixelData()
+            .map_err(e)?;
+        let out = InMemoryRandomAccessStream::new().map_err(e)?;
+        let enc = BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId().map_err(e)?, &out).map_err(e)?.join().map_err(e)?;
+        enc.SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Premultiplied, w, h, 96.0, 96.0, &px).map_err(e)?;
+        enc.FlushAsync().map_err(e)?.join().map_err(e)?;
+        let size = out.Size().map_err(e)? as u32;
+        let reader = DataReader::CreateDataReader(&out.GetInputStreamAt(0).map_err(e)?).map_err(e)?;
+        let n = reader.LoadAsync(size).map_err(e)?.join().map_err(e)? as usize;
+        let mut buf = vec![0u8; n];
+        reader.ReadBytes(&mut buf).map_err(e)?;
+        crate::media::art_url(&buf).ok_or_else(|| "too big".into())
     })
 }
 
@@ -91,6 +149,14 @@ pub fn copy(id: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn fit_shrinks_keeping_shape_and_never_grows() {
+        assert_eq!(super::fit(1920, 1080, 672, 144), (256, 144)); // a screenshot: height decides
+        assert_eq!(super::fit(3000, 100, 672, 144), (672, 22)); // a wide strip: width decides
+        assert_eq!(super::fit(40, 20, 672, 144), (40, 20)); // small already
+        assert_eq!(super::fit(0, 10, 672, 144), (0, 0));
+    }
+
+    #[test]
     fn preview_trims_and_caps_at_300_characters() {
         assert_eq!(super::preview("  hello\n"), "hello");
         let long = "é".repeat(400);
@@ -105,7 +171,15 @@ mod tests {
     #[ignore]
     fn live_history_is_readable() {
         match super::history() {
-            Ok(items) => println!("LIVE: allowed, {} text items", items.len()),
+            Ok(items) => {
+                println!("LIVE: allowed, {} text, {} pictures", items.iter().filter(|c| !c.pic).count(), items.iter().filter(|c| c.pic).count());
+                if let Some(p) = items.iter().find(|c| c.pic) {
+                    match super::picture(p.id.clone()) {
+                        Ok(url) => println!("LIVE: picture preview {} bytes as {}", url.len(), &url[..22]),
+                        Err(e) => println!("LIVE: picture refused: {e}"),
+                    }
+                }
+            }
             Err(e) => println!("LIVE: refused: {e}"),
         }
     }

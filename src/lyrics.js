@@ -8,6 +8,16 @@ function lineAt(lines, ms) {
   return i;
 }
 
+/** A break worth three dots at `ms`: the intro before the first line, or an empty line, lasting
+ *  3 s or more and followed by words. `{ from, to }` in ms, else null. */
+function breakAt(lines, ms) {
+  const i = lineAt(lines, ms);
+  const next = lines[i + 1];
+  if (!next || (i >= 0 && lines[i].text)) return null;
+  const from = i >= 0 ? lines[i].ms : 0;
+  return next.ms - from >= 3000 ? { from, to: next.ms } : null;
+}
+
 /** The clock after an answer `{ song, playing, pos_ms }` at `now`: the player's position when it
  *  gives one; else a new song starts from 0 and the same song keeps counting (frozen while paused). */
 function clockNext(prev, answer, now) {
@@ -40,4 +50,4 @@ function statusText(answer) {
   }[answer.status] || '';
 }
 
-if (typeof module !== 'undefined') module.exports = { lineAt, clockNext, clockMs, isFresh, statusText };
+if (typeof module !== 'undefined') module.exports = { breakAt, lineAt, clockNext, clockMs, isFresh, statusText };

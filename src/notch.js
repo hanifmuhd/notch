@@ -481,11 +481,15 @@ const musicTick = asker('media_now', (m) => renderMedia(m));
 // ---------- Clipboard page: Windows' clipboard history, read only while the page is open ----------
 
 const CLIP = navigator.platform.startsWith('Win'); // only Windows keeps a clipboard history Notch can read
-let clipTimer = null, clipKey = '', clipCopied = null;
+let clipTimer = null, clipKey = '', clipCopied = null, clipLast = [null, null];
+const clipPics = new Map(); // picture id -> preview data URL ('' if it could not be read); only for the listed pictures
 const clipTick = asker('clip_history', (items) => renderClips(items, null), (e) => renderClips(null, String(e)));
 
 function renderClips(items, why) {
-  const key = JSON.stringify([items, why, clipCopied]);
+  clipLast = [items, why];
+  const ids = new Set((items || []).map((c) => c.id));
+  for (const id of clipPics.keys()) if (!ids.has(id)) clipPics.delete(id);
+  const key = JSON.stringify([items, why, clipCopied, [...clipPics].map(([id, u]) => id + !!u)]);
   if (key === clipKey) return; // unchanged: keep the rows, and the focus on one of them
   clipKey = key;
   const list = $('#clip-list'), none = $('#clip-none');
@@ -494,7 +498,7 @@ function renderClips(items, why) {
     const b = el('button', 'clip' + (c.id === clipCopied ? ' is-copied' : ''));
     b.type = 'button';
     b.dataset.id = c.id;
-    b.append(el('span', 'clip__text', c.text));
+    b.append(c.pic ? clipPicture(c.id) : el('span', 'clip__text', c.text));
     if (c.id === clipCopied) b.append(el('span', 'clip__done', 'Copied'));
     b.addEventListener('click', () => copyClip(c.id));
     const li = el('li');
@@ -507,6 +511,30 @@ function renderClips(items, why) {
     : why ? "Couldn't read the clipboard history." : 'Nothing copied yet. Text you copy shows here.';
   fitPanel();
   reportHits();
+}
+
+/** A picture's preview: asked once, a grey box until it comes, "Picture" if it can't be read. */
+function clipPicture(id) {
+  const box = el('span', 'clip__pic');
+  box.append(el('span', 'sr-only', 'Picture'));
+  const url = clipPics.get(id);
+  if (url) {
+    const img = el('img');
+    img.alt = '';
+    img.src = url;
+    box.append(img);
+  } else if (url === '') {
+    box.classList.add('is-none');
+    box.firstChild.className = '';
+  } else if (!clipPics.has(id)) { // not asked yet (undefined: on its way)
+    clipPics.set(id, undefined);
+    invoke('clip_picture', { id }).then((u) => u, () => '').then((u) => {
+      if (!clipPics.has(id)) return; // gone from the list meanwhile
+      clipPics.set(id, u);
+      renderClips(...clipLast);
+    });
+  }
+  return box;
 }
 
 /** A click copies the item; the owner pastes it where they choose with Ctrl+V (clipboard design). */
@@ -591,6 +619,23 @@ async function renderLyrics(a) {
 }
 
 /** Puts the line sung now and the next one under the notch, and wakes at the next line's start. */
+const lyrNow = lyricsEl.querySelector('.lyrics__now');
+const lyrNext = lyricsEl.querySelector('.lyrics__next');
+const lyrDots = [...lyricsEl.querySelectorAll('.lyrics__dots i')];
+
+/** The break's three dots light one after another, the third just as the words return
+ *  (lyric dots design). Reduced motion: they stay still. */
+function fillDots(gap, ms) {
+  const third = (gap.to - gap.from) / 3;
+  lyrDots.forEach((d, k) => {
+    for (const a of d.getAnimations()) a.cancel();
+    if (!reduced()) {
+      d.animate([{ opacity: 0.28, transform: 'scale(.8)' }, { opacity: 1, transform: 'scale(1)' }],
+        { duration: third, delay: k * third - (ms - gap.from), fill: 'both', easing: 'ease-in-out' });
+    }
+  });
+}
+
 function showLine() {
   clearTimeout(lineTimer);
   const a = lyricsAnswer;
@@ -599,12 +644,21 @@ function showLine() {
   const ms = ok ? clockMs(lyricsClock, t) : 0;
   const i = ok ? lineAt(lyricsLines, ms) : -1;
   const now = i >= 0 ? lyricsLines[i].text : '';
-  lyricsEl.classList.toggle('is-on', !!now); // a pause in the song (an empty line) hides the box too
-  if (now && `${lyricsId}:${i}` !== lineShown) {
-    lineShown = `${lyricsId}:${i}`;
-    lyricsEl.firstElementChild.textContent = now;
-    lyricsEl.lastElementChild.textContent = (lyricsLines[i + 1] || {}).text || '';
-    if (!reduced()) lyricsEl.firstElementChild.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+  const gap = ok && !now ? breakAt(lyricsLines, ms) : null; // a long break or the intro: three dots
+  lyricsEl.classList.toggle('is-on', !!(now || gap)); // a short pause or the end hides the box
+  lyricsEl.classList.toggle('is-break', !!gap);
+  const key = now ? `${lyricsId}:${i}` : gap ? `${lyricsId}:b${gap.from}` : '';
+  if (key !== lineShown) {
+    lineShown = key; // '' while hidden, so a break shown again after a pause restarts its dots in step
+    const upNext = (lyricsLines[i + 1] || {}).text || '';
+    if (now) {
+      lyrNow.textContent = now;
+      lyrNext.textContent = upNext;
+      if (!reduced()) lyrNow.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    } else if (gap) {
+      lyrNext.textContent = upNext;
+      fillDots(gap, ms);
+    }
   }
   const next = ok ? lyricsLines[i + 1] : null;
   if (next) lineTimer = setTimeout(showLine, Math.max(50, next.ms - ms));

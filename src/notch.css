@@ -278,14 +278,18 @@ button { font: inherit; color: inherit; }
 .sessions[hidden] { display: none; }
 .sessions__title { margin: 0 0 4px; font-size: var(--fs-s); font-weight: 600; color: var(--ink-muted); }
 .clips { margin: 0 -6px; padding: 0 6px; list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--track-strong) transparent; }
-.clips li + li { margin-top: 2px; }
-.clip { display: flex; align-items: flex-start; gap: 10px; width: calc(100% + 12px); margin: 0 -6px; padding: 5px 6px; border: 0; border-radius: 6px;
+.clips li + li { border-top: 1px solid var(--line); } /* hairlines: each copy its own row */
+.clip { display: flex; align-items: flex-start; gap: 10px; width: calc(100% + 12px); margin: 1px -6px; padding: 8px 6px; border: 0; border-radius: 6px;
   background: none; color: var(--ink); font: 500 var(--fs-m)/18px var(--font); text-align: left; cursor: pointer; transition: background-color 120ms var(--out); }
 .clip:hover { background: var(--hover); }
 .clip:active { background: var(--press); }
 .clip:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .clip__text { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line;
   font-variant-ligatures: none; font-feature-settings: "calt" 0; } /* copied text exactly: -- stays two dashes */
+.clip__pic { flex: 1; min-width: 0; display: flex; height: 72px; }
+.clip__pic img { display: block; height: 100%; max-width: 100%; object-fit: contain; object-position: left center; border-radius: 4px; outline: 1px solid var(--line); outline-offset: -1px; }
+.clip__pic:not(:has(img)) { flex: none; width: 128px; border-radius: 4px; background: var(--art-bg); } /* the preview is on its way */
+.clip__pic.is-none { align-items: center; justify-content: center; height: auto; min-height: 36px; color: var(--ink-soft); font-size: var(--fs-s); }
 .clip__done { flex: none; font-size: var(--fs-s); font-weight: 700; color: var(--week); }
 .sessions__list { margin: 0 -6px; padding: 0 6px; /* room for a row's 6 px hover edge, so it never scrolls sideways */ list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--track-strong) transparent; }
 .session { display: flex; align-items: baseline; gap: 12px; min-height: 24px; font-size: var(--fs-m); }
@@ -439,6 +443,10 @@ button { font: inherit; color: inherit; }
   transition: opacity 150ms var(--out), visibility 0s linear 150ms, transform var(--morph) var(--spring); } /* leaves quicker than it comes */
 .lyrics.is-on { opacity: 1; visibility: visible; transition: opacity 200ms var(--out), transform var(--morph) var(--spring); }
 .notch.is-peek ~ .lyrics { transform: translate(-50%, var(--closed-h)); } /* under the peek while it shows */
+.lyrics__dots { display: none; justify-content: center; align-items: center; gap: 7px; height: 20px; }
+.lyrics__dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); opacity: .55; }
+.lyrics.is-break .lyrics__dots { display: flex; }
+.lyrics.is-break .lyrics__now { display: none; }
 .lyrics__now, .lyrics__next { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lyrics__now { font-size: var(--fs-l); font-weight: 700; line-height: 20px; }
 .lyrics__next { font-size: var(--fs-s); font-weight: 500; line-height: 17px; color: var(--ink-soft); }

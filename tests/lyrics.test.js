@@ -2,7 +2,7 @@
 // between the 2 s answers. Run: node --test tests/*.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lineAt, clockNext, clockMs, isFresh } = require('../src/lyrics.js');
+const { breakAt, lineAt, clockNext, clockMs, isFresh } = require('../src/lyrics.js');
 
 const lines = [{ ms: 1000, text: 'a' }, { ms: 3000, text: 'b' }];
 
@@ -57,4 +57,14 @@ test('status_text_names_cause_and_next_step', () => {
   assert.match(statusText({ status: 'none' }), /^No timed lyrics found for this song\./);
   assert.match(statusText({ status: 'offline' }), /LRCLIB.*a minute/);
   assert.match(statusText({ status: 'paused' }), /paused/);
+});
+
+test('break_dots_in_long_pauses_and_the_intro', () => {
+  const L = [{ ms: 5000, text: 'One' }, { ms: 8000, text: '' }, { ms: 14000, text: 'Two' }, { ms: 15000, text: '' }, { ms: 16500, text: 'Three' }, { ms: 20000, text: '' }];
+  assert.deepEqual(breakAt(L, 1000), { from: 0, to: 5000 }); // intro before the first line
+  assert.equal(breakAt(L, 6000), null); // a line plays
+  assert.deepEqual(breakAt(L, 9000), { from: 8000, to: 14000 }); // a 6 s break
+  assert.equal(breakAt(L, 15500), null); // 1.5 s: too short for dots
+  assert.equal(breakAt(L, 21000), null); // the song's end: nothing comes back
+  assert.equal(breakAt([{ ms: 2000, text: 'Hi' }], 500), null); // a 2 s intro: too short
 });

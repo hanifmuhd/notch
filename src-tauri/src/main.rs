@@ -1140,6 +1140,18 @@ fn clip_history() -> Result<Vec<clip::Clip>, String> {
     Err("none".into())
 }
 
+/// A Clipboard page picture's small preview, asked once per picture while the page is open.
+#[tauri::command(async)]
+fn clip_picture(id: String) -> Result<String, String> {
+    #[cfg(windows)]
+    return clip::picture(id);
+    #[cfg(not(windows))]
+    {
+        let _ = id;
+        Err("none".into())
+    }
+}
+
 /// Copies a Clipboard page item: it becomes what Ctrl+V pastes.
 #[tauri::command(async)]
 fn clip_copy(id: String) -> Result<(), String> {
@@ -1358,6 +1370,7 @@ fn main() {
             open_link,
             clip_history,
             clip_copy,
+            clip_picture,
             save_sound,
             remove_sound,
             read_sound,
