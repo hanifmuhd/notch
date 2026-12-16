@@ -99,7 +99,7 @@ Try each step on your own PC before a release, and write down anything that fail
 ### Task alerts and follow-ups (v1.1)
 
 21. Turn on **Show when Claude needs you**. Claude Code's `settings.json` now has five entries containing `claude-notch`, your other hooks are unchanged, and `settings.json.notch-backup` exists.
-22. In a WSL terminal, ask Claude something that needs permission (for example to create a file). You get a "Claude needs you" notification, the notch shows "<project> needs you" for a few seconds, then a bell with 1.
+22. In a WSL terminal, ask Claude something that needs permission (for example to create a file). You get a "Claude needs you" notification, the notch shows "<project> needs you" for a few seconds, then a bell with 1, and stays open until you answer (or open the panel).
 23. Ask something that takes over a minute. When it finishes you get "Claude finished". A quick reply only adds a quiet row in the panel.
 24. Open and close the panel. Finished rows are gone; "needs you" rows stay until you answer in that terminal.
 25. The 5-minute usage refresh never adds a "finished" row.
@@ -144,7 +144,7 @@ Try each step on your own PC before a release, and write down anything that fail
 49. At rest the top notch is a small lip in the middle with a usage line; nothing else covers your app. An old settings file with Position left or right still loads, centred.
 50. Rest the pointer on the lip: after a moment it grows into the notch with the ring, % and countdown. Move away: it is the lip again at once. Click the lip or the notch: the panel opens. Esc closes it.
 51. Start a Claude Code reply: a blue light splits across the lip again and again, with a short pause, until it ends. Turn off Animate while Claude works: the empty part of the line turns blue instead, and the usage stays readable.
-52. Restart the notch: it stays a quiet lip while the first numbers load. Make Claude ask permission: the notch opens by itself with "<project> needs you", goes back to the lip, an amber light pulls in three times and the amber glow stays (blinking every 30 s) until you open the panel. Clicking at the notch's spot right as it appears does not open the panel.
+52. Restart the notch: it stays a quiet lip while the first numbers load. Make Claude ask permission: the notch opens by itself with "<project> needs you", then shows the bell and stays open with the amber glow (blinking every 30 s) until you answer in the terminal (then it goes back to the lip with no amber light) or open the panel. Clicking at the notch's spot right as it appears does not open the panel.
 53. Let a reply of a minute or more finish: the notch shows "<project> finished", then the lip hops once.
 54. Cross your alert level, or log out of Claude Code: the notch opens by itself once. Week full with a low session: the line is red and full.
 55. Turn off Windows Animation effects: no light runs, the glow does not blink, nothing hops.

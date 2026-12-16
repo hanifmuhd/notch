@@ -836,7 +836,7 @@ function setPeek(on) {
 function restAfter(ms) {
   clearTimeout(restTimer);
   restTimer = setTimeout(() => {
-    if (pointerIn || isOpen) return;
+    if (pointerIn || isOpen || glowNeeds) return; // Claude waits: the peek stays until answered or opened
     const left = popUntil - Date.now();
     if (left > 0) restAfter(left);
     else setPeek(false);
@@ -1142,7 +1142,10 @@ function setGlow() {
 
 /** After a new view: pop the notch for what changed, and keep the glow for what waits. */
 function popFor(prev, vm) {
+  const waited = glowNeeds;
   if (!vm.needs) glowNeeds = false; // answered in the terminal: nothing waits any more
+  if (waited && !glowNeeds) afterPop = null; // answered: no "needs you" light on the way back
+  if (waited && !glowNeeds && isTop() && !isOpen) restAfter(REST_DELAY); // the kept peek can go now
   const ev = eventOf(prev, vm);
   if (!isOpen && ev === 'needs') glowNeeds = true;
   if (isTop() && !isOpen && !keepPeek && (ev === 'needs' || ev === 'finished')) afterPop = ev;
@@ -1168,7 +1171,7 @@ function takeFlash(vm) {
     flash = null;
     // The pop ends with its notice: go back to the lip first, so the notch does not first spring
     // to the width of the numbers and then again to the lip.
-    if (peek && !pointerIn && !isOpen && popUntil - Date.now() < 150) { clearTimeout(restTimer); setPeek(false); }
+    if (peek && !pointerIn && !isOpen && !glowNeeds && popUntil - Date.now() < 150) { clearTimeout(restTimer); setPeek(false); }
     if (lastVm) render(lastVm);
   }, next.ms);
 }
