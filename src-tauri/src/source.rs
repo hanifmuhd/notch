@@ -39,23 +39,26 @@ pub trait Runner {
     fn run(&self, program: &str, args: &[&str], timeout: Duration) -> Result<String, RunError>;
 }
 
+/// Start in Windows' own folder, and keep cmd and where from trying the working folder before
+/// PATH, so a claude.exe planted in whatever folder Notch started from is not run. Linux: start in
+/// the home folder, so a project's .claude settings where Notch was started are not loaded.
+pub fn safe_start(cmd: &mut Command) {
+    if let Some(root) = std::env::var_os("SystemRoot") {
+        cmd.current_dir(std::path::Path::new(&root).join("System32"));
+    }
+    cmd.env("NoDefaultCurrentDirectoryInExePath", "1");
+    #[cfg(not(windows))]
+    if let Some(home) = std::env::var_os("HOME") {
+        cmd.current_dir(home);
+    }
+}
+
 pub struct SystemRunner;
 
 impl Runner for SystemRunner {
     fn run(&self, program: &str, args: &[&str], timeout: Duration) -> Result<String, RunError> {
         let mut cmd = Command::new(program);
-        // Start in Windows' own folder, and keep cmd and where from trying the working folder
-        // before PATH, so a claude.exe planted in whatever folder Notch started from is not run.
-        if let Some(root) = std::env::var_os("SystemRoot") {
-            cmd.current_dir(std::path::Path::new(&root).join("System32"));
-        }
-        cmd.env("NoDefaultCurrentDirectoryInExePath", "1");
-        // Linux: start in the home folder, not wherever Notch was started, so a project's
-        // .claude settings there are not loaded.
-        #[cfg(not(windows))]
-        if let Some(home) = std::env::var_os("HOME") {
-            cmd.current_dir(home);
-        }
+        safe_start(&mut cmd);
         cmd.args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

@@ -591,6 +591,7 @@ fn open_link(which: String) -> Result<(), String> {
 /// looks for Claude Code again (setup design). Nothing runs without the user's click.
 fn run_in_window(app: AppHandle, program: &str, args: &[&str]) -> Result<(), String> {
     let mut cmd = std::process::Command::new(program);
+    source::safe_start(&mut cmd); // the same guard as the usage reader: no claude from Notch's start folder
     cmd.args(args).env_remove("GDK_BACKEND"); // Notch's own XWayland setting; the terminal uses Wayland
     #[cfg(windows)]
     {
