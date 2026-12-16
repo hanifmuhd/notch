@@ -410,15 +410,26 @@ mod win {
         let bytes = if let Some(path) = file_url_path(url) {
             read_art_file(&path)
         } else if url.starts_with("https://") {
+            // A link that failed is not fetched again for this song, so a player cannot make Notch
+            // send a request every tick (security audit, MPRIS art).
+            static FAILED: Mutex<Option<String>> = Mutex::new(None);
+            let mut failed = FAILED.lock().unwrap_or_else(|e| e.into_inner());
+            if failed.as_deref() == Some(key.as_str()) {
+                return 0;
+            }
             // Spotify gives a web link: fetched with the system curl, https only, size-capped.
-            std::process::Command::new(crate::source::CURL)
+            let got = std::process::Command::new(crate::source::CURL)
                 .args(["-fsSLg", "--proto", "=https", "--max-time", "5", "--max-filesize", &ART_MAX.to_string(), "--", url])
                 .stdin(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .output()
                 .ok()
                 .filter(|o| o.status.success())
-                .map(|o| o.stdout)
+                .map(|o| o.stdout);
+            if got.is_none() {
+                *failed = Some(key.clone());
+            }
+            got
         } else {
             None
         };
