@@ -666,7 +666,7 @@ let lineTimer = null;
 let lineShown = '';
 
 /** Asked only while the words could show: switch on, notch shown, at the top, panel closed. */
-const lyricsWanted = () => lyricsOn && shown && (isOpen ? page === 'music' : isTop());
+const lyricsWanted = () => lyricsOn && shown && (!isOpen || page === 'music'); // closed: under the notch, or above the taskbar capsule
 
 async function renderLyrics(a) {
   lyricsAnswer = a;

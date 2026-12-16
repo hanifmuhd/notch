@@ -179,3 +179,4 @@ Pages and usage history (v1.8)
 78. Clipboard: copy a link, a two-line text and a screenshot: the link shows its site in bold, the text its first line, the screenshot its picture; each says how long ago.
 79. PC: battery glyph and %, CPU and Memory rings, and a network line that fills over a minute.
 80. Show in Taskbar: the panel floats above the capsule with round corners and a thin edge; when a session needs you the capsule itself turns amber.
+81. Show in Taskbar with Lyrics on and a song playing: the two lines float just above the capsule, ending at its right edge; hovering the capsule opens the panel and the lines hide; on the Music page they show inside its layer.

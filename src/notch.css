@@ -485,6 +485,10 @@ button.ss:active { background: var(--layer-press); }
   transition: opacity 150ms var(--out), visibility 0s linear 150ms, transform var(--morph) var(--spring); } /* leaves quicker than it comes */
 .lyrics.is-on { opacity: 1; visibility: visible; transition: opacity 200ms var(--out), transform var(--morph) var(--spring); }
 .notch.is-peek ~ .lyrics { transform: translate(-50%, var(--closed-h)); } /* under the peek while it shows */
+/* In the taskbar the two lines float just above the capsule, ending at its right edge so they never
+   run past the clock: 8 px margin + 32 px capsule + 8 px gap from the window's bottom. */
+.notch[data-mode^="taskbar"] ~ .lyrics { top: auto; bottom: 48px; left: auto; right: 8px; transform: none; text-align: right; }
+.notch[data-mode^="taskbar"] ~ .lyrics .lyrics__dots { justify-content: flex-end; }
 .lyrics__dots { display: none; justify-content: center; align-items: center; gap: 7px; height: 20px; }
 .lyrics__dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); opacity: .55; }
 .lyrics.is-break .lyrics__dots { display: flex; }
