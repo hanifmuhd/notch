@@ -480,7 +480,7 @@ const musicTick = asker('media_now', (m) => renderMedia(m));
 
 // ---------- Clipboard page: Windows' clipboard history, read only while the page is open ----------
 
-const CLIP = !navigator.platform.startsWith('Linux'); // Ubuntu keeps no clipboard history
+const CLIP = navigator.platform.startsWith('Win'); // only Windows keeps a clipboard history Notch can read
 let clipTimer = null, clipKey = '', clipCopied = null;
 const clipTick = asker('clip_history', (items) => renderClips(items, null), (e) => renderClips(null, String(e)));
 

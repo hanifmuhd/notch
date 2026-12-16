@@ -268,6 +268,7 @@ for (const box of document.querySelectorAll('.sound')) {
     try {
       await invoke('save_sound', new Uint8Array(await file.arrayBuffer()), { headers: { kind, name: encodeURIComponent(file.name) } });
       soundError(kind, '');
+      if (undo) { clearTimeout(undo.timer); undo = null; undoBtn.hidden = true; } // a new file: Undo would overwrite it
       await loadFiles();
       save({ [SOUND_KEY[kind]]: 'file' });
     } catch (e) {

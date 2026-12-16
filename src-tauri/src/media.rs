@@ -425,7 +425,8 @@ mod win {
                 .output()
                 .ok()
                 .filter(|o| o.status.success())
-                .map(|o| o.stdout);
+                .map(|o| o.stdout)
+                .filter(|b| art_url(b).is_some()); // a page that is not a picture failed too
             if got.is_none() {
                 *failed = Some(key.clone());
             }
