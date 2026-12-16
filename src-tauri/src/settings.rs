@@ -184,6 +184,19 @@ pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = std::path::PathBuf::from(tmp);
+    #[cfg(unix)]
+    {
+        // Keep an existing file's permissions (an owner-only Claude settings.json stays owner-only);
+        // a new file, such as the hooks' backup copy, is the owner's only.
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let mode = std::fs::metadata(path).map_or(0o600, |m| m.permissions().mode() & 0o777);
+        let _ = std::fs::remove_file(&tmp); // a leftover keeps its own mode; start fresh
+        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(mode).open(&tmp)?;
+        f.set_permissions(std::fs::Permissions::from_mode(mode))?; // the umask cannot loosen or tighten it
+        f.write_all(bytes)?;
+    }
+    #[cfg(not(unix))]
     std::fs::write(&tmp, bytes)?;
     std::fs::rename(&tmp, path)
 }
@@ -218,6 +231,23 @@ pub fn clamp(mut s: Settings) -> Settings {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[cfg(unix)]
+    #[test]
+    fn atomic_write_keeps_owner_only_and_makes_new_files_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("notch-mode-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (old, new) = (dir.join("settings.json"), dir.join("settings.json.notch-backup"));
+        fs::write(&old, "{}").unwrap();
+        fs::set_permissions(&old, fs::Permissions::from_mode(0o600)).unwrap();
+        write_bytes_atomic(&old, b"{\"a\":1}").unwrap();
+        write_bytes_atomic(&new, b"{}").unwrap();
+        let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!((mode(&old), mode(&new)), (0o600, 0o600));
+        assert_eq!(fs::read_to_string(&old).unwrap(), "{\"a\":1}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn lyrics_settings_default_off_65() {
