@@ -412,9 +412,10 @@ const tabs = $('#tabs');
 let page = 'usage'; // the page shown, and the one the next open returns to
 
 function renderPages(vm) {
-  const pages = pagesOf(vm, tasksOn);
+  const pages = pagesOf(vm, tasksOn, CLIP);
   if (!pages.includes(page)) page = 'usage';
   tabs.hidden = pages.length < 2; // one page needs no names
+  tabs.classList.toggle('is-tight', pages.length >= 5);
   for (const t of tabs.querySelectorAll('[role="tab"]')) {
     const on = t.dataset.page === page;
     t.hidden = !pages.includes(t.dataset.page);
@@ -462,12 +463,12 @@ function renderPc(v) {
 
 /** One ask at a time (a player that hangs must not pile asks up); an ask made while one runs
  *  (after a button press) runs once more when it returns. */
-function asker(cmd, render) {
+function asker(cmd, render, fail) {
   let busy = false, again = false;
   const tick = () => {
     if (busy) { again = true; return; }
     busy = true;
-    invoke(cmd).then(render).catch(() => {}).finally(() => {
+    invoke(cmd).then(render, fail).catch(() => {}).finally(() => {
       busy = false;
       if (again) { again = false; tick(); }
     });
@@ -476,6 +477,51 @@ function asker(cmd, render) {
 }
 const pcTick = asker('pc_stats', renderPc);
 const musicTick = asker('media_now', (m) => renderMedia(m));
+
+// ---------- Clipboard page: Windows' clipboard history, read only while the page is open ----------
+
+const CLIP = !navigator.platform.startsWith('Linux'); // Ubuntu keeps no clipboard history
+let clipTimer = null, clipKey = '', clipCopied = null;
+const clipTick = asker('clip_history', (items) => renderClips(items, null), (e) => renderClips(null, String(e)));
+
+function renderClips(items, why) {
+  const key = JSON.stringify([items, why, clipCopied]);
+  if (key === clipKey) return; // unchanged: keep the rows, and the focus on one of them
+  clipKey = key;
+  const list = $('#clip-list'), none = $('#clip-none');
+  const focused = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  list.replaceChildren(...(items || []).map((c) => {
+    const b = el('button', 'clip' + (c.id === clipCopied ? ' is-copied' : ''));
+    b.type = 'button';
+    b.dataset.id = c.id;
+    b.append(el('span', 'clip__text', c.text));
+    if (c.id === clipCopied) b.append(el('span', 'clip__done', 'Copied'));
+    b.addEventListener('click', () => copyClip(c.id));
+    const li = el('li');
+    li.append(b);
+    return li;
+  }));
+  if (focused) (list.querySelector(`[data-id="${CSS.escape(focused)}"]`) || list.querySelector('.clip') || $('#tab-clip')).focus({ preventScroll: true });
+  none.hidden = !!(items && items.length);
+  none.textContent = why === 'off' ? 'Clipboard history is off. Turn it on in Windows Settings, System, Clipboard.'
+    : why ? "Couldn't read the clipboard history." : 'Nothing copied yet. Text you copy shows here.';
+  fitPanel();
+  reportHits();
+}
+
+/** A click copies the item; the owner pastes it where they choose with Ctrl+V (clipboard design). */
+function copyClip(id) {
+  invoke('clip_copy', { id }).then(() => {
+    clipCopied = id;
+    announce('Copied. Press Ctrl+V to paste.');
+    clipTick();
+    setTimeout(() => { if (clipCopied === id) { clipCopied = null; clipTick(); } }, 1500);
+  }, (e) => {
+    console.error('clip_copy', e);
+    announce("Couldn't copy that. It may have been cleared.");
+    clipTick();
+  });
+}
 let musicTimer = null;
 const lyricsTick = asker('lyrics_now', (a) => renderLyrics(a));
 let lyricsTimer = null;
@@ -489,6 +535,14 @@ function syncAsks() {
   } else if (!pc && pcTimer) {
     clearInterval(pcTimer);
     pcTimer = null;
+  }
+  const clip = isOpen && page === 'clip';
+  if (clip && !clipTimer) {
+    clipTick();
+    clipTimer = setInterval(clipTick, 2000);
+  } else if (!clip && clipTimer) {
+    clearInterval(clipTimer);
+    clipTimer = null;
   }
   const music = isOpen && page === 'music';
   if (music && !musicTimer) {
@@ -751,8 +805,8 @@ function fitPanel() {
   notch.style.setProperty('--pill-w', w + 'px');
   // Never taller than the window: only the session list scrolls; the rest stays in place.
   const room = innerHeight - ((notch.dataset.mode || 'top') === 'top' ? 4 : 12);
-  const scroller = $('#session-list');
-  scroller.style.maxHeight = '';
+  const scroller = page === 'clip' ? $('#clip-list') : $('#session-list');
+  $('#clip-list').style.maxHeight = $('#session-list').style.maxHeight = '';
   const over = contentH() - room;
   if (over > 0) scroller.style.maxHeight = Math.max(scroller.scrollHeight - over, 24) + 'px';
   const h = Math.min(contentH(), room) + 'px';
@@ -857,7 +911,7 @@ function setOpen(open) {
   if (open && !isOpen && lastVm) {
     // A prayer alert opens Prayer, a session that waits or finished opens Sessions.
     const reason = reasonFor({ flash, moon, attention: lastVm.attention });
-    page = pageFor({ pages: pagesOf(lastVm, tasksOn), reason, last: page });
+    page = pageFor({ pages: pagesOf(lastVm, tasksOn, CLIP), reason, last: page });
     renderPages(lastVm);
   }
   if (open) {

@@ -10,7 +10,7 @@
   --shoulder: 14px;
   --closed-h: 32px;
   --closed-r: 16px;
-  --open-w: 340px;
+  --open-w: 380px; /* room for six page names (Clipboard) */
   --open-r: 30px;
   --spring: cubic-bezier(.34, 1.4, .55, 1);
   --out: cubic-bezier(.2, .9, .1, 1);
@@ -177,6 +177,7 @@ button { font: inherit; color: inherit; }
    that slides to the page you pick (centred tabs design). */
 .tabs { position: relative; display: flex; justify-content: center; gap: 8px; margin: -4px 0 12px; }
 .tabs[hidden] { display: none; }
+.tabs.is-tight { gap: 2px; } /* five or six names: they keep their own padding, the gaps give way */
 .tab { padding: 4px 6px 9px; border: 0; background: none; font: 600 var(--fs-m) var(--font); color: var(--ink-faint); cursor: pointer; transition: color 150ms var(--out); }
 .tab[hidden] { display: none; }
 .tab:hover { color: var(--ink-muted); }
@@ -277,6 +278,16 @@ button { font: inherit; color: inherit; }
 .sessions { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .sessions[hidden] { display: none; }
 .sessions__title { margin: 0 0 4px; font-size: var(--fs-s); font-weight: 600; color: var(--ink-muted); }
+.clips { margin: 0 -6px; padding: 0 6px; list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--track-strong) transparent; }
+.clips li + li { margin-top: 2px; }
+.clip { display: flex; align-items: flex-start; gap: 10px; width: calc(100% + 12px); margin: 0 -6px; padding: 5px 6px; border: 0; border-radius: 6px;
+  background: none; color: var(--ink); font: 500 var(--fs-m)/18px var(--font); text-align: left; cursor: pointer; transition: background-color 120ms var(--out); }
+.clip:hover { background: var(--hover); }
+.clip:active { background: var(--press); }
+.clip:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.clip__text { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line;
+  font-variant-ligatures: none; font-feature-settings: "calt" 0; } /* copied text exactly: -- stays two dashes */
+.clip__done { flex: none; font-size: var(--fs-s); font-weight: 700; color: var(--week); }
 .sessions__list { margin: 0 -6px; padding: 0 6px; /* room for a row's 6 px hover edge, so it never scrolls sideways */ list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--track-strong) transparent; }
 .session { display: flex; align-items: baseline; gap: 12px; min-height: 24px; font-size: var(--fs-m); }
 /* a row with a noted window is a button: the whole row brings that window forward (jump spec) */

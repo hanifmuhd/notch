@@ -16,6 +16,11 @@ test('pages_all', () => {
   assert.deepEqual(pagesOf(vm({ sessions: [{}] }), false), ['usage', 'sessions', 'music', 'pc']); // a row still shows
 });
 
+test('pages_clipboard_after_music_on_windows', () => {
+  assert.deepEqual(pagesOf(vm(), false, true), ['usage', 'music', 'clip', 'pc']);
+  assert.deepEqual(pagesOf(vm(), false, false), ['usage', 'music', 'pc']); // Ubuntu has no history to read
+});
+
 test('open_on_prayer_for_banner', () => {
   assert.equal(pageFor({ pages: ['usage', 'prayer', 'sessions'], reason: 'prayer', last: 'sessions' }), 'prayer');
 });

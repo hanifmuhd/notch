@@ -19,6 +19,7 @@ mod prayer;
 mod prayer_zones;
 mod settings;
 mod sounds;
+mod clip;
 mod source;
 mod taskbar;
 mod tokens;
@@ -97,8 +98,8 @@ static DRAGGING: AtomicBool = AtomicBool::new(false);
 static PLACED_SHIFT: Mutex<i32> = Mutex::new(0);
 /// Where a drag began and whether it began at the top (true) or in the taskbar.
 static DRAG_BASE: Mutex<(i32, bool)> = Mutex::new((0, true));
-/// Room kept between the moved notch and the screen's edge: half the open panel (340 px, --open-w) and 12.
-const KEEP_FROM_EDGE: f64 = 182.0;
+/// Room kept between the moved notch and the screen's edge: half the open panel (380 px, --open-w) and 12.
+const KEEP_FROM_EDGE: f64 = 202.0;
 /// Wall-clock start of the latest refresh, automatic or manual.
 static LAST_REFRESH_START: Mutex<DateTime<Utc>> = Mutex::new(DateTime::<Utc>::MIN_UTC);
 
@@ -1130,6 +1131,27 @@ fn media_now() -> Option<media::MediaView> {
     media::now()
 }
 
+/// The Clipboard page's list, asked every 2 s while that page is open (clipboard design).
+#[tauri::command(async)]
+fn clip_history() -> Result<Vec<clip::Clip>, String> {
+    #[cfg(windows)]
+    return clip::history();
+    #[cfg(not(windows))]
+    Err("none".into())
+}
+
+/// Copies a Clipboard page item: it becomes what Ctrl+V pastes.
+#[tauri::command(async)]
+fn clip_copy(id: String) -> Result<(), String> {
+    #[cfg(windows)]
+    return clip::copy(id);
+    #[cfg(not(windows))]
+    {
+        let _ = id;
+        Err("none".into())
+    }
+}
+
 /// The PC page's player buttons: "prev", "toggle" or "next" (now playing design).
 #[tauri::command(async)]
 fn media_control(action: String) -> Result<(), String> {
@@ -1334,6 +1356,8 @@ fn main() {
             check_update,
             open_settings,
             open_link,
+            clip_history,
+            clip_copy,
             save_sound,
             remove_sound,
             read_sound,
