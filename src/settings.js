@@ -105,8 +105,10 @@ function renderSettings(screens) {
   }
   renderSounds();
   $('#s-lyrics').checked = settings.lyrics_on;
-  $('#s-lyrics-bg').value = settings.lyrics_bg;
-  $('#s-lyrics-bg-out').textContent = settings.lyrics_bg + '%';
+  if (!bgDragging) { // a save coming back mid-drag must not pull the thumb back
+    $('#s-lyrics-bg').value = settings.lyrics_bg;
+    $('#s-lyrics-bg-out').textContent = settings.lyrics_bg + '%';
+  }
   for (const id of ['#s-lyrics-bg-row', '#s-lyrics-size-row', '#s-lyrics-color-row', '#s-lyrics-color-hint']) $(id).hidden = !settings.lyrics_on; // like Prayer: its parts show only while it is on
   $('#s-finished-play').disabled = settings.finished_sound === 'off';
   for (const r of document.querySelectorAll('.range')) fillRange(r);
@@ -179,8 +181,23 @@ function lyricsStatus() {
   ask();
   lyricsTimer = setInterval(ask, 3000);
 }
-$('#s-lyrics-bg').addEventListener('input', (e) => { $('#s-lyrics-bg-out').textContent = e.target.value + '%'; });
-$('#s-lyrics-bg').addEventListener('change', (e) => save({ lyrics_bg: Number(e.target.value) }));
+// The notch follows the slider while it is dragged, not only once it is let go: at most ten saves a second.
+const bgSlider = $('#s-lyrics-bg');
+let bgDragging = false;
+let bgTimer = null;
+bgSlider.addEventListener('pointerdown', () => { bgDragging = true; });
+for (const ev of ['pointerup', 'pointercancel']) bgSlider.addEventListener(ev, () => { bgDragging = false; }); // let go without a change
+bgSlider.addEventListener('input', () => {
+  $('#s-lyrics-bg-out').textContent = bgSlider.value + '%';
+  fillRange(bgSlider);
+  bgTimer ??= setTimeout(() => { bgTimer = null; save({ lyrics_bg: Number(bgSlider.value) }); }, 100);
+});
+bgSlider.addEventListener('change', () => {
+  bgDragging = false;
+  clearTimeout(bgTimer);
+  bgTimer = null;
+  save({ lyrics_bg: Number(bgSlider.value) });
+});
 for (const input of document.querySelectorAll('[data-threshold]')) {
   const key = input.dataset.threshold;
   input.addEventListener('input', () => { $(`[data-out="${key}"]`).textContent = input.value + '%'; });

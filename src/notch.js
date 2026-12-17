@@ -1242,9 +1242,7 @@ async function followSettings() {
   keepPeek = !!s.keep_peek;
   lyricsOn = !!s.lyrics_on;
   $('#pc-lyrics').setAttribute('aria-pressed', String(!!s.lyrics_on));
-  const tinted = !!s.lyrics_color && s.lyrics_color !== 'white';
-  // a coloured line needs a box at least 85% dark to stay readable over a white page (AA, all six colours)
-  lyricsEl.style.setProperty('--lyrics-bg', String(Math.max(s.lyrics_bg ?? 65, tinted ? 85 : 0) / 100));
+  lyricsEl.style.setProperty('--lyrics-bg', String((s.lyrics_bg ?? 65) / 100));
   lyricsEl.dataset.size = s.lyrics_size || 'medium';
   lyricsEl.style.setProperty('--lyrics-ink', !s.lyrics_color || s.lyrics_color === 'white' ? 'var(--ink)' : `var(--glow-${s.lyrics_color})`);
   movable = !!s.movable;
