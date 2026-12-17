@@ -167,24 +167,26 @@ pub fn parse_lyrics(body: &str, track_id: &str) -> Option<Vec<Line>> {
 /// again on each tick for this long.
 const LATE_LYRICS: Duration = Duration::from_secs(10);
 
-/// The last track's lyrics: (track id, lines, when first asked).
-static LAST: Mutex<Option<(String, Option<Vec<Line>>, Instant)>> = Mutex::new(None);
+/// The last track and when it was first asked about.
+static LAST: Mutex<Option<(String, Instant)>> = Mutex::new(None);
 
 /// Noctis's track, its timed lines, and whether Noctis may still find them (its first 10 s);
-/// None when the API is off, Noctis is closed or nothing is loaded. Lines are fetched once per track.
+/// None when the API is off, Noctis is closed or nothing is loaded. The lines are asked for on
+/// every tick: Noctis can swap a song's lyrics for better ones while it plays.
 pub fn now() -> Option<(NoctisNow, Option<Vec<Line>>, bool)> {
-    let api = read_api(&std::fs::read_to_string(discovery_path()?).ok()?)?;
-    let n = parse_now(&get(&api, "/now-playing")?)?;
+    now_from(&read_api(&std::fs::read_to_string(discovery_path()?).ok()?)?)
+}
+
+fn now_from(api: &Api) -> Option<(NoctisNow, Option<Vec<Line>>, bool)> {
+    let n = parse_now(&get(api, "/now-playing")?)?;
     let first = {
-        let last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        match last.as_ref().filter(|(id, _, _)| *id == n.track_id) {
-            Some((_, lines, at)) if lines.is_some() || at.elapsed() > LATE_LYRICS => return Some((n, lines.clone(), false)),
-            Some((_, _, at)) => *at,
-            None => Instant::now(),
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        match last.as_ref().filter(|(id, _)| *id == n.track_id) {
+            Some((_, at)) => *at,
+            None => last.insert((n.track_id.clone(), Instant::now())).1,
         }
     };
-    let lines = get(&api, "/lyrics/current").and_then(|b| parse_lyrics(&b, &n.track_id));
-    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some((n.track_id.clone(), lines.clone(), first));
+    let lines = get(api, "/lyrics/current").and_then(|b| parse_lyrics(&b, &n.track_id));
     let waiting = lines.is_none() && first.elapsed() <= LATE_LYRICS;
     Some((n, lines, waiting))
 }
@@ -275,6 +277,36 @@ mod tests {
     fn get_refuses_non_200() {
         let (port, h) = serve("HTTP/1.1 401 Unauthorized\r\nContent-Length: 2\r\n\r\n{}");
         assert_eq!(get(&Api { port, token: TOKEN.into() }, "/status"), None);
+        h.join().unwrap();
+    }
+
+    /// Answers each request in turn with one of `bodies` (200 OK, JSON).
+    fn serve_many(bodies: Vec<&'static str>) -> (u16, std::thread::JoinHandle<()>) {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let h = std::thread::spawn(move || {
+            for body in bodies {
+                let (mut s, _) = l.accept().unwrap();
+                let mut buf = [0u8; 4096];
+                let _ = s.read(&mut buf).unwrap();
+                let reply = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                s.write_all(reply.as_bytes()).unwrap();
+            }
+        });
+        (port, h)
+    }
+
+    #[test]
+    fn replaced_lyrics_reach_the_notch() {
+        // Noctis first gives one set of lines for the song, then swaps in better ones (owner's
+        // "Sampaikan Ke Kawan": the notch kept the first set while Noctis showed the second).
+        let now = r#"{"playing":true,"trackId":"song-1","title":"t","artists":["a"],"positionMs":5000}"#;
+        let first = r#"{"trackId":"song-1","available":true,"synced":true,"lines":[{"startMs":1000,"text":"old"}]}"#;
+        let second = r#"{"trackId":"song-1","available":true,"synced":true,"lines":[{"startMs":1000,"text":"new"}]}"#;
+        let (port, h) = serve_many(vec![now, first, now, second]);
+        let api = Api { port, token: TOKEN.into() };
+        assert_eq!(now_from(&api).unwrap().1.unwrap()[0].text, "old");
+        assert_eq!(now_from(&api).unwrap().1.unwrap()[0].text, "new");
         h.join().unwrap();
     }
 
