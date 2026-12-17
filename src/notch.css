@@ -490,13 +490,19 @@ button.ss:active { background: var(--layer-press); }
 .notch[data-mode^="taskbar"] ~ .lyrics { top: auto; bottom: 48px; left: auto; right: 8px; transform: none; text-align: right; }
 .notch[data-mode^="taskbar"] ~ .lyrics .lyrics__dots { justify-content: flex-end; }
 .lyrics__dots { display: none; justify-content: center; align-items: center; gap: 7px; height: 20px; }
-.lyrics__dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); opacity: .55; }
+.lyrics__dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--lyrics-ink, var(--ink)); opacity: .55; }
 .lyrics.is-break .lyrics__dots { display: flex; }
 .lyrics.is-break .lyrics__now { display: none; }
 .lyrics__now, .lyrics__next { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lyrics__now { font-size: var(--fs-l); font-weight: 700; line-height: 20px; }
+.lyrics__now { font-size: var(--fs-l); font-weight: 700; line-height: 20px; color: var(--lyrics-ink, var(--ink)); }
 .lyrics__next { font-size: var(--fs-s); font-weight: 500; line-height: 17px; color: var(--ink-soft); }
 .lyrics__next:empty { display: none; }
+/* Settings > Lyrics > Text size: Medium is the look above; the next line never goes under 11 px. */
+.lyrics[data-size="small"] .lyrics__now { font-size: 13px; line-height: 18px; }
+.lyrics[data-size="small"] .lyrics__next { font-size: var(--fs-xs); line-height: 15px; }
+.lyrics[data-size="large"] .lyrics__now { font-size: 18px; line-height: 24px; }
+.lyrics[data-size="large"] .lyrics__next { font-size: 14px; line-height: 19px; }
+.lyrics[data-size="large"] .lyrics__dots { height: 24px; }
 
 /* ---------- reduced motion: no spring, no blur, no breathing ---------- */
 

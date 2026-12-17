@@ -36,6 +36,30 @@ pub enum Glow {
     Pink,
 }
 
+/// The lyrics' text size (lyrics size and colour design); Medium is the first look.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LyricsSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+/// The sung line's colour: white, or one of the glow colours.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LyricsColor {
+    #[default]
+    White,
+    Amber,
+    Green,
+    Teal,
+    Blue,
+    Purple,
+    Pink,
+}
+
 fn green() -> Glow {
     Glow::Green
 }
@@ -127,6 +151,10 @@ pub struct Settings {
     pub lyrics_on: bool,
     /// How dark the box behind the lyrics is, 0..=90 in steps of 5 (% black).
     pub lyrics_bg: u8,
+    #[serde(deserialize_with = "or_default")]
+    pub lyrics_size: LyricsSize,
+    #[serde(deserialize_with = "or_default")]
+    pub lyrics_color: LyricsColor,
 }
 
 impl Default for Settings {
@@ -159,6 +187,8 @@ impl Default for Settings {
             capture_dot: true,
             lyrics_on: false,
             lyrics_bg: 65,
+            lyrics_size: LyricsSize::Medium,
+            lyrics_color: LyricsColor::White,
         }
     }
 }
@@ -334,6 +364,8 @@ mod tests {
             capture_dot: false,
             lyrics_on: true,
             lyrics_bg: 65,
+            lyrics_size: LyricsSize::Medium,
+            lyrics_color: LyricsColor::White,
         };
         save(&path, &s).unwrap();
         assert_eq!(load(&path), s);
@@ -424,6 +456,21 @@ mod tests {
         assert!(!s.weather_on && !s.low_battery && !s.capture_dot);
         fs::write(&path, r#"{"session_threshold":75}"#).unwrap(); // a file from before the PC page
         assert!(load(&path).weather_on && load(&path).capture_dot);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lyrics_size_and_colour_default_round_trip_and_fall_back() {
+        let d = Settings::default();
+        assert_eq!((d.lyrics_size, d.lyrics_color), (LyricsSize::Medium, LyricsColor::White)); // today's look
+        let dir = test_dir("lyrics-look");
+        let path = dir.join("settings.json");
+        save(&path, &Settings { lyrics_size: LyricsSize::Large, lyrics_color: LyricsColor::Teal, ..Settings::default() }).unwrap();
+        let s = load(&path);
+        assert_eq!((s.lyrics_size, s.lyrics_color), (LyricsSize::Large, LyricsColor::Teal));
+        fs::write(&path, r#"{"lyrics_size":"huge","lyrics_color":"gold"}"#).unwrap(); // hand-edited file
+        let s = load(&path);
+        assert_eq!((s.lyrics_size, s.lyrics_color), (LyricsSize::Medium, LyricsColor::White));
         let _ = fs::remove_dir_all(&dir);
     }
 

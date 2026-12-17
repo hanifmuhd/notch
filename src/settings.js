@@ -100,14 +100,14 @@ function renderSettings(screens) {
     zoneSel.replaceChildren(...groups.values());
   }
   zoneSel.value = settings.prayer_zone;
-  for (const name of ['bell', 'needs_sound', 'prayer_sound', 'finished_sound', 'claude_glow', 'prayer_glow']) {
+  for (const name of ['bell', 'needs_sound', 'prayer_sound', 'finished_sound', 'claude_glow', 'prayer_glow', 'lyrics_size', 'lyrics_color']) {
     for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.checked = r.value === settings[name];
   }
   renderSounds();
   $('#s-lyrics').checked = settings.lyrics_on;
   $('#s-lyrics-bg').value = settings.lyrics_bg;
   $('#s-lyrics-bg-out').textContent = settings.lyrics_bg + '%';
-  $('#s-lyrics-bg-row').hidden = !settings.lyrics_on; // like Prayer: its parts show only while it is on
+  for (const id of ['#s-lyrics-bg-row', '#s-lyrics-size-row', '#s-lyrics-color-row', '#s-lyrics-color-hint']) $(id).hidden = !settings.lyrics_on; // like Prayer: its parts show only while it is on
   $('#s-finished-play').disabled = settings.finished_sound === 'off';
   for (const r of document.querySelectorAll('.range')) fillRange(r);
   lyricsStatus(); // after a load or a save, so the line follows the switch
@@ -158,7 +158,7 @@ $('#s-capture-dot').addEventListener('change', (e) => save({ capture_dot: e.targ
 $('#s-prayer-on').addEventListener('change', (e) => save({ prayer_on: e.target.checked }));
 zoneSel.addEventListener('change', () => save({ prayer_zone: zoneSel.value }));
 for (const r of document.querySelectorAll('input[name="prayer_remind"]')) r.addEventListener('change', () => save({ prayer_remind: Number(r.value) }));
-for (const name of ['claude_glow', 'prayer_glow']) {
+for (const name of ['claude_glow', 'prayer_glow', 'lyrics_size', 'lyrics_color']) {
   for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.addEventListener('change', () => save({ [name]: r.value }));
 }
 $('#s-lyrics').addEventListener('change', (e) => save({ lyrics_on: e.target.checked }));
