@@ -1,6 +1,6 @@
 [package]
 name = "claude-notch"
-version = "1.14.0"
+version = "1.14.1"
 edition = "2021"
 license = "MIT"
 authors = ["hanifmuhd"]
