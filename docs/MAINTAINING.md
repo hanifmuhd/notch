@@ -182,6 +182,7 @@ Pages and usage history (v1.8)
 80. Show in Taskbar: the panel floats above the capsule with round corners and a thin edge; when a session needs you the capsule itself turns amber.
 81. Show in Taskbar with Lyrics on and a song playing: the two lines float just above the capsule, ending at its right edge; hovering the capsule opens the panel and the lines hide; on the Music page they show inside its layer.
 82. Make Claude ask permission in a terminal, switch to another app, then click the "Claude needs you" notification: the terminal comes to the front. For a session typed before Notch started, the click opens the notch.
+84. Make Claude ask permission in a terminal, switch to another app, then click the notch (top and taskbar): the terminal comes to the front and the panel stays shut; a second click opens the panel. A session typed before Notch started: the click opens Sessions.
 83. Settings: make the window short and scroll the Claude group to the bottom: only the settings list scrolls, with one scroll bar.
 
 ### Mac (v1.14)

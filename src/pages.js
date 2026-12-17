@@ -29,4 +29,10 @@ function reasonFor({ flash, moon, attention }) {
   return attention > 0 ? 'needs' : null;
 }
 
-if (typeof module !== 'undefined') module.exports = { pagesOf, pageFor, reasonFor };
+/** The session a click on the notch jumps to: the newest that needs you and has a window noted. */
+function waitingSession(sessions) {
+  const ready = (sessions || []).filter((r) => r.status === 'needs_you' && r.can_jump);
+  return ready.reduce((a, r) => (!a || r.since_ms > a.since_ms ? r : a), null);
+}
+
+if (typeof module !== 'undefined') module.exports = { pagesOf, pageFor, reasonFor, waitingSession };

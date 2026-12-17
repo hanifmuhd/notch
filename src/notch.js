@@ -93,6 +93,7 @@ let flashTimer;
 let moon = false; // a prayer banner ran out while the notch was closed; a small moon stays until it is opened
 // Top of screen: the amber glow under the lip stays until the panel is opened (tiny notch spec).
 let glowNeeds = false; // a session asked for you
+let jumpOnClick = false; // the first click after Claude asks goes to its window, not the panel
 let glowWas = false;
 let animateOn = true; // the "Animate while Claude works" switch
 let movable = false; // the "Let me move the notch" switch
@@ -1143,6 +1144,14 @@ pill.addEventListener('lostpointercapture', endDrag); // Windows took the mouse 
 pill.addEventListener('click', () => {
   if (dragged) { dragged = false; return; }
   if (Date.now() - popStart < POP_GUARD) return; // a click aimed at the app below, not at a notch that just appeared
+  const waiting = jumpOnClick && lastVm && waitingSession(lastVm.sessions);
+  if (waiting) {
+    jumpOnClick = false; // a second click opens the panel as usual
+    pinned = false;
+    setOpen(false);
+    call('jump_session', { id: waiting.id }).then((ok) => { if (ok === false) { pinned = true; setOpen(true); } }); // window gone: show Sessions
+    return;
+  }
   pinned = !pinned;
   setOpen(pinned);
 });
@@ -1333,6 +1342,8 @@ function popFor(prev, vm) {
   if (waited && !glowNeeds && isTop() && !isOpen) restAfter(REST_DELAY); // the kept peek can go now
   const ev = eventOf(prev, vm);
   if (!isOpen && ev === 'needs') glowNeeds = true;
+  if (ev === 'needs') jumpOnClick = true;
+  if (!vm.needs) jumpOnClick = false;
   if (isTop() && !isOpen && !keepPeek && (ev === 'needs' || ev === 'finished')) afterPop = ev;
   if (isTop() && !isOpen && (ev || vm.banner)) peekUntil(vm.banner ? vm.banner.seconds * 1000 : FLASH_MS);
   setGlow();

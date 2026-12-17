@@ -2,7 +2,7 @@
 // Run: node --test tests/*.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pagesOf, pageFor } = require('../src/pages.js');
+const { pagesOf, pageFor, waitingSession } = require('../src/pages.js');
 
 const vm = (o = {}) => ({ prayer: null, sessions: [], ...o });
 
@@ -57,4 +57,12 @@ test('reason_prayer_only_while_unseen', () => {
 test('mac_has_no_music_or_pc', () => {
   assert.deepEqual(pagesOf(vm({ prayer: {} }), true, false, true), ['usage', 'prayer', 'sessions']);
   assert.deepEqual(pagesOf(vm(), false, false, true), ['usage']);
+});
+
+test('click_jumps_to_the_newest_waiting_window', () => {
+  const s = (id, status, since_ms, can_jump = true) => ({ id, status, since_ms, can_jump });
+  assert.equal(waitingSession([s('a', 'needs_you', 100), s('b', 'needs_you', 300), s('c', 'working', 900)]).id, 'b');
+  assert.equal(waitingSession([s('a', 'needs_you', 100), s('b', 'needs_you', 300, false)]).id, 'a'); // b has no window noted
+  assert.equal(waitingSession([s('c', 'working', 900)]), null);
+  assert.equal(waitingSession(undefined), null);
 });
