@@ -374,7 +374,7 @@ function renderSessions(vm) {
   sessionsKey = key;
   $('#session-list').replaceChildren(...rows.map((r) => {
     const li = el('li');
-    const label = { needs_you: 'Needs you', working: 'Working', finished: 'Finished' }[r.status] || r.status;
+    const label = { needs_you: 'Needs you', working: 'Working', finished: 'Finished', idle: 'Idle' }[r.status] || r.status;
     const project = r.project || 'Claude';
     const age = ageText(r.since_ms);
     const needs = r.status === 'needs_you';

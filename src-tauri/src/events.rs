@@ -61,8 +61,11 @@ const WORKING_FOR: Duration = Duration::minutes(10);
 /// A needs-you entry with no event for this long is dropped: Esc at a permission prompt sends
 /// no Stop or heartbeat, so it would otherwise keep the pod and the glow forever.
 const NEEDS_YOU_FOR: Duration = Duration::minutes(60);
-/// A finished entry clears itself after this (spec 5.2).
+/// A finished entry turns idle after this (spec 5.2): still open in its terminal, nothing new.
 const FINISHED_FOR: Duration = Duration::minutes(30);
+/// An idle entry with no event for this long is dropped: closing the terminal with its X can
+/// skip SessionEnd, and Claude sends nothing while it sits idle.
+const IDLE_FOR: Duration = Duration::hours(12);
 /// A reply at least this long toasts when it finishes (spec 5.2).
 const LONG_REPLY: Duration = Duration::seconds(60);
 /// Files already waiting at start and older than this are dropped (spec 5.2).
@@ -76,6 +79,8 @@ enum Status {
     NeedsYou,
     Working,
     Finished,
+    /// Finished and seen or 30 min old; listed until the session ends.
+    Idle,
 }
 
 impl Status {
@@ -84,6 +89,7 @@ impl Status {
             Status::NeedsYou => "needs_you",
             Status::Working => "working",
             Status::Finished => "finished",
+            Status::Idle => "idle",
         }
     }
 }
@@ -140,7 +146,7 @@ impl Sessions {
         }
         if e.kind == Kind::Heartbeat {
             // Still alive: an answered prompt goes back to working; finished stays finished.
-            if let Some(x) = self.entries.iter_mut().find(|x| x.session_id == id && x.status != Status::Finished) {
+            if let Some(x) = self.entries.iter_mut().find(|x| x.session_id == id && !matches!(x.status, Status::Finished | Status::Idle)) {
                 if x.status == Status::NeedsYou {
                     x.status = Status::Working;
                     x.since = seen;
@@ -163,7 +169,7 @@ impl Sessions {
                 let n = Notice { title: "Claude finished".into(), body: p.clone(), flash: format!("{p} finished"), finished: true, session: id.clone() };
                 (Status::Finished, long.then_some(n))
             }
-            Kind::Finished => return None, // "Also when a task finishes" is off
+            Kind::Finished => (Status::Idle, None), // "Also when a task finishes" is off: no toast, still open
             Kind::Prompt => {
                 self.prompts.insert(id.clone(), at);
                 (Status::Working, None)
@@ -178,22 +184,30 @@ impl Sessions {
         notice.filter(|_| !quiet)
     }
 
-    /// The panel was opened and closed: finished entries have been seen.
+    /// The panel was opened and closed: finished entries have been seen and turn idle.
     pub fn seen(&mut self) {
-        self.entries.retain(|x| x.status != Status::Finished);
+        for x in self.entries.iter_mut().filter(|x| x.status == Status::Finished) {
+            x.status = Status::Idle;
+        }
     }
 
-    /// Drops finished entries older than 30 min; true if any went.
+    /// Turns finished entries older than 30 min idle and drops silent ones; true if any changed.
     pub fn expire(&mut self, now: DateTime<Utc>) -> bool {
         let before = self.entries.len();
+        let mut idled = false;
+        for x in self.entries.iter_mut().filter(|x| x.status == Status::Finished && now - x.since >= FINISHED_FOR) {
+            x.status = Status::Idle;
+            idled = true;
+        }
         self.entries.retain(|x| match x.status {
-            Status::Finished => now - x.since < FINISHED_FOR,
+            Status::Finished => true,
+            Status::Idle => now - x.last < IDLE_FOR,
             Status::Working => now - x.last < WORKING_FOR,
             Status::NeedsYou => now - x.last < NEEDS_YOU_FOR,
         });
         // Sessions that never sent SessionEnd must not grow this map forever (rough: mixes clocks).
         self.prompts.retain(|_, t| now - *t < MAX_FILE_AGE);
-        self.entries.len() != before
+        idled || self.entries.len() != before
     }
 
     /// Newest first, at most 5.
@@ -220,7 +234,7 @@ impl Sessions {
 
     /// Entries that need a look (needs you or finished), including ones past the 5 shown.
     pub fn attention(&self) -> usize {
-        self.entries.iter().filter(|x| x.status != Status::Working).count()
+        self.entries.iter().filter(|x| matches!(x.status, Status::NeedsYou | Status::Finished)).count()
     }
 
     /// Entries that wait for you (needs you only): what pops the notch and plays the bell.
@@ -229,7 +243,7 @@ impl Sessions {
     }
 
     pub fn pod(&self) -> Option<Pod> {
-        let active: Vec<&Entry> = self.entries.iter().filter(|x| x.status != Status::Finished).collect();
+        let active: Vec<&Entry> = self.entries.iter().filter(|x| matches!(x.status, Status::NeedsYou | Status::Working)).collect();
         let pick = active
             .iter()
             .rev()
@@ -366,27 +380,54 @@ mod tests {
     }
 
     #[test]
-    fn finished_clears_on_seen_and_after_30_min() {
+    fn finished_turns_idle_on_seen_and_after_30_min() {
         let t = Utc::now();
         let mut s = Sessions::default();
         s.apply(ev("a", Kind::Finished), t, t, false, true);
         s.apply(ev("b", needs()), t, t, false, true);
         s.seen();
-        assert_eq!(s.rows().len(), 1);
-        assert_eq!(s.rows()[0].status, "needs_you");
+        let status = |s: &Sessions, id: &str| s.rows().into_iter().find(|r| r.id == id).map(|r| r.status);
+        assert_eq!((status(&s, "a"), status(&s, "b")), (Some("idle"), Some("needs_you")));
         s.apply(ev("a", Kind::Finished), t, t, false, true);
         assert!(!s.expire(t + Duration::minutes(29)));
         assert!(s.expire(t + Duration::minutes(30)));
-        assert_eq!(s.rows().len(), 1);
-        assert_eq!(s.rows()[0].status, "needs_you"); // needs-you outlives a finished row (it expires only after 60 min, see needs_you_expires_after_60_min)
+        assert_eq!(status(&s, "a"), Some("idle")); // still open in its terminal: listed until it ends
+        assert_eq!(status(&s, "b"), Some("needs_you"));
     }
 
     #[test]
-    fn finished_off_drops_stop() {
+    fn idle_stays_until_session_end_or_12_hours_of_silence() {
         let t = Utc::now();
         let mut s = Sessions::default();
-        assert_eq!(s.apply(ev("a", Kind::Finished), t, t, false, false), None);
+        s.apply(ev("a", Kind::Finished), t, t, false, true);
+        s.apply(ev("b", Kind::Finished), t, t, false, true);
+        s.expire(t + Duration::minutes(30));
+        assert!(!s.expire(t + Duration::hours(11)));
+        assert_eq!(s.rows().len(), 2);
+        assert_eq!(s.attention(), 0); // idle asks for nothing
+        assert!(s.pod().is_none());
+        s.apply(ev("a", Kind::End), t + Duration::hours(11), t + Duration::hours(11), false, true);
+        assert_eq!(s.rows().len(), 1); // /exit or Ctrl+C: gone at once
+        assert!(s.expire(t + Duration::hours(12))); // closed with the window's X: no SessionEnd, so 12 h of silence ends it
         assert!(s.rows().is_empty());
+    }
+
+    #[test]
+    fn a_prompt_wakes_an_idle_session() {
+        let t = Utc::now();
+        let mut s = Sessions::default();
+        s.apply(ev("a", Kind::Finished), t, t, false, true);
+        s.seen();
+        s.apply(ev("a", Kind::Prompt), t, t, false, true);
+        assert_eq!(s.rows()[0].status, "working");
+    }
+
+    #[test]
+    fn finished_off_lists_stop_as_idle() {
+        let t = Utc::now();
+        let mut s = Sessions::default();
+        assert_eq!(s.apply(ev("a", Kind::Finished), t, t, false, false), None); // no toast
+        assert_eq!(s.rows()[0].status, "idle"); // but the open session stays listed
         assert!(s.apply(ev("a", needs()), t, t, false, false).is_some());
     }
 

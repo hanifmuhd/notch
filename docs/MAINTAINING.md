@@ -184,6 +184,7 @@ Pages and usage history (v1.8)
 82. Make Claude ask permission in a terminal, switch to another app, then click the "Claude needs you" notification: the terminal comes to the front. For a session typed before Notch started, the click opens the notch.
 84. Make Claude ask permission in a terminal, switch to another app, then click the notch (top and taskbar): the terminal comes to the front and the panel stays shut; a second click opens the panel. A session typed before Notch started: the click opens Sessions.
 85. Settings > Lyrics with a song playing: pick Small, then Large: both lines change size at once (top and taskbar). Pick each colour: the sung line takes it, the next stays grey, and the box keeps your Background %. Drag Background slowly: the box behind the words changes while you hold the slider, not only when you let go. Turn Lyrics off: Text size and Colour hide.
+86. Give Claude a prompt, let it finish, open and close the panel: the session shows Idle and stays (also after 30 minutes, and with Also when a task finishes off). Type /exit: it goes at once.
 83. Settings: make the window short and scroll the Claude group to the bottom: only the settings list scrolls, with one scroll bar.
 
 ### Mac (v1.14)

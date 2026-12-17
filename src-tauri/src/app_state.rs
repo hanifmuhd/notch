@@ -725,7 +725,7 @@ mod tests {
         assert_eq!(on.apply_events(stop(), Utc::now()).len(), 1);
         assert!(!on.expire_sessions(Utc::now()));
         on.sessions_seen();
-        assert!(on.lock().sessions.rows().is_empty());
+        assert_eq!(on.lock().sessions.rows()[0].status, "idle"); // seen, but still open
     }
 
     #[test]
