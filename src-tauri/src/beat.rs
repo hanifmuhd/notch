@@ -96,18 +96,24 @@ pub fn listen(app: tauri::AppHandle, on: bool, loud: bool) {
     }
     std::thread::spawn(move || {
         use tauri::Emitter;
+        // Each level sent redraws the glow, so send few: steps of 5%, at most 20 a second
+        // (30 a second with a fade cost about 10% of a core in drawing alone).
         let mut sent = -1.0f32;
+        let mut at = std::time::Instant::now();
         let r = capture(&STOP, |l| {
-            if (l - sent).abs() >= 0.02 || (l == 0.0 && sent != 0.0) {
+            let l = (l * 20.0).round() / 20.0;
+            let due = at.elapsed() >= std::time::Duration::from_millis(50);
+            if l != sent && (due || l == 0.0) {
                 sent = l;
-                let _ = app.emit("beat", l);
+                at = std::time::Instant::now();
+                let _ = app.emit_to("notch", "beat", l);
             }
         });
         if let Err(e) = r {
             eprintln!("beat: {e}");
         }
         ALIVE.store(false, Ordering::SeqCst);
-        let _ = app.emit("beat", 0.0f32); // never leave the glow lit
+        let _ = app.emit_to("notch", "beat", 0.0f32); // never leave the glow lit
     });
 }
 
@@ -144,7 +150,7 @@ fn capture(stop: &AtomicBool, mut level: impl FnMut(f32)) -> Result<(), String> 
             let mut dark = true;
             let mut checked = std::time::Instant::now();
             while !stop.load(Ordering::SeqCst) {
-                std::thread::sleep(std::time::Duration::from_millis(10));
+                std::thread::sleep(std::time::Duration::from_millis(20));
                 if checked.elapsed() >= std::time::Duration::from_secs(2) {
                     checked = std::time::Instant::now();
                     if speakers().map(|x| x.1).ok().as_deref() != Some(first.as_str()) {
