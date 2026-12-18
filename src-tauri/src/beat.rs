@@ -82,8 +82,6 @@ static STOP: AtomicBool = AtomicBool::new(false);
 /// Follows: Loudness. Read each window, so a change applies at once while listening.
 static LOUD: AtomicBool = AtomicBool::new(false);
 
-/// Starts (`on`) or stops listening. A second start while listening does nothing; one after the
-/// listener died (headphones plugged in, device gone) starts it again on the new speakers.
 /// The level the glow shows: Loudness in 5% steps (it moves slowly), Beat full, half or off
 /// (it moves on every hit, and each step costs a redraw of the whole window).
 fn step(level: f32, loud: bool) -> f32 {
@@ -91,6 +89,8 @@ fn step(level: f32, loud: bool) -> f32 {
     (level * n).round() / n
 }
 
+/// Starts (`on`) or stops listening. A second start while listening does nothing; one after the
+/// listener died (headphones plugged in, device gone) starts it again on the new speakers.
 pub fn listen(app: tauri::AppHandle, on: bool, loud: bool) {
     LOUD.store(loud, Ordering::SeqCst);
     if !on {

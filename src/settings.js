@@ -16,6 +16,7 @@ if (!navigator.platform.startsWith('Win')) {
     $(id).closest('label').hidden = true;
     $(id + '-hint').hidden = true;
   }
+  $('#h-music-glow').hidden = true; // nothing left under it
   $('#s-tasks-needs').textContent = "Only for Claude Code, in a terminal. Chats on claude.ai in a browser, or in the Claude app's chat, can't send these alerts.";
 }
 const el = (tag, cls, text) => {

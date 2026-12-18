@@ -74,7 +74,7 @@ Try each step on your own PC before a release, and write down anything that fail
 
 ### Screens and position
 
-8. With two monitors, set "Show on" to each screen in turn. The notch moves there. Check the screen numbers against Settings, PC, Display, Identify.
+8. With two monitors, set "Show on" to each screen in turn. The notch moves there. Check the screen numbers against Settings, System, Display, Identify.
 9. On each screen, try Left, Centre and Right. The notch lands at the left edge, middle, and right with a gap for the window buttons.
 10. Unplug the screen you chose. The notch moves to your main screen.
 11. On a screen with scaling above 100 percent, the notch and its gaps scale and nothing is cut off.
