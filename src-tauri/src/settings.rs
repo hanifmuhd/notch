@@ -155,6 +155,11 @@ pub struct Settings {
     pub lyrics_size: LyricsSize,
     #[serde(deserialize_with = "or_default")]
     pub lyrics_color: LyricsColor,
+    /// The glow follows the bass of the music playing (beat glow design); Windows only.
+    pub beat_glow: bool,
+    /// Other apps drop to 20% while the prayer sound plays (beat glow design); Windows only.
+    #[serde(deserialize_with = "or_on")]
+    pub prayer_duck: bool,
 }
 
 impl Default for Settings {
@@ -189,6 +194,8 @@ impl Default for Settings {
             lyrics_bg: 65,
             lyrics_size: LyricsSize::Medium,
             lyrics_color: LyricsColor::White,
+            beat_glow: false,
+            prayer_duck: true,
         }
     }
 }
@@ -366,6 +373,8 @@ mod tests {
             lyrics_bg: 65,
             lyrics_size: LyricsSize::Medium,
             lyrics_color: LyricsColor::White,
+            beat_glow: false,
+            prayer_duck: true,
         };
         save(&path, &s).unwrap();
         assert_eq!(load(&path), s);
@@ -457,6 +466,16 @@ mod tests {
         fs::write(&path, r#"{"session_threshold":75}"#).unwrap(); // a file from before the PC page
         assert!(load(&path).weather_on && load(&path).capture_dot);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn beat_glow_off_and_prayer_duck_on_by_default() {
+        let d = Settings::default();
+        assert_eq!((d.beat_glow, d.prayer_duck), (false, true));
+        let old: Settings = serde_json::from_str("{}").unwrap(); // a settings file from 1.15
+        assert_eq!((old.beat_glow, old.prayer_duck), (false, true));
+        let bad: Settings = serde_json::from_str(r#"{"prayer_duck":"x"}"#).unwrap();
+        assert!(bad.prayer_duck);
     }
 
     #[test]

@@ -12,6 +12,10 @@ if (!navigator.platform.startsWith('Win')) {
   $('#s-source-row').hidden = true;
   $('#s-capture-dot').closest('label').hidden = true; // the mic and camera dot reads Windows' privacy log
   $('#s-capture-dot-hint').hidden = true;
+  for (const id of ['#s-beat-glow', '#s-prayer-duck']) { // both use Windows' audio (beat glow design)
+    $(id).closest('label').hidden = true;
+    $(id + '-hint').hidden = true;
+  }
   $('#s-tasks-needs').textContent = "Only for Claude Code, in a terminal. Chats on claude.ai in a browser, or in the Claude app's chat, can't send these alerts.";
 }
 const el = (tag, cls, text) => {
@@ -83,8 +87,10 @@ function renderSettings(screens) {
   $('#s-weather').checked = settings.weather_on;
   $('#s-low-battery').checked = settings.low_battery;
   $('#s-capture-dot').checked = settings.capture_dot;
+  $('#s-beat-glow').checked = settings.beat_glow;
+  $('#s-prayer-duck').checked = settings.prayer_duck;
   $('#s-prayer-on').checked = settings.prayer_on;
-  for (const row of document.querySelectorAll('[data-prayer-only]')) row.hidden = !settings.prayer_on;
+  for (const row of document.querySelectorAll('[data-prayer-only]')) row.hidden = !settings.prayer_on || (row.matches('.win-only') && !navigator.platform.startsWith('Win'));
   for (const r of document.querySelectorAll('input[name="prayer_remind"]')) r.checked = Number(r.value) === settings.prayer_remind;
   if (zones.length && zoneSel.options.length === 0) {
     const groups = new Map();
@@ -157,6 +163,8 @@ $('#s-task-finished').addEventListener('change', (e) => save({ task_finished: e.
 $('#s-weather').addEventListener('change', (e) => save({ weather_on: e.target.checked }));
 $('#s-low-battery').addEventListener('change', (e) => save({ low_battery: e.target.checked }));
 $('#s-capture-dot').addEventListener('change', (e) => save({ capture_dot: e.target.checked }));
+$('#s-beat-glow').addEventListener('change', (e) => save({ beat_glow: e.target.checked }));
+$('#s-prayer-duck').addEventListener('change', (e) => save({ prayer_duck: e.target.checked }));
 $('#s-prayer-on').addEventListener('change', (e) => save({ prayer_on: e.target.checked }));
 zoneSel.addEventListener('change', () => save({ prayer_zone: zoneSel.value }));
 for (const r of document.querySelectorAll('input[name="prayer_remind"]')) r.addEventListener('change', () => save({ prayer_remind: Number(r.value) }));
