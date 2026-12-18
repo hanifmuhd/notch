@@ -28,3 +28,12 @@ The owner wants the notch to feel alive while music plays (the glow follows the 
 ## Left to the builder
 
 The exact bass band and smoothing, the 30 updates a second ceiling, and how the page eases between numbers, as long as the cost bar holds.
+
+## Update 2026-12-18: Beat or Loudness (owner)
+
+- The switch is renamed **Glow with the music**, with **Follows: Beat | Loudness** under it (Beat by default), shown while the switch is on.
+- **Beat** is the glow built above (bass hits, dark between).
+- **Loudness** follows how loud the whole sound is (every band, not only bass): about 1/30 s windows, rising fast and falling over about a quarter second, scaled to the loudest moment lately, so a loud chorus is bright, a quiet verse dim, voice-only music glows too, and silence is dark.
+- Changing Follows while music plays takes effect at once, without restarting the listener.
+- The owner tried both on a demo page (sample with drums, then voice only) and wants both.
+- The wider Settings regrouping (General, Claude, Prayer, Music, PC, About) is proposed separately and shown as a mockup before any change.
