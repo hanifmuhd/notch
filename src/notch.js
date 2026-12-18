@@ -1323,6 +1323,7 @@ function pickSound(kind, s, timePlaying) {
 
 function stopSound() {
   if (!playing) return;
+  if (playing.kind === 'time') invoke('duck', { on: false }).catch(() => {}); // other apps come back
   if (playing.audio) playing.audio.pause();
   if (playing.url) URL.revokeObjectURL(playing.url); // an own file can be 10 MB; free it
   playing = null;
@@ -1335,6 +1336,7 @@ async function playAlert(kind) {
   // Claim the speaker before reading the file, so an alert or an open during the read sees it.
   const me = { audio: null, url: null, kind };
   playing = me;
+  if (kind === 'time') invoke('duck', { on: true }).catch(() => {}); // Rust skips it when Lower other sound is off
   const bell = `sounds/${soundSettings.bell}.ogg`;
   let src = bell;
   if (pick !== 'bell') {
@@ -1349,10 +1351,11 @@ async function playAlert(kind) {
   };
   start(src).catch((e) => {
     console.error('sound', e);
-    if (playing !== me || src === bell) return;
+    if (playing !== me) return;
+    if (src === bell) return stopSound(); // nothing plays: give the other apps back
     URL.revokeObjectURL(me.url); // an unplayable own file falls back to the bell, once
     me.url = null;
-    start(bell).catch(() => {});
+    start(bell).catch(() => { if (playing === me) stopSound(); }); // nothing plays: give the other apps back
   });
 }
 

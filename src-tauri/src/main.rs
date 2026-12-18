@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod beat;
+mod duck;
 mod alerts;
 mod app_state;
 mod capture;
@@ -1230,6 +1231,15 @@ fn pc_stats() -> pc::PcView {
     view
 }
 
+/// Quieter music during a prayer alert (beat glow design): the page lowers other apps when the
+/// prayer sound starts (if Lower other sound is on) and gives them back when it stops.
+#[tauri::command]
+fn duck(state: State<AppState>, on: bool) {
+    if !on || state.settings().prayer_duck {
+        duck::duck(on);
+    }
+}
+
 /// The beat glow (beat glow design): the page asks while it should glow, and again each tick.
 #[tauri::command]
 fn beat_listen(app: AppHandle, on: bool) {
@@ -1503,7 +1513,8 @@ fn main() {
             get_task_alerts,
             set_task_alerts,
             sessions_seen,
-            beat_listen
+            beat_listen,
+            duck
         ])
         .setup(|app| {
             let path = app.path().app_config_dir()?.join("settings.json");
@@ -1600,6 +1611,7 @@ fn main() {
             // The hooks only write while this folder exists, so after Quit nothing of Claude's
             // (prompts, tool output) is left on disk. Start creates it again.
             if let tauri::RunEvent::Exit = event {
+                duck::restore_now(); // never leave other apps quiet after Quit
                 if let Some(state) = app.try_state::<AppState>() {
                     let _ = std::fs::remove_dir_all(state.events_dir());
                 }
