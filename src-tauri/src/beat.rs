@@ -84,6 +84,13 @@ static LOUD: AtomicBool = AtomicBool::new(false);
 
 /// Starts (`on`) or stops listening. A second start while listening does nothing; one after the
 /// listener died (headphones plugged in, device gone) starts it again on the new speakers.
+/// The level the glow shows: Loudness in 5% steps (it moves slowly), Beat full, half or off
+/// (it moves on every hit, and each step costs a redraw of the whole window).
+fn step(level: f32, loud: bool) -> f32 {
+    let n = if loud { 20.0 } else { 2.0 };
+    (level * n).round() / n
+}
+
 pub fn listen(app: tauri::AppHandle, on: bool, loud: bool) {
     LOUD.store(loud, Ordering::SeqCst);
     if !on {
@@ -96,12 +103,12 @@ pub fn listen(app: tauri::AppHandle, on: bool, loud: bool) {
     }
     std::thread::spawn(move || {
         use tauri::Emitter;
-        // Each level sent redraws the glow, so send few: steps of 5%, at most 20 a second
-        // (30 a second with a fade cost about 10% of a core in drawing alone).
+        // Each level sent redraws the whole window, so send few: see `step`, at most 20 a second
+        // (Beat in 5% steps cost about 20% of a core; in three steps about a third of that).
         let mut sent = -1.0f32;
         let mut at = std::time::Instant::now();
         let r = capture(&STOP, |l| {
-            let l = (l * 20.0).round() / 20.0;
+            let l = step(l, LOUD.load(Ordering::SeqCst));
             let due = at.elapsed() >= std::time::Duration::from_millis(50);
             if l != sent && (due || l == 0.0) {
                 sent = l;
@@ -247,6 +254,14 @@ mod tests {
     fn treble_does_not_glow() {
         let l = levels(&tone(5000.0, 0.5, 2.0, |_| true));
         assert!(l.iter().all(|&(_, x)| x <= 0.1), "{l:?}");
+    }
+
+    #[test]
+    fn beat_shows_three_steps_and_loudness_twenty() {
+        // Each step redraws the whole window: Beat is full, half or off (a flash, then a fade in two steps).
+        let beat: Vec<f32> = [1.0, 0.8, 0.64, 0.41, 0.26, 0.21, 0.0].iter().map(|&l| step(l, false)).collect();
+        assert_eq!(beat, [1.0, 1.0, 0.5, 0.5, 0.5, 0.0, 0.0]);
+        assert_eq!(step(0.63, true), 0.65);
     }
 
     /// Loudness levels for `samples`, with the time (s) each window ends.
