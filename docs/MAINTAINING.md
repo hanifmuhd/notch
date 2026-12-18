@@ -74,7 +74,7 @@ Try each step on your own PC before a release, and write down anything that fail
 
 ### Screens and position
 
-8. With two monitors, set "Show on" to each screen in turn. The notch moves there. Check the screen numbers against Settings, System, Display, Identify.
+8. With two monitors, set "Show on" to each screen in turn. The notch moves there. Check the screen numbers against Settings, PC, Display, Identify.
 9. On each screen, try Left, Centre and Right. The notch lands at the left edge, middle, and right with a gap for the window buttons.
 10. Unplug the screen you chose. The notch moves to your main screen.
 11. On a screen with scaling above 100 percent, the notch and its gaps scale and nothing is cut off.
@@ -183,9 +183,9 @@ Pages and usage history (v1.8)
 81. Show in Taskbar with Lyrics on and a song playing: the two lines float just above the capsule, ending at its right edge; hovering the capsule opens the panel and the lines hide; on the Music page they show inside its layer.
 82. Make Claude ask permission in a terminal, switch to another app, then click the "Claude needs you" notification: the terminal comes to the front. For a session typed before Notch started, the click opens the notch.
 84. Make Claude ask permission in a terminal, switch to another app, then click the notch (top and taskbar): the terminal comes to the front and the panel stays shut; a second click opens the panel. A session typed before Notch started: the click opens Sessions.
-85. Settings > Lyrics with a song playing: pick Small, then Large: both lines change size at once (top and taskbar). Pick each colour: the sung line takes it, the next stays grey, and the box keeps your Background %. Drag Background slowly: the box behind the words changes while you hold the slider, not only when you let go. Turn Lyrics off: Text size and Colour hide.
+85. Settings > Music with a song playing: pick Small, then Large: both lines change size at once (top and taskbar). Pick each colour: the sung line takes it, the next stays grey, and the box keeps your Background %. Drag Background slowly: the box behind the words changes while you hold the slider, not only when you let go. Turn Lyrics off: Text size and Colour hide.
 86. Give Claude a prompt, let it finish, open and close the panel: the session shows Idle and stays (also after 30 minutes, and with Also when a task finishes off). Type /exit: it goes at once.
-87. Settings > Lyrics > Glow with the music on, a song playing, panel closed: with Follows Beat the glow flashes on the bass, with Loudness it rises and falls with the song (switching takes effect at once); with the note it takes the cover's colour, with a swatch that colour (top and taskbar); pause stops it at once; a Claude needs-you glow replaces it; with reduce motion on it stays dark.
+87. Settings > Music > Glow with the music on, a song playing, panel closed: with Follows Beat the glow flashes on the bass, with Loudness it rises and falls with the song (switching takes effect at once); with the note it takes the cover's colour, with a swatch that colour (top and taskbar); pause stops it at once; a Claude needs-you glow replaces it; with reduce motion on it stays dark.
 88. Prayer sound set to your own azan, Lower other sound on, a song playing: trigger a prayer alert. The music drops as the azan starts and comes back when it ends; turn the music app's volume during the alert and it stays where you put it. With the switch off, the music stays loud.
 83. Settings: make the window short and scroll the Claude group to the bottom: only the settings list scrolls, with one scroll bar.
 

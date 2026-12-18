@@ -12,18 +12,18 @@
 <body>
 <div class="app">
   <nav class="nav" aria-label="Settings groups">
-    <button class="nav__item" type="button" data-group="display" aria-current="page">Display</button>
+    <button class="nav__item" type="button" data-group="general" aria-current="page">General</button>
     <button class="nav__item" type="button" data-group="claude">Claude</button>
     <button class="nav__item" type="button" data-group="prayer">Prayer</button>
-    <button class="nav__item" type="button" data-group="system">System</button>
-    <button class="nav__item" type="button" data-group="lyrics">Lyrics</button>
+    <button class="nav__item" type="button" data-group="music">Music</button>
+    <button class="nav__item" type="button" data-group="pc">PC</button>
     <button class="nav__item" type="button" data-group="about">About</button>
     <p class="nav__note" id="save-note" role="alert">Changes save as you make them.</p>
   </nav>
 
   <main class="pane">
-    <section class="group" id="g-display" aria-labelledby="h-display">
-      <h1 id="h-display">Display</h1>
+    <section class="group" id="g-general" aria-labelledby="h-general">
+      <h1 id="h-general">General</h1>
       <div class="setting__row" id="s-show-in-row">
         <span id="s-show-in-label">Show in</span>
         <span class="segmented" role="radiogroup" aria-labelledby="s-show-in-label">
@@ -39,10 +39,21 @@
       <p class="setting__hint" id="s-movable-hint">Hold the notch and drag it left or right. Off puts it back in its usual place.</p>
       <label class="check" data-top-only><input type="checkbox" id="s-keep-peek" aria-describedby="s-keep-peek-hint"><span>Always show usage</span></label>
       <p class="setting__hint" id="s-keep-peek-hint" data-top-only>Off keeps the notch a thin line until you point at it.</p>
-      <!-- unslop-anything-ignore reduced-motion -->
-      <label class="check"><input type="checkbox" id="s-animate" aria-describedby="s-animate-hint"><span>Animate while Claude works</span></label>
-      <p class="setting__hint" id="s-animate-hint">Off keeps the notch still while a task runs, and the amber glow stays steady instead of blinking.</p>
       <p class="setting__hint" id="s-taskbar-hint" hidden>In the taskbar it sits beside the clock, on the taskbar of the screen chosen above. A second screen has a taskbar only with Windows' "Show my taskbar on all displays" on. With no taskbar or no room, it shows at the top of that screen.</p>
+      <h2 class="group__sub" id="h-general-sound">Sound</h2>
+      <div class="setting__row">
+        <span id="s-bell-label">Bell</span>
+        <span class="row-end">
+          <span class="segmented" role="radiogroup" aria-labelledby="s-bell-label">
+            <label><input type="radio" name="bell" value="chime"><span>Chime</span></label>
+            <label><input type="radio" name="bell" value="ding"><span>Ding</span></label>
+            <label><input type="radio" name="bell" value="soft"><span>Soft</span></label>
+            <label><input type="radio" name="bell" value="double"><span>Double</span></label>
+          </span>
+          <button class="link-btn" type="button" data-play="bell" aria-label="Play the bell">Play</button>
+        </span>
+      </div>
+      <p class="setting__hint">Claude's alerts and the reminder before a prayer ring this bell.</p>
     </section>
 
     <section class="group" id="g-claude" aria-labelledby="h-claude" hidden>
@@ -64,6 +75,9 @@
         <span class="swatches" role="radiogroup" aria-labelledby="s-claude-glow-label" aria-describedby="s-claude-glow-hint"><label><input type="radio" name="claude_glow" value="amber"><span class="swatch" style="--c: var(--glow-amber)"></span><span class="sr-only">Amber</span></label><label><input type="radio" name="claude_glow" value="green"><span class="swatch" style="--c: var(--glow-green)"></span><span class="sr-only">Green</span></label><label><input type="radio" name="claude_glow" value="teal"><span class="swatch" style="--c: var(--glow-teal)"></span><span class="sr-only">Teal</span></label><label><input type="radio" name="claude_glow" value="blue"><span class="swatch" style="--c: var(--glow-blue)"></span><span class="sr-only">Blue</span></label><label><input type="radio" name="claude_glow" value="purple"><span class="swatch" style="--c: var(--glow-purple)"></span><span class="sr-only">Purple</span></label><label><input type="radio" name="claude_glow" value="pink"><span class="swatch" style="--c: var(--glow-pink)"></span><span class="sr-only">Pink</span></label></span>
       </div>
       <p class="setting__hint" id="s-claude-glow-hint">Under the notch while Claude needs you.</p>
+      <!-- unslop-anything-ignore reduced-motion -->
+      <label class="check"><input type="checkbox" id="s-animate" aria-describedby="s-animate-hint"><span>Animate while Claude works</span></label>
+      <p class="setting__hint" id="s-animate-hint">Off keeps the notch still while a task runs, and the amber glow stays steady instead of blinking.</p>
       <h2 class="group__sub" id="h-alert-levels">Alert levels</h2>
       <div class="setting">
         <div class="setting__head"><label for="t-session">Session alert at</label><output class="setting__value" for="t-session" data-out="session">90%</output></div>
@@ -75,18 +89,6 @@
       </div>
       <p class="setting__hint">Full always alerts at 100%.</p>
       <h2 class="group__sub" id="h-claude-sounds">Sounds</h2>
-      <div class="setting__row">
-        <span id="s-bell-label">Bell</span>
-        <span class="row-end">
-          <span class="segmented" role="radiogroup" aria-labelledby="s-bell-label">
-            <label><input type="radio" name="bell" value="chime"><span>Chime</span></label>
-            <label><input type="radio" name="bell" value="ding"><span>Ding</span></label>
-            <label><input type="radio" name="bell" value="soft"><span>Soft</span></label>
-            <label><input type="radio" name="bell" value="double"><span>Double</span></label>
-          </span>
-          <button class="link-btn" type="button" data-play="bell" aria-label="Play the bell">Play</button>
-        </span>
-      </div>
       <div class="sound" data-kind="needs">
         <div class="setting__row">
           <span id="s-needs-label">Claude needs you</span>
@@ -154,23 +156,14 @@
         <p class="setting__hint is-error" role="alert" hidden></p>
         <input class="sr-only" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" tabindex="-1" aria-hidden="true">
       </div>
-      <p class="setting__hint" data-prayer-only>The reminder before a prayer plays the bell (Claude, Sounds). Your own file: mp3, wav, ogg or m4a, up to 10 MB.</p>
+      <p class="setting__hint" data-prayer-only>The reminder before a prayer plays the bell (General, Sound). Your own file: mp3, wav, ogg or m4a, up to 10 MB.</p>
       <label class="check win-only" data-prayer-only><input type="checkbox" id="s-prayer-duck" aria-describedby="s-prayer-duck-hint"><span>Lower other sound during the alert</span></label>
       <p class="setting__hint win-only" id="s-prayer-duck-hint" data-prayer-only>Music and videos drop to 20% while the prayer sound plays, then come back.</p>
     </section>
 
-    <section class="group" id="g-system" aria-labelledby="h-system" hidden>
-      <h1 id="h-system">System</h1>
-      <label class="check"><input type="checkbox" id="s-weather" aria-describedby="s-weather-hint"><span>Weather</span></label>
-      <p class="setting__hint" id="s-weather-hint">For your prayer zone's town. Its name goes to Open-Meteo once to find it, then its location every 30 minutes.</p>
-      <label class="check"><input type="checkbox" id="s-low-battery" aria-describedby="s-low-battery-hint"><span>Low battery alert</span></label>
-      <p class="setting__hint" id="s-low-battery-hint">A notification at 20% when not plugged in.</p>
-      <label class="check"><input type="checkbox" id="s-capture-dot" aria-describedby="s-capture-dot-hint"><span>Mic and camera dot</span></label>
-      <p class="setting__hint" id="s-capture-dot-hint">On the notch and its PC page while an app uses them.</p>
-    </section>
-
-    <section class="group" id="g-lyrics" aria-labelledby="h-lyrics" hidden>
-      <h1 id="h-lyrics">Lyrics</h1>
+    <section class="group" id="g-music" aria-labelledby="h-music" hidden>
+      <h1 id="h-music">Music</h1>
+      <h2 class="group__sub" id="h-lyrics">Lyrics</h2>
       <label class="check"><input type="checkbox" id="s-lyrics" aria-describedby="s-lyrics-hint"><span>Show lyrics at the notch</span></label>
       <p class="setting__hint" id="s-lyrics-status" role="status" hidden></p>
       <p class="setting__hint" id="s-lyrics-hint">Lyrics come from Noctis when it plays, otherwise from LRCLIB, which gets the song's title, artist, album and length. The words never catch the pointer.</p>
@@ -192,6 +185,7 @@
       </div>
       <p class="setting__hint" id="s-lyrics-color-hint">For the line being sung; the next line stays grey. Over light pages, a darker background keeps a colour easy to read.</p>
       <p class="setting__hint">For Noctis, turn on Local API in Noctis under Settings,&nbsp;Account&nbsp;&amp;&nbsp;Devices.</p>
+      <h2 class="group__sub" id="h-music-glow">Glow</h2>
       <label class="check"><input type="checkbox" id="s-beat-glow" aria-describedby="s-beat-glow-hint"><span>Glow with the music</span></label>
       <p class="setting__hint" id="s-beat-glow-hint">While music plays, the glow under the notch moves with it. Notch listens to what your speakers play; nothing is recorded.</p>
       <div class="setting__row" id="s-glow-follows-row">
@@ -207,6 +201,16 @@
         <span class="swatches" role="radiogroup" aria-labelledby="s-music-glow-label" aria-describedby="s-music-glow-hint"><label><input type="radio" name="music_glow" value="album"><span class="swatch swatch--album" aria-hidden="true">♪</span><span class="sr-only">Album cover</span></label><label><input type="radio" name="music_glow" value="white"><span class="swatch" style="--c: var(--cream)"></span><span class="sr-only">White</span></label><label><input type="radio" name="music_glow" value="amber"><span class="swatch" style="--c: var(--glow-amber)"></span><span class="sr-only">Amber</span></label><label><input type="radio" name="music_glow" value="green"><span class="swatch" style="--c: var(--glow-green)"></span><span class="sr-only">Green</span></label><label><input type="radio" name="music_glow" value="teal"><span class="swatch" style="--c: var(--glow-teal)"></span><span class="sr-only">Teal</span></label><label><input type="radio" name="music_glow" value="blue"><span class="swatch" style="--c: var(--glow-blue)"></span><span class="sr-only">Blue</span></label><label><input type="radio" name="music_glow" value="purple"><span class="swatch" style="--c: var(--glow-purple)"></span><span class="sr-only">Purple</span></label><label><input type="radio" name="music_glow" value="pink"><span class="swatch" style="--c: var(--glow-pink)"></span><span class="sr-only">Pink</span></label></span>
       </div>
       <p class="setting__hint" id="s-music-glow-hint">The note takes each song's album cover colour.</p>
+    </section>
+
+    <section class="group" id="g-pc" aria-labelledby="h-pc" hidden>
+      <h1 id="h-pc">PC</h1>
+      <label class="check"><input type="checkbox" id="s-weather" aria-describedby="s-weather-hint"><span>Weather</span></label>
+      <p class="setting__hint" id="s-weather-hint">For your prayer zone's town. Its name goes to Open-Meteo once to find it, then its location every 30 minutes.</p>
+      <label class="check"><input type="checkbox" id="s-low-battery" aria-describedby="s-low-battery-hint"><span>Low battery alert</span></label>
+      <p class="setting__hint" id="s-low-battery-hint">A notification at 20% when not plugged in.</p>
+      <label class="check"><input type="checkbox" id="s-capture-dot" aria-describedby="s-capture-dot-hint"><span>Mic and camera dot</span></label>
+      <p class="setting__hint" id="s-capture-dot-hint">On the notch and its PC page while an app uses them.</p>
     </section>
 
     <section class="group" id="g-about" aria-labelledby="h-about" hidden>

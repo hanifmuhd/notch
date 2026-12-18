@@ -178,7 +178,7 @@ $('#s-lyrics').addEventListener('change', (e) => save({ lyrics_on: e.target.chec
 let lyricsTimer = null;
 function lyricsStatus() {
   const out = $('#s-lyrics-status');
-  const on = !$('#g-lyrics').hidden && $('#s-lyrics').checked;
+  const on = !$('#g-music').hidden && $('#s-lyrics').checked;
   out.hidden = !on;
   clearInterval(lyricsTimer);
   if (!on) return;
