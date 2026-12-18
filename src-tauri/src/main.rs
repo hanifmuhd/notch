@@ -1518,6 +1518,7 @@ fn main() {
         ])
         .setup(|app| {
             let path = app.path().app_config_dir()?.join("settings.json");
+            duck::init(&app.path().app_config_dir()?); // gives back what a crash left quiet
             app.manage(AppState::new(settings::load(&path), path));
             // The hooks only write into an existing folder, so it must exist before they fire.
             if let Err(e) = std::fs::create_dir_all(app.state::<AppState>().events_dir()) {

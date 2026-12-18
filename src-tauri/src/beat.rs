@@ -99,7 +99,17 @@ fn capture(stop: &AtomicBool, mut level: impl FnMut(f32)) -> Result<(), String> 
         let init = CoInitializeEx(None, COINIT_MULTITHREADED);
         let mut run = || -> windows::core::Result<()> {
             let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-            let client: IAudioClient = en.GetDefaultAudioEndpoint(eRender, eConsole)?.Activate(CLSCTX_ALL, None)?;
+            // The default speakers' id, so a switch (headphones) ends this listener; the page's
+            // next ask starts one on the new speakers.
+            let speakers = || -> windows::core::Result<(IMMDevice, String)> {
+                let dev = en.GetDefaultAudioEndpoint(eRender, eConsole)?;
+                let raw = dev.GetId()?;
+                let id = raw.to_string().unwrap_or_default();
+                CoTaskMemFree(Some(raw.0 as _));
+                Ok((dev, id))
+            };
+            let (dev, first) = speakers()?;
+            let client: IAudioClient = dev.Activate(CLSCTX_ALL, None)?;
             // Float stereo at 48 kHz whatever the speakers use: Windows converts.
             let fmt = WAVEFORMATEX { wFormatTag: 3 /* WAVE_FORMAT_IEEE_FLOAT */, nChannels: 2, nSamplesPerSec: RATE, nAvgBytesPerSec: RATE * 8, nBlockAlign: 8, wBitsPerSample: 32, cbSize: 0 };
             let flags = AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
@@ -109,8 +119,15 @@ fn capture(stop: &AtomicBool, mut level: impl FnMut(f32)) -> Result<(), String> 
             let mut meter = BeatMeter::new(RATE);
             let mut quiet = std::time::Instant::now();
             let mut dark = true;
+            let mut checked = std::time::Instant::now();
             while !stop.load(Ordering::SeqCst) {
                 std::thread::sleep(std::time::Duration::from_millis(10));
+                if checked.elapsed() >= std::time::Duration::from_secs(2) {
+                    checked = std::time::Instant::now();
+                    if speakers().map(|x| x.1).ok().as_deref() != Some(first.as_str()) {
+                        break; // the speakers changed: stop, and the next ask listens to the new ones
+                    }
+                }
                 while cap.GetNextPacketSize()? > 0 {
                     let (mut data, mut frames, mut bflags) = (std::ptr::null_mut(), 0u32, 0u32);
                     cap.GetBuffer(&mut data, &mut frames, &mut bflags, None, None)?;

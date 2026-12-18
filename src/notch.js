@@ -695,7 +695,7 @@ function syncBeat() {
   if (on) invoke('beat_listen', { on: true }).catch(() => {});
   else if (beatListening) {
     invoke('beat_listen', { on: false }).catch(() => {});
-    notch.style.setProperty('--beat', '0');
+    glow.style.setProperty('--beat', '0');
   }
   if (on !== beatListening) { beatListening = on; setGlow(); }
 }
@@ -1347,6 +1347,9 @@ async function playAlert(kind) {
   const start = (url) => {
     me.audio = new Audio(url);
     me.audio.addEventListener('ended', () => { if (playing === me) stopSound(); });
+    me.audio.addEventListener('playing', () => { me.started = true; });
+    // A file that breaks partway (one that never starts falls back to the bell below).
+    me.audio.addEventListener('error', () => { if (playing === me && me.started) stopSound(); });
     return me.audio.play();
   };
   start(src).catch((e) => {
@@ -1445,7 +1448,7 @@ function takeFlash(vm) {
   await listen('pointer', (e) => { if (e.payload) hoverIn(); else hoverOut(); });
   await listen('back', () => playAlert('needs')); // a full limit has reset
   await listen('finished', () => playAlert('finished')); // Claude finished a reply of a minute or more
-  await listen('beat', (e) => { if (beatListening) notch.style.setProperty('--beat', String(e.payload)); });
+  await listen('beat', (e) => { if (beatListening) glow.style.setProperty('--beat', String(e.payload)); });
   const onShown = (on) => { shown = on !== false; if (lastVm) renderLip(lastVm); syncAsks(); };
   await listen('notch-shown', (e) => onShown(e.payload));
   onShown(await call('notch_shown'));
