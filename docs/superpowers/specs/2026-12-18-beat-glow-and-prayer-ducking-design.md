@@ -17,7 +17,7 @@ The owner wants the notch to feel alive while music plays (the glow follows the 
 ## 2. Quieter music during a prayer alert (Windows)
 
 - **Setting:** Settings > Prayer, "Lower other sound during the alert", on by default (the owner asked for it; prayer alerts are already opt-in).
-- **What:** when a prayer alert plays its sound, every other app's own volume (Windows per-app audio sessions, not the main volume) drops to 30% of what it was over 0.3 s, and comes back over 1 s when the alert sound ends. Nothing happens when the prayer sound is Off.
+- **What:** when a prayer alert plays its sound, every other app's own volume (Windows per-app audio sessions, not the main volume) drops to 20% of what it was (owner chose 20%) over 0.3 s, and comes back over 1 s when the alert sound ends. Nothing happens when the prayer sound is Off.
 - **Safety:** only volumes Notch lowered are restored, to exactly what they were. If an app's volume was changed by the user while lowered, that app is left alone. If Notch quits mid-alert it restores first on the way out.
 
 ## Approaches
