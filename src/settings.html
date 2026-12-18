@@ -192,8 +192,21 @@
       </div>
       <p class="setting__hint" id="s-lyrics-color-hint">For the line being sung; the next line stays grey. Over light pages, a darker background keeps a colour easy to read.</p>
       <p class="setting__hint">For Noctis, turn on Local API in Noctis under Settings,&nbsp;Account&nbsp;&amp;&nbsp;Devices.</p>
-      <label class="check"><input type="checkbox" id="s-beat-glow" aria-describedby="s-beat-glow-hint"><span>Glow with the beat</span></label>
-      <p class="setting__hint" id="s-beat-glow-hint">While music plays, the glow under the notch follows the beat. Notch listens to what your speakers play; nothing is recorded.</p>
+      <label class="check"><input type="checkbox" id="s-beat-glow" aria-describedby="s-beat-glow-hint"><span>Glow with the music</span></label>
+      <p class="setting__hint" id="s-beat-glow-hint">While music plays, the glow under the notch moves with it. Notch listens to what your speakers play; nothing is recorded.</p>
+      <div class="setting__row" id="s-glow-follows-row">
+        <span id="s-glow-follows-label">Follows</span>
+        <span class="segmented" role="radiogroup" aria-labelledby="s-glow-follows-label" aria-describedby="s-glow-follows-hint">
+          <label><input type="radio" name="glow_follows" value="beat"><span>Beat</span></label>
+          <label><input type="radio" name="glow_follows" value="loudness"><span>Loudness</span></label>
+        </span>
+      </div>
+      <p class="setting__hint" id="s-glow-follows-hint">Beat flashes on each drum or bass hit. Loudness rises and falls with the whole song, so voice-only music glows too.</p>
+      <div class="setting__row" id="s-music-glow-row">
+        <span id="s-music-glow-label">Colour</span>
+        <span class="swatches" role="radiogroup" aria-labelledby="s-music-glow-label" aria-describedby="s-music-glow-hint"><label><input type="radio" name="music_glow" value="album"><span class="swatch swatch--album" aria-hidden="true">♪</span><span class="sr-only">Album cover</span></label><label><input type="radio" name="music_glow" value="white"><span class="swatch" style="--c: var(--cream)"></span><span class="sr-only">White</span></label><label><input type="radio" name="music_glow" value="amber"><span class="swatch" style="--c: var(--glow-amber)"></span><span class="sr-only">Amber</span></label><label><input type="radio" name="music_glow" value="green"><span class="swatch" style="--c: var(--glow-green)"></span><span class="sr-only">Green</span></label><label><input type="radio" name="music_glow" value="teal"><span class="swatch" style="--c: var(--glow-teal)"></span><span class="sr-only">Teal</span></label><label><input type="radio" name="music_glow" value="blue"><span class="swatch" style="--c: var(--glow-blue)"></span><span class="sr-only">Blue</span></label><label><input type="radio" name="music_glow" value="purple"><span class="swatch" style="--c: var(--glow-purple)"></span><span class="sr-only">Purple</span></label><label><input type="radio" name="music_glow" value="pink"><span class="swatch" style="--c: var(--glow-pink)"></span><span class="sr-only">Pink</span></label></span>
+      </div>
+      <p class="setting__hint" id="s-music-glow-hint">The note takes each song's album cover colour.</p>
     </section>
 
     <section class="group" id="g-about" aria-labelledby="h-about" hidden>

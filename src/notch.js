@@ -668,7 +668,8 @@ function syncAsks() {
 
 // ---------- the beat glow (beat glow design) ----------
 
-let beatOn = false; // Lyrics > Glow with the beat, Windows only
+let beatOn = false; // Music > Glow with the music, Windows only
+let beatLoud = false; // Follows: Loudness rather than Beat
 let beatTimer = null;
 let beatPlaying = false; // the player, asked every 2 s while the glow could show
 let beatArt = null;
@@ -692,9 +693,9 @@ const beatTick = asker('media_now', (m) => {
  *  listener that died (new speakers). The glow goes dark the moment listening stops. */
 function syncBeat() {
   const on = beatListen({ on: beatOn, open: isOpen, shown, reduced: reduced(), playing: beatPlaying });
-  if (on) invoke('beat_listen', { on: true }).catch(() => {});
+  if (on) invoke('beat_listen', { on: true, loud: beatLoud }).catch(() => {});
   else if (beatListening) {
-    invoke('beat_listen', { on: false }).catch(() => {});
+    invoke('beat_listen', { on: false, loud: beatLoud }).catch(() => {});
     glow.style.setProperty('--beat', '0');
   }
   if (on !== beatListening) { beatListening = on; setGlow(); }
@@ -1290,6 +1291,10 @@ async function followSettings() {
   keepPeek = !!s.keep_peek;
   lyricsOn = !!s.lyrics_on;
   beatOn = !!s.beat_glow && navigator.platform.startsWith('Win');
+  beatLoud = s.glow_follows === 'loudness';
+  // A fixed colour wins over the album cover's (--beat-tint); Album cover leaves it unset.
+  if (!s.music_glow || s.music_glow === 'album') notch.style.removeProperty('--music-glow');
+  else notch.style.setProperty('--music-glow', s.music_glow === 'white' ? 'var(--ink)' : `var(--glow-${s.music_glow})`);
   $('#pc-lyrics').setAttribute('aria-pressed', String(!!s.lyrics_on));
   lyricsEl.style.setProperty('--lyrics-bg', String((s.lyrics_bg ?? 65) / 100));
   lyricsEl.dataset.size = s.lyrics_size || 'medium';

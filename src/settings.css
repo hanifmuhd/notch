@@ -65,6 +65,8 @@ button { font: inherit; color: inherit; }
 .swatch { width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--black); }
 .swatches label:hover .swatch { box-shadow: 0 0 0 2px var(--black), 0 0 0 4px var(--track-strong); }
 .swatches input:checked + .swatch { box-shadow: 0 0 0 2px var(--black), 0 0 0 4px var(--cream); }
+/* Album cover: a square like a cover, with a note, so it reads as "from the song", not a colour */
+.swatch--album { display: grid; place-items: center; border-radius: 5px; background: var(--layer, #26282e); color: var(--ink-muted, #b9bcc4); font-size: 13px; line-height: 1; }
 .swatches input:focus-visible + .swatch { outline: 2px solid var(--focus); outline-offset: 5px; }
 .segmented { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); }
 .segmented label { position: relative; cursor: pointer; }

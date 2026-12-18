@@ -36,6 +36,15 @@ pub enum Glow {
     Pink,
 }
 
+/// What the music glow follows (beat glow design): the bass hits, or how loud the whole song is.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum GlowFollows {
+    #[default]
+    Beat,
+    Loudness,
+}
+
 /// The lyrics' text size (lyrics size and colour design); Medium is the first look.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 #[serde(rename_all = "lowercase")]
@@ -51,6 +60,21 @@ pub enum LyricsSize {
 #[serde(rename_all = "lowercase")]
 pub enum LyricsColor {
     #[default]
+    White,
+    Amber,
+    Green,
+    Teal,
+    Blue,
+    Purple,
+    Pink,
+}
+
+/// The music glow's colour: the album cover's, or a fixed one (owner's choice).
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum MusicGlow {
+    #[default]
+    Album,
     White,
     Amber,
     Green,
@@ -157,6 +181,10 @@ pub struct Settings {
     pub lyrics_color: LyricsColor,
     /// The glow follows the bass of the music playing (beat glow design); Windows only.
     pub beat_glow: bool,
+    #[serde(deserialize_with = "or_default")]
+    pub glow_follows: GlowFollows,
+    #[serde(deserialize_with = "or_default")]
+    pub music_glow: MusicGlow,
     /// Other apps drop to 20% while the prayer sound plays (beat glow design); Windows only.
     #[serde(deserialize_with = "or_on")]
     pub prayer_duck: bool,
@@ -195,6 +223,8 @@ impl Default for Settings {
             lyrics_size: LyricsSize::Medium,
             lyrics_color: LyricsColor::White,
             beat_glow: false,
+            glow_follows: GlowFollows::Beat,
+            music_glow: MusicGlow::Album,
             prayer_duck: true,
         }
     }
@@ -374,6 +404,8 @@ mod tests {
             lyrics_size: LyricsSize::Medium,
             lyrics_color: LyricsColor::White,
             beat_glow: false,
+            glow_follows: GlowFollows::Beat,
+            music_glow: MusicGlow::Album,
             prayer_duck: true,
         };
         save(&path, &s).unwrap();
@@ -466,6 +498,24 @@ mod tests {
         fs::write(&path, r#"{"session_threshold":75}"#).unwrap(); // a file from before the PC page
         assert!(load(&path).weather_on && load(&path).capture_dot);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn music_glow_takes_the_album_colour_by_default() {
+        assert_eq!(Settings::default().music_glow, MusicGlow::Album);
+        let s: Settings = serde_json::from_str(r#"{"music_glow":"pink"}"#).unwrap();
+        assert_eq!(s.music_glow, MusicGlow::Pink);
+        let bad: Settings = serde_json::from_str(r#"{"music_glow":"x"}"#).unwrap();
+        assert_eq!(bad.music_glow, MusicGlow::Album);
+    }
+
+    #[test]
+    fn glow_follows_the_beat_by_default_and_falls_back() {
+        assert_eq!(Settings::default().glow_follows, GlowFollows::Beat);
+        let s: Settings = serde_json::from_str(r#"{"glow_follows":"loudness"}"#).unwrap();
+        assert_eq!(s.glow_follows, GlowFollows::Loudness);
+        let bad: Settings = serde_json::from_str(r#"{"glow_follows":"x"}"#).unwrap();
+        assert_eq!(bad.glow_follows, GlowFollows::Beat);
     }
 
     #[test]

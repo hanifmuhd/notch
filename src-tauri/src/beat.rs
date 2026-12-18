@@ -17,12 +17,16 @@ pub struct BeatMeter {
     mean: f32,         // recent loudness (about 1/3 s)
     peak: f32,         // loudest lately, falling slowly
     last: f32,         // the last level, for the fade
+    /// Follow how loud the whole sound is rather than the bass hits (Follows: Loudness).
+    pub loud: bool,
+    all: f32,          // sum of squares of the whole sound in the window
+    loudest: f32,      // the loudest window lately, falling slowly
 }
 
 impl BeatMeter {
     pub fn new(sample_rate: u32) -> Self {
         let a = 1.0 - (-std::f32::consts::TAU * BASS_HZ / sample_rate as f32).exp();
-        Self { a, lp: [0.0; 2], window: (sample_rate / 30).max(1) as usize, frames: 0, sum: 0.0, mean: 0.0, peak: FLOOR, last: 0.0 }
+        Self { a, lp: [0.0; 2], window: (sample_rate / 30).max(1) as usize, frames: 0, sum: 0.0, mean: 0.0, peak: FLOOR, last: 0.0, loud: false, all: 0.0, loudest: FLOOR }
     }
 
     /// Feeds interleaved samples; returns one level for each window finished.
@@ -33,14 +37,30 @@ impl BeatMeter {
             self.lp[0] += self.a * (x - self.lp[0]);
             self.lp[1] += self.a * (self.lp[0] - self.lp[1]);
             self.sum += self.lp[1] * self.lp[1];
+            self.all += x * x;
             self.frames += 1;
             if self.frames == self.window {
-                out.push(self.level((self.sum / self.window as f32).sqrt()));
+                let n = self.window as f32;
+                let (bass, all) = ((self.sum / n).sqrt(), (self.all / n).sqrt());
+                out.push(if self.loud { self.loudness(all) } else { self.level(bass) });
                 self.frames = 0;
                 self.sum = 0.0;
+                self.all = 0.0;
             }
         }
         out
+    }
+
+    /// Loudness: against the loudest moment lately; rises fast, falls over about 1/4 s.
+    fn loudness(&mut self, rms: f32) -> f32 {
+        self.loudest = (self.loudest * 0.997).max(rms).max(FLOOR);
+        let target = if rms < FLOOR / 2.0 { 0.0 } else { (rms / self.loudest).min(1.0) };
+        let step = if target > self.last { 0.6 } else { 0.15 };
+        self.last += (target - self.last) * step;
+        if self.last < 0.01 {
+            self.last = 0.0;
+        }
+        self.last
     }
 
     fn level(&mut self, rms: f32) -> f32 {
@@ -59,10 +79,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static ALIVE: AtomicBool = AtomicBool::new(false);
 static STOP: AtomicBool = AtomicBool::new(false);
+/// Follows: Loudness. Read each window, so a change applies at once while listening.
+static LOUD: AtomicBool = AtomicBool::new(false);
 
 /// Starts (`on`) or stops listening. A second start while listening does nothing; one after the
 /// listener died (headphones plugged in, device gone) starts it again on the new speakers.
-pub fn listen(app: tauri::AppHandle, on: bool) {
+pub fn listen(app: tauri::AppHandle, on: bool, loud: bool) {
+    LOUD.store(loud, Ordering::SeqCst);
     if !on {
         STOP.store(true, Ordering::SeqCst);
         return;
@@ -128,6 +151,7 @@ fn capture(stop: &AtomicBool, mut level: impl FnMut(f32)) -> Result<(), String> 
                         break; // the speakers changed: stop, and the next ask listens to the new ones
                     }
                 }
+                meter.loud = LOUD.load(Ordering::SeqCst);
                 while cap.GetNextPacketSize()? > 0 {
                     let (mut data, mut frames, mut bflags) = (std::ptr::null_mut(), 0u32, 0u32);
                     cap.GetBuffer(&mut data, &mut frames, &mut bflags, None, None)?;
@@ -217,6 +241,44 @@ mod tests {
     fn treble_does_not_glow() {
         let l = levels(&tone(5000.0, 0.5, 2.0, |_| true));
         assert!(l.iter().all(|&(_, x)| x <= 0.1), "{l:?}");
+    }
+
+    /// Loudness levels for `samples`, with the time (s) each window ends.
+    fn loud(samples: &[f32]) -> Vec<(f32, f32)> {
+        let mut m = BeatMeter::new(RATE);
+        m.loud = true;
+        let mut out = Vec::new();
+        for c in samples.chunks(2 * 441) {
+            out.extend(m.push(c, 2));
+        }
+        out.into_iter().enumerate().map(|(i, l)| ((i + 1) as f32 / 30.0, l)).collect()
+    }
+
+    #[test]
+    fn loudness_stays_dark_in_silence() {
+        assert!(loud(&vec![0.0; RATE as usize * 2]).iter().all(|&(_, x)| x == 0.0));
+    }
+
+    #[test]
+    fn loudness_glows_with_a_voice_alone() {
+        // A voice-like 220 Hz tone, no drums: Beat stays low (see a_steady_hum_settles), Loudness glows.
+        let l = loud(&tone(220.0, 0.3, 3.0, |_| true));
+        assert!(l.iter().filter(|(t, _)| *t > 0.5).all(|&(_, x)| x >= 0.8), "{l:?}");
+    }
+
+    #[test]
+    fn a_quiet_verse_is_dimmer_than_the_chorus() {
+        let mut s = tone(220.0, 0.4, 2.0, |_| true);
+        s.extend(tone(220.0, 0.1, 2.0, |_| true));
+        let l = loud(&s);
+        assert!(l.iter().filter(|(t, _)| *t > 1.0 && *t <= 2.0).all(|&(_, x)| x >= 0.8));
+        assert!(l.iter().filter(|(t, _)| *t > 3.0).all(|&(_, x)| x <= 0.5), "{l:?}");
+    }
+
+    #[test]
+    fn loudness_fades_when_the_song_stops() {
+        let l = loud(&tone(220.0, 0.3, 2.0, |t| t < 1.0));
+        assert!(l.iter().filter(|(t, _)| *t > 1.5).all(|&(_, x)| x <= 0.2), "{l:?}");
     }
 
     /// Live, Windows: the default speakers can be opened for loopback.

@@ -1242,8 +1242,8 @@ fn duck(state: State<AppState>, on: bool) {
 
 /// The beat glow (beat glow design): the page asks while it should glow, and again each tick.
 #[tauri::command]
-fn beat_listen(app: AppHandle, on: bool) {
-    beat::listen(app, on)
+fn beat_listen(app: AppHandle, on: bool, loud: bool) {
+    beat::listen(app, on, loud)
 }
 
 /// The Music page's player, asked every 2 s while that page is open (music page design).

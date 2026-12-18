@@ -88,6 +88,7 @@ function renderSettings(screens) {
   $('#s-low-battery').checked = settings.low_battery;
   $('#s-capture-dot').checked = settings.capture_dot;
   $('#s-beat-glow').checked = settings.beat_glow;
+  for (const id of ['#s-glow-follows-row', '#s-glow-follows-hint', '#s-music-glow-row', '#s-music-glow-hint']) $(id).hidden = !settings.beat_glow || !navigator.platform.startsWith('Win');
   $('#s-prayer-duck').checked = settings.prayer_duck;
   $('#s-prayer-on').checked = settings.prayer_on;
   for (const row of document.querySelectorAll('[data-prayer-only]')) row.hidden = !settings.prayer_on || (row.matches('.win-only') && !navigator.platform.startsWith('Win'));
@@ -106,7 +107,7 @@ function renderSettings(screens) {
     zoneSel.replaceChildren(...groups.values());
   }
   zoneSel.value = settings.prayer_zone;
-  for (const name of ['bell', 'needs_sound', 'prayer_sound', 'finished_sound', 'claude_glow', 'prayer_glow', 'lyrics_size', 'lyrics_color']) {
+  for (const name of ['bell', 'needs_sound', 'prayer_sound', 'finished_sound', 'claude_glow', 'prayer_glow', 'lyrics_size', 'lyrics_color', 'glow_follows', 'music_glow']) {
     for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.checked = r.value === settings[name];
   }
   renderSounds();
@@ -168,7 +169,7 @@ $('#s-prayer-duck').addEventListener('change', (e) => save({ prayer_duck: e.targ
 $('#s-prayer-on').addEventListener('change', (e) => save({ prayer_on: e.target.checked }));
 zoneSel.addEventListener('change', () => save({ prayer_zone: zoneSel.value }));
 for (const r of document.querySelectorAll('input[name="prayer_remind"]')) r.addEventListener('change', () => save({ prayer_remind: Number(r.value) }));
-for (const name of ['claude_glow', 'prayer_glow', 'lyrics_size', 'lyrics_color']) {
+for (const name of ['claude_glow', 'prayer_glow', 'lyrics_size', 'lyrics_color', 'glow_follows', 'music_glow']) {
   for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.addEventListener('change', () => save({ [name]: r.value }));
 }
 $('#s-lyrics').addEventListener('change', (e) => save({ lyrics_on: e.target.checked }));
