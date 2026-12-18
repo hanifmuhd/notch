@@ -655,6 +655,49 @@ function syncAsks() {
     lyricsAnswer = lyricsClock = null; // stale by the time the words come back
   }
   showLine();
+  const beat = beatOn && !isOpen && shown;
+  if (beat && !beatTimer) {
+    beatTick();
+    beatTimer = setInterval(beatTick, 2000);
+  } else if (!beat && beatTimer) {
+    clearInterval(beatTimer);
+    beatTimer = null;
+  }
+  syncBeat();
+}
+
+// ---------- the beat glow (beat glow design) ----------
+
+let beatOn = false; // Lyrics > Glow with the beat, Windows only
+let beatTimer = null;
+let beatPlaying = false; // the player, asked every 2 s while the glow could show
+let beatArt = null;
+let beatListening = false;
+const beatTick = asker('media_now', (m) => {
+  beatPlaying = !!(m && m.playing);
+  if (m && m.art_id !== beatArt) {
+    beatArt = m.art_id;
+    if (!beatArt) notch.style.removeProperty('--beat-tint');
+    else invoke('media_art').then((url) => {
+      if (!url || beatArt !== m.art_id) return;
+      const img = new Image();
+      img.onload = () => { if (beatArt === m.art_id) setTint(notch, '--beat-tint', img); };
+      img.src = url;
+    }).catch(() => {});
+  }
+  syncBeat();
+});
+
+/** Starts or stops listening; asks again each tick while it should listen, which restarts a
+ *  listener that died (new speakers). The glow goes dark the moment listening stops. */
+function syncBeat() {
+  const on = beatListen({ on: beatOn, open: isOpen, shown, reduced: reduced(), playing: beatPlaying });
+  if (on) invoke('beat_listen', { on: true }).catch(() => {});
+  else if (beatListening) {
+    invoke('beat_listen', { on: false }).catch(() => {});
+    notch.style.setProperty('--beat', '0');
+  }
+  if (on !== beatListening) { beatListening = on; setGlow(); }
 }
 
 // ---------- Lyrics under the notch (lyrics design) ----------
@@ -795,14 +838,19 @@ function renderMedia(m) {
 // The wave takes the cover's colour, read from a 24 px copy once the cover has loaded.
 $('#pc-media-art').addEventListener('load', (e) => {
   if (e.target.dataset.art !== String(artId)) return; // a cover that finished loading after the song changed
+  setTint($('#pc-media'), '--np-tint', e.target);
+});
+
+/** Sets `prop` on `el` to the colour of a loaded cover (from a 24 px copy); a grey cover removes it. */
+function setTint(el, prop, img) {
   const c = document.createElement('canvas');
   c.width = c.height = 24;
   const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(e.target, 0, 0, 24, 24);
+  g.drawImage(img, 0, 0, 24, 24);
   const tint = tintOf(g.getImageData(0, 0, 24, 24).data);
-  if (tint) $('#pc-media').style.setProperty('--np-tint', tint);
-  else $('#pc-media').style.removeProperty('--np-tint'); // a grey cover: grey bars
-});
+  if (tint) el.style.setProperty(prop, tint);
+  else el.style.removeProperty(prop); // a grey cover: grey bars
+}
 
 /** A focused player button that was just disabled or hidden hands the focus to its neighbour,
  *  so the keyboard does not fall back to the start of the page. */
@@ -1241,6 +1289,7 @@ async function followSettings() {
   animateOn = s.animate !== false;
   keepPeek = !!s.keep_peek;
   lyricsOn = !!s.lyrics_on;
+  beatOn = !!s.beat_glow && navigator.platform.startsWith('Win');
   $('#pc-lyrics').setAttribute('aria-pressed', String(!!s.lyrics_on));
   lyricsEl.style.setProperty('--lyrics-bg', String((s.lyrics_bg ?? 65) / 100));
   lyricsEl.dataset.size = s.lyrics_size || 'medium';
@@ -1330,6 +1379,7 @@ setInterval(() => { if (glowWas && animateOn) blink(1); }, 30000);
 
 function setGlow() {
   const on = !isOpen && (glowNeeds || moon || !!(flash && flash.prayer && !flash.seen));
+  notch.classList.toggle('is-beat', beatListening && !on); // every other glow wins over the beat
   notch.classList.toggle('is-glow', on);
   notch.dataset.glow = glowNeeds ? 'claude' : 'prayer'; // Claude's wait comes first
   if (on && !glowWas) blink(3);
@@ -1392,6 +1442,7 @@ function takeFlash(vm) {
   await listen('pointer', (e) => { if (e.payload) hoverIn(); else hoverOut(); });
   await listen('back', () => playAlert('needs')); // a full limit has reset
   await listen('finished', () => playAlert('finished')); // Claude finished a reply of a minute or more
+  await listen('beat', (e) => { if (beatListening) notch.style.setProperty('--beat', String(e.payload)); });
   const onShown = (on) => { shown = on !== false; if (lastVm) renderLip(lastVm); syncAsks(); };
   await listen('notch-shown', (e) => onShown(e.payload));
   onShown(await call('notch_shown'));

@@ -32,4 +32,10 @@ function eventOf(prev, vm) {
   return null;
 }
 
-if (typeof module !== 'undefined') module.exports = { lineOf, eventOf };
+/** Whether the beat glow listens to the speakers: switched on, panel closed, shown, music
+ *  playing and no reduced motion (beat glow design). */
+function beatListen({ on, open, shown, reduced, playing }) {
+  return !!(on && !open && shown && !reduced && playing);
+}
+
+if (typeof module !== 'undefined') module.exports = { lineOf, eventOf, beatListen };

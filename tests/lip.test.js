@@ -2,7 +2,7 @@
 // Run: node --test tests/
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lineOf, eventOf } = require('../src/lip.js');
+const { lineOf, eventOf, beatListen } = require('../src/lip.js');
 
 const lim = (used_pct, level = 'normal') => ({ used_pct, level });
 const vm = (o = {}) => ({ pill: 'normal', session: lim(47), week: lim(30), attention: 0, needs: 0, flash: null, ...o });
@@ -71,4 +71,11 @@ test('event_finished_is_not_needs', () => {
 test('event_needs_after_finished', () => {
   // A finished session then asks for you: attention stays 1, needs rises.
   assert.equal(eventOf(vm({ attention: 1 }), vm({ attention: 1, needs: 1, flash: 'own needs you' })), 'needs');
+});
+
+test('the beat glow listens only while it can be seen', () => {
+  const base = { on: true, open: false, shown: true, reduced: false, playing: true };
+  assert.equal(beatListen(base), true);
+  for (const k of ['open', 'reduced']) assert.equal(beatListen({ ...base, [k]: true }), false);
+  for (const k of ['on', 'shown', 'playing']) assert.equal(beatListen({ ...base, [k]: false }), false);
 });

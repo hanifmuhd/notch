@@ -410,6 +410,12 @@ button.ss:active { background: var(--layer-press); }
 .notch[data-mode^="taskbar"] .glow { top: 0; left: 0; width: 100%; height: 100%; transform: none; border-radius: 16px;
   box-shadow: 0 0 6px 2px color-mix(in srgb, var(--claude-glow, var(--glow-amber)) 75%, transparent); } /* 8 px: fits CAPSULE_MARGIN */
 .notch[data-mode^="taskbar"][data-glow="prayer"] .glow { box-shadow: 0 0 6px 2px color-mix(in srgb, var(--prayer-glow, var(--glow-green)) 75%, transparent); }
+/* The beat glow (beat glow design): the same glow in the cover's colour, its opacity the bass
+   level the speakers give 30 times a second. Opacity only, so each frame is composited. */
+.notch.is-beat .glow { opacity: var(--beat, 0);
+  transition: width var(--morph) var(--spring), height var(--morph) var(--spring), border-radius var(--morph) var(--out), opacity 90ms linear;
+  box-shadow: 0 3px 16px 3px color-mix(in srgb, var(--beat-tint, var(--ink)) 65%, transparent); }
+.notch[data-mode^="taskbar"].is-beat .glow { box-shadow: 0 0 6px 2px color-mix(in srgb, var(--beat-tint, var(--ink)) 75%, transparent); }
 
 /* The mic/camera dot (now playing design): right of the resting lip while an app uses the
    microphone (amber) or camera (green). Still, outside the lip's hit box, top mode at rest only:
