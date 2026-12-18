@@ -1,0 +1,223 @@
+//! The beat glow (beat glow design): how hard the bass of what the speakers play hits, as a
+//! level 0..=1 thirty times a second. Windows listens through WASAPI loopback of the default
+//! speakers (never the microphone); nothing is kept.
+
+/// Below this bass loudness (RMS) the glow stays dark, so hiss and treble never light it.
+const FLOOR: f32 = 0.02;
+const BASS_HZ: f32 = 150.0;
+
+/// Bass loudness per 1/30 s window, against its recent mean and peak: a hit swells, a steady
+/// hum settles, the dark between hits fades.
+pub struct BeatMeter {
+    a: f32,            // low-pass step for BASS_HZ
+    lp: [f32; 2],      // two one-pole low-passes in a row, so treble falls away fast
+    window: usize,     // frames per window
+    frames: usize,     // frames in the window so far
+    sum: f32,          // sum of squares in the window so far
+    mean: f32,         // recent loudness (about 1/3 s)
+    peak: f32,         // loudest lately, falling slowly
+    last: f32,         // the last level, for the fade
+}
+
+impl BeatMeter {
+    pub fn new(sample_rate: u32) -> Self {
+        let a = 1.0 - (-std::f32::consts::TAU * BASS_HZ / sample_rate as f32).exp();
+        Self { a, lp: [0.0; 2], window: (sample_rate / 30).max(1) as usize, frames: 0, sum: 0.0, mean: 0.0, peak: FLOOR, last: 0.0 }
+    }
+
+    /// Feeds interleaved samples; returns one level for each window finished.
+    pub fn push(&mut self, interleaved: &[f32], channels: usize) -> Vec<f32> {
+        let mut out = Vec::new();
+        for frame in interleaved.chunks_exact(channels.max(1)) {
+            let x = frame.iter().sum::<f32>() / frame.len() as f32;
+            self.lp[0] += self.a * (x - self.lp[0]);
+            self.lp[1] += self.a * (self.lp[0] - self.lp[1]);
+            self.sum += self.lp[1] * self.lp[1];
+            self.frames += 1;
+            if self.frames == self.window {
+                out.push(self.level((self.sum / self.window as f32).sqrt()));
+                self.frames = 0;
+                self.sum = 0.0;
+            }
+        }
+        out
+    }
+
+    fn level(&mut self, rms: f32) -> f32 {
+        self.peak = (self.peak * 0.99).max(rms).max(FLOOR);
+        let hit = if rms < FLOOR { 0.0 } else { ((rms - self.mean) / (self.peak - self.mean).max(FLOOR)).clamp(0.0, 1.0) };
+        self.mean += 0.1 * (rms - self.mean);
+        self.last = hit.max(self.last * 0.8); // fade between hits rather than drop
+        if self.last < 0.01 {
+            self.last = 0.0;
+        }
+        self.last
+    }
+}
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static ALIVE: AtomicBool = AtomicBool::new(false);
+static STOP: AtomicBool = AtomicBool::new(false);
+
+/// Starts (`on`) or stops listening. A second start while listening does nothing; one after the
+/// listener died (headphones plugged in, device gone) starts it again on the new speakers.
+pub fn listen(app: tauri::AppHandle, on: bool) {
+    if !on {
+        STOP.store(true, Ordering::SeqCst);
+        return;
+    }
+    STOP.store(false, Ordering::SeqCst);
+    if ALIVE.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || {
+        use tauri::Emitter;
+        let mut sent = -1.0f32;
+        let r = capture(&STOP, |l| {
+            if (l - sent).abs() >= 0.02 || (l == 0.0 && sent != 0.0) {
+                sent = l;
+                let _ = app.emit("beat", l);
+            }
+        });
+        if let Err(e) = r {
+            eprintln!("beat: {e}");
+        }
+        ALIVE.store(false, Ordering::SeqCst);
+        let _ = app.emit("beat", 0.0f32); // never leave the glow lit
+    });
+}
+
+/// Feeds the default speakers' sound to a `BeatMeter` until `stop`; `level` gets each level,
+/// and 0 once after 200 ms with nothing playing.
+#[cfg(windows)]
+fn capture(stop: &AtomicBool, mut level: impl FnMut(f32)) -> Result<(), String> {
+    use windows::Win32::Media::Audio::*;
+    use windows::Win32::System::Com::*;
+    const RATE: u32 = 48_000;
+    unsafe {
+        let init = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let mut run = || -> windows::core::Result<()> {
+            let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+            let client: IAudioClient = en.GetDefaultAudioEndpoint(eRender, eConsole)?.Activate(CLSCTX_ALL, None)?;
+            // Float stereo at 48 kHz whatever the speakers use: Windows converts.
+            let fmt = WAVEFORMATEX { wFormatTag: 3 /* WAVE_FORMAT_IEEE_FLOAT */, nChannels: 2, nSamplesPerSec: RATE, nAvgBytesPerSec: RATE * 8, nBlockAlign: 8, wBitsPerSample: 32, cbSize: 0 };
+            let flags = AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+            client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 2_000_000, 0, &fmt, None)?; // 200 ms buffer
+            let cap: IAudioCaptureClient = client.GetService()?;
+            client.Start()?;
+            let mut meter = BeatMeter::new(RATE);
+            let mut quiet = std::time::Instant::now();
+            let mut dark = true;
+            while !stop.load(Ordering::SeqCst) {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                while cap.GetNextPacketSize()? > 0 {
+                    let (mut data, mut frames, mut bflags) = (std::ptr::null_mut(), 0u32, 0u32);
+                    cap.GetBuffer(&mut data, &mut frames, &mut bflags, None, None)?;
+                    let n = frames as usize * 2;
+                    let levels = if bflags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null() {
+                        meter.push(&vec![0.0; n], 2)
+                    } else {
+                        meter.push(std::slice::from_raw_parts(data as *const f32, n), 2)
+                    };
+                    cap.ReleaseBuffer(frames)?;
+                    quiet = std::time::Instant::now();
+                    for l in levels {
+                        dark = l == 0.0;
+                        level(l);
+                    }
+                }
+                if !dark && quiet.elapsed() >= std::time::Duration::from_millis(200) {
+                    dark = true;
+                    level(0.0);
+                }
+            }
+            client.Stop()
+        };
+        let r = run().map_err(|e| e.to_string());
+        if init.is_ok() {
+            CoUninitialize();
+        }
+        r
+    }
+}
+
+#[cfg(not(windows))]
+fn capture(_stop: &AtomicBool, _level: impl FnMut(f32)) -> Result<(), String> {
+    Ok(()) // Windows only for now (spec): nothing to listen to
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: u32 = 48_000;
+
+    /// `secs` of stereo sine at `hz` and `amp`, switched on by `on(t)`.
+    fn tone(hz: f32, amp: f32, secs: f32, on: impl Fn(f32) -> bool) -> Vec<f32> {
+        let n = (secs * RATE as f32) as usize;
+        let mut v = Vec::with_capacity(n * 2);
+        for i in 0..n {
+            let t = i as f32 / RATE as f32;
+            let x = if on(t) { amp * (std::f32::consts::TAU * hz * t).sin() } else { 0.0 };
+            v.extend([x, x]);
+        }
+        v
+    }
+
+    /// Levels with the time (s) each window ends.
+    fn levels(samples: &[f32]) -> Vec<(f32, f32)> {
+        let mut m = BeatMeter::new(RATE);
+        // Fed in uneven pieces, like the capture packets.
+        let mut out = Vec::new();
+        for c in samples.chunks(2 * 441) {
+            out.extend(m.push(c, 2));
+        }
+        out.into_iter().enumerate().map(|(i, l)| ((i + 1) as f32 / 30.0, l)).collect()
+    }
+
+    #[test]
+    fn silence_stays_dark() {
+        let l = levels(&vec![0.0; RATE as usize * 2 * 2]);
+        assert_eq!(l.len(), 60);
+        assert!(l.iter().all(|&(_, x)| x == 0.0));
+    }
+
+    #[test]
+    fn bass_hits_swell_and_fade() {
+        let on = |t: f32| t % 0.5 < 0.1;
+        let l = levels(&tone(60.0, 0.5, 4.0, on));
+        for beat in 0..8 {
+            let start = beat as f32 * 0.5;
+            let hit = l.iter().filter(|(t, _)| *t > start && *t <= start + 0.1 + 1e-3).map(|x| x.1).fold(0.0, f32::max);
+            assert!(hit >= 0.6, "beat {beat}: {hit}");
+            let tail = l.iter().filter(|(t, _)| *t > start + 0.4 + 1e-3 && *t <= start + 0.5 + 1e-3).map(|x| x.1).fold(0.0, f32::max);
+            assert!(tail <= 0.2, "beat {beat} tail: {tail}");
+        }
+    }
+
+    #[test]
+    fn treble_does_not_glow() {
+        let l = levels(&tone(5000.0, 0.5, 2.0, |_| true));
+        assert!(l.iter().all(|&(_, x)| x <= 0.1), "{l:?}");
+    }
+
+    /// Live, Windows: the default speakers can be opened for loopback.
+    #[test]
+    #[ignore]
+    fn loopback_opens_the_default_speakers() {
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let s = stop.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            s.store(true, Ordering::SeqCst);
+        });
+        assert_eq!(capture(&stop, |_| {}), Ok(()));
+    }
+
+    #[test]
+    fn a_steady_hum_settles() {
+        let l = levels(&tone(60.0, 0.5, 3.0, |_| true));
+        assert!(l.iter().filter(|(t, _)| *t > 2.0).all(|&(_, x)| x <= 0.3), "{l:?}");
+    }
+}

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod beat;
 mod alerts;
 mod app_state;
 mod capture;
@@ -1229,6 +1230,12 @@ fn pc_stats() -> pc::PcView {
     view
 }
 
+/// The beat glow (beat glow design): the page asks while it should glow, and again each tick.
+#[tauri::command]
+fn beat_listen(app: AppHandle, on: bool) {
+    beat::listen(app, on)
+}
+
 /// The Music page's player, asked every 2 s while that page is open (music page design).
 #[tauri::command(async)]
 fn media_now() -> Option<media::MediaView> {
@@ -1495,7 +1502,8 @@ fn main() {
             login_claude,
             get_task_alerts,
             set_task_alerts,
-            sessions_seen
+            sessions_seen,
+            beat_listen
         ])
         .setup(|app| {
             let path = app.path().app_config_dir()?.join("settings.json");
