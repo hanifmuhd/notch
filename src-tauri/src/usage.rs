@@ -86,7 +86,8 @@ fn parse_limit(rest: &str, fetched_at: DateTime<Utc>) -> Result<Limit, UsageErro
     Ok(Limit { used_pct, resets_at })
 }
 
-/// `Mon D, h[:mm]am|pm (IANA zone)`; the year is not in the text, so pick the earliest
+/// `Mon D, h[:mm]am|pm (IANA zone)`, or `Mon D, YYYY, h[:mm]am|pm (IANA zone)` when the reset
+/// falls in another year (2.1.358, week resetting in January). Without a year, pick the earliest
 /// one that puts the reset no more than a day before `fetched_at`.
 fn parse_reset(text: &str, fetched_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
     let (when, zone) = text.strip_suffix(')')?.split_once(" (")?;
@@ -99,7 +100,10 @@ fn parse_reset(text: &str, fetched_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
         + 1;
     let day: u32 = day.trim().parse().ok()?;
 
-    let time = time.trim();
+    let (year, time) = match time.split_once(',') {
+        Some((y, t)) => (Some(y.trim().parse::<i32>().ok()?), t.trim()),
+        None => (None, time.trim()),
+    };
     let (clock, pm) = match (time.strip_suffix("am"), time.strip_suffix("pm")) {
         (Some(c), _) => (c, false),
         (_, Some(c)) => (c, true),
@@ -113,7 +117,8 @@ fn parse_reset(text: &str, fetched_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
     let hour = h % 12 + if pm { 12 } else { 0 };
 
     let fetched_year = fetched_at.year();
-    (fetched_year - 1..=fetched_year + 1).find_map(|year| {
+    let years = year.map_or(fetched_year - 1..=fetched_year + 1, |y| y..=y);
+    years.into_iter().find_map(|year| {
         let local = NaiveDate::from_ymd_opt(year, month, day)?.and_hms_opt(hour, m, 0)?;
         let at = tz.from_local_datetime(&local).earliest()?.with_timezone(&Utc);
         (at >= fetched_at - Duration::days(1)).then_some(at)
@@ -236,6 +241,19 @@ mod tests {
         assert_eq!(got.session.resets_at, Some(at("2026-12-14T15:50:00+08:00")));
         assert_eq!(got.week.used_pct, 9.0);
         assert_eq!(got.week.resets_at, Some(at("2026-12-19T10:00:00+08:00")));
+    }
+
+    #[test]
+    fn reads_the_year_when_the_reset_is_in_another_year() {
+        // 2.1.358 on 2026-12-28: the week resets next year, so the text carries the year
+        let r = raw(
+            "Current session: 2% used · 11m of 5h · resets Dec 28, 2:40pm (Asia/Kuala_Lumpur)\n\
+             Current week (all models): 1% used · day 2 of 7 · resets Jan 2, 2027, 10am (Asia/Kuala_Lumpur)",
+        );
+        let got = parse_usage(&r, at("2026-12-28T09:51:00+08:00")).unwrap();
+        assert_eq!(got.session.resets_at, Some(at("2026-12-28T14:40:00+08:00")));
+        assert_eq!(got.week.used_pct, 1.0);
+        assert_eq!(got.week.resets_at, Some(at("2027-01-02T10:00:00+08:00")));
     }
 
     #[test]
